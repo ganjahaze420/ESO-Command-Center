@@ -1,0 +1,2650 @@
+[
+  {
+    "name": "Breaching Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Strips Spell Resistance from your target. Pairs with magicka burst; a single recipe.",
+    "effects": [
+      "Lower Spell Resistance"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Lady's Smock",
+          "Namira's Rot",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Conspicuous Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Reveals stealthed targets and blocks their invisibility. The counter to gankers and nightblades.",
+    "effects": [
+      "Health",
+      "Invisibility",
+      "Speed"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Bugloss",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Health",
+          "Invisibility"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Namira's Rot",
+          "Scrib Jelly"
+        ],
+        "effects": [
+          "Invisibility",
+          "Speed"
+        ],
+        "description": "Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds. Speed (Speed): Inflicts Hindrance on your target and grants you Major Expedition, reducing their Movement Speed by 40% and increasing your Movement Speed by 30% for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Namira's Rot",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Health",
+          "Invisibility"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Scrib Jelly",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Invisibility"
+        ],
+        "description": "Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Cowardice Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Cuts your target’s Weapon and Spell Damage while healing you. Solid pressure poison for duels.",
+    "effects": [
+      "Armor",
+      "Health",
+      "Lower Power"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Luminous Russula",
+          "Mountain Flower"
+        ],
+        "effects": [
+          "Armor",
+          "Health",
+          "Lower Power"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Lower Power (Lower Power): Applies Minor Cowardice to your target, reducing their Weapon and Spell Damage by 215 for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Imp Stool",
+          "Mountain Flower",
+          "Nirnroot"
+        ],
+        "effects": [
+          "Armor",
+          "Lower Power"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Lower Power (Lower Power): Applies Minor Cowardice to your target, reducing their Weapon and Spell Damage by 215 for 10.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Damage Health Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Pure poison damage over time. The standard pressure poison for open-world fights; with Creeping Ravage Health it is the Double DoT Poison.",
+    "effects": [
+      "Creeping",
+      "Defile",
+      "Detection",
+      "Invisibility",
+      "Lower Physical Resistance",
+      "Lower Spell Resistance",
+      "Magicka",
+      "Power",
+      "Protection",
+      "Ravage Health",
+      "Ravage Magicka",
+      "Ravage Stamina"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Corn Flower",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Power",
+          "Ravage Health"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Emetic Russula",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Ravage Health",
+          "Ravage Magicka"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your victim's Magicka abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Nightshade",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Protection",
+          "Ravage Health"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Protection (Protection): Inflicts Minor Vulnerability on your target and grants you Minor Protection, increasing the damage your victim takes by 5% and reducing your damage taken by 5% for 2.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Lady's Smock",
+          "Nightshade"
+        ],
+        "effects": [
+          "Magicka",
+          "Ravage Health"
+        ],
+        "description": "Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Lady's Smock",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Magicka",
+          "Power",
+          "Ravage Health"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Mudcrab Chitin",
+          "Nightshade"
+        ],
+        "effects": [
+          "Defile",
+          "Protection",
+          "Ravage Health"
+        ],
+        "description": "Defile (Defile): Inflicts Minor Defile, reducing your target's healing received and damage shield strength by 6% for 5.5 seconds. Protection (Protection): Inflicts Minor Vulnerability on your target and grants you Minor Protection, increasing the damage your victim takes by 5% and reducing your damage taken by 5% for 2.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Detection",
+          "Lower Physical Resistance",
+          "Ravage Health"
+        ],
+        "description": "Detection (Detection): Exposes your victim, preventing them from stealthing for 5.5 seconds. Fracture (Lower Physical Resistance): Reduces your target's Physical Resistance by 1320 for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Torchbug Thorax",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Detection",
+          "Power",
+          "Ravage Health"
+        ],
+        "description": "Detection (Detection): Exposes your victim, preventing them from stealthing for 5.5 seconds. Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Violet Coprinus",
+          "Wormwood"
+        ],
+        "effects": [
+          "Detection",
+          "Power",
+          "Ravage Health"
+        ],
+        "description": "Detection (Detection): Exposes your victim, preventing them from stealthing for 5.5 seconds. Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Lady's Smock",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Ravage Health",
+          "Ravage Magicka"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your victim's Magicka abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Mudcrab Chitin",
+          "Nightshade"
+        ],
+        "effects": [
+          "Defile",
+          "Protection",
+          "Ravage Health"
+        ],
+        "description": "Defile (Defile): Inflicts Minor Defile, reducing your target's healing received and damage shield strength by 6% for 5.5 seconds. Protection (Protection): Inflicts Minor Vulnerability on your target and grants you Minor Protection, increasing the damage your victim takes by 5% and reducing your damage taken by 5% for 2.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance",
+          "Ravage Health",
+          "Ravage Stamina"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your target's Physical Resistance by 1320 for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Stinkhorn",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Ravage Health",
+          "Ravage Magicka",
+          "Ravage Stamina"
+        ],
+        "description": "Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your victim's Magicka abilities by 10% for 10.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Fleshfly Larva",
+          "Nightshade",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Creeping",
+          "Ravage Health",
+          "Ravage Stamina"
+        ],
+        "description": "Gradual Ravage Health (Creeping): Deals 822 Poison Damage per second for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Imp Stool",
+          "Nirnroot",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Ravage Health",
+          "Ravage Stamina"
+        ],
+        "description": "Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Lady's Smock",
+          "Nightshade",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Ravage Health"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Lady's Smock",
+          "Nirnroot",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Ravage Health"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Mudcrab Chitin",
+          "Nightshade",
+          "Nirnroot"
+        ],
+        "effects": [
+          "Defile",
+          "Protection",
+          "Ravage Health"
+        ],
+        "description": "Defile (Defile): Inflicts Minor Defile, reducing your target's healing received and damage shield strength by 6% for 5.5 seconds. Protection (Protection): Inflicts Minor Vulnerability on your target and grants you Minor Protection, increasing the damage your victim takes by 5% and reducing your damage taken by 5% for 2.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Mudcrab Chitin",
+          "Nightshade",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Defile",
+          "Protection",
+          "Ravage Health"
+        ],
+        "description": "Defile (Defile): Inflicts Minor Defile, reducing your target's healing received and damage shield strength by 6% for 5.5 seconds. Protection (Protection): Inflicts Minor Vulnerability on your target and grants you Minor Protection, increasing the damage your victim takes by 5% and reducing your damage taken by 5% for 2.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Mudcrab Chitin",
+          "Nightshade",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Defile",
+          "Protection",
+          "Ravage Health"
+        ],
+        "description": "Defile (Defile): Inflicts Minor Defile, reducing your target's healing received and damage shield strength by 6% for 5.5 seconds. Protection (Protection): Inflicts Minor Vulnerability on your target and grants you Minor Protection, increasing the damage your victim takes by 5% and reducing your damage taken by 5% for 2.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Nightshade",
+          "Nirnroot",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Defile",
+          "Invisibility",
+          "Ravage Health"
+        ],
+        "description": "Defile (Defile): Inflicts Minor Defile, reducing your target's healing received and damage shield strength by 6% for 5.5 seconds. Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Nirnroot",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance",
+          "Ravage Health"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your target's Physical Resistance by 1320 for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Damage Magicka Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Drains your target’s Magicka and raises their ability costs. Starves magicka builds of resources.",
+    "effects": [
+      "Health",
+      "Ravage Magicka",
+      "Spell Resistance"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Bugloss",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Ravage Magicka",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your victim's Magicka abilities by 10% for 10.5 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Butterfly Wing",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Ravage Magicka"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your victim's Magicka abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Mudcrab Chitin",
+          "White Cap"
+        ],
+        "effects": [
+          "Ravage Magicka",
+          "Spell Resistance"
+        ],
+        "description": "Ravage Magicka (Ravage Magicka): Increases the cost of your victim's Magicka abilities by 10% for 10.5 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Damage Stamina Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Drains Stamina and raises ability costs. Stops stamina builds from blocking, dodging and breaking free.",
+    "effects": [
+      "Armor",
+      "Health",
+      "Lower Physical Resistance",
+      "Lower Power",
+      "Lower Weapon Critical",
+      "Ravage Stamina",
+      "Reduce Speed",
+      "Vitality",
+      "Vulnerability"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Fleshfly Larva",
+          "Imp Stool"
+        ],
+        "effects": [
+          "Armor",
+          "Ravage Stamina",
+          "Vitality"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds. Vitality (Vitality): Inflicts Minor Defile on your target and grants you Minor Vitality, reducing their healing received and damage shield strength by 6% while increasing yours by 6% for 3.9 seconds."
+      },
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Imp Stool",
+          "Luminous Russula"
+        ],
+        "effects": [
+          "Armor",
+          "Lower Power",
+          "Ravage Stamina"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Lower Power (Lower Power): Applies Minor Cowardice to your target, reducing their Weapon and Spell Damage by 215 for 10.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Butterfly Wing",
+          "Fleshfly Larva",
+          "Luminous Russula"
+        ],
+        "effects": [
+          "Health",
+          "Ravage Stamina",
+          "Vitality"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds. Vitality (Vitality): Inflicts Minor Defile on your target and grants you Minor Vitality, reducing their healing received and damage shield strength by 6% while increasing yours by 6% for 3.9 seconds."
+      },
+      {
+        "reagents": [
+          "Butterfly Wing",
+          "Imp Stool",
+          "Luminous Russula"
+        ],
+        "effects": [
+          "Health",
+          "Lower Power",
+          "Ravage Stamina"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Lower Power (Lower Power): Applies Minor Cowardice to your target, reducing their Weapon and Spell Damage by 215 for 10.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Fleshfly Larva",
+          "Scrib Jelly"
+        ],
+        "effects": [
+          "Ravage Stamina",
+          "Vulnerability"
+        ],
+        "description": "Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds. Vulnerability (Vulnerability): Inflicts Minor Vulnerability, increasing the damage your victim takes by 5% for 3.9 seconds."
+      },
+      {
+        "reagents": [
+          "Fleshfly Larva",
+          "Imp Stool",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Weapon Critical",
+          "Ravage Stamina"
+        ],
+        "description": "Enervation (Lower Weapon Critical): Applies Minor Enervation to your target, reducing their Critical Damage by 10% for 5.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Fleshfly Larva",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance",
+          "Ravage Stamina"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your target's Physical Resistance by 1320 for 10.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Imp Stool",
+          "Luminous Russula",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Power",
+          "Lower Weapon Critical",
+          "Ravage Stamina"
+        ],
+        "description": "Lower Power (Lower Power): Applies Minor Cowardice to your target, reducing their Weapon and Spell Damage by 215 for 10.5 seconds. Enervation (Lower Weapon Critical): Applies Minor Enervation to your target, reducing their Critical Damage by 10% for 5.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Imp Stool",
+          "Luminous Russula",
+          "Wormwood"
+        ],
+        "effects": [
+          "Lower Power",
+          "Ravage Stamina",
+          "Reduce Speed"
+        ],
+        "description": "Lower Power (Lower Power): Applies Minor Cowardice to your target, reducing their Weapon and Spell Damage by 215 for 10.5 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your victim's Stamina abilities by 10% for 10.5 seconds. Hindrance (Reduce Speed): Applies Hindrance to your target, reducing their Movement Speed by 40% for 10.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Drain Health Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Deals poison damage and heals you every second. Sustain and pressure in one poison.",
+    "effects": [
+      "Armor",
+      "Health",
+      "Magicka",
+      "Spell Resistance",
+      "Stamina",
+      "Vitality"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Butterfly Wing",
+          "Mountain Flower"
+        ],
+        "effects": [
+          "Armor",
+          "Health",
+          "Vitality"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Vitality (Vitality): Inflicts Minor Defile on your target and grants you Minor Vitality, reducing their healing received and damage shield strength by 6% while increasing yours by 6% for 3.9 seconds."
+      },
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Columbine",
+          "Mountain Flower"
+        ],
+        "effects": [
+          "Armor",
+          "Health",
+          "Stamina"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "Mountain Flower"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Stamina"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "Mudcrab Chitin"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Mountain Flower",
+          "Mudcrab Chitin"
+        ],
+        "effects": [
+          "Armor",
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Escapist’s Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Immobilizes your target and makes you immune to crowd control. The go-to poison for solo and small-scale PVP.",
+    "effects": [
+      "Critical",
+      "Detection",
+      "Health",
+      "Invisibility",
+      "Magicka",
+      "Speed",
+      "Stamina",
+      "Unstoppable"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Columbine",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Speed",
+          "Stamina",
+          "Unstoppable"
+        ],
+        "description": "Speed (Speed): Inflicts Hindrance on your target and grants you Major Expedition, reducing their Movement Speed by 40% and increasing your Movement Speed by 30% for 5.5 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Columbine",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Health",
+          "Invisibility",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "Wormwood"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Corn Flower",
+          "Wormwood"
+        ],
+        "effects": [
+          "Detection",
+          "Magicka",
+          "Unstoppable"
+        ],
+        "description": "Detection (Detection): Exposes your victim, preventing them from stealthing for 5.5 seconds. Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Dragonthorn",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Stamina",
+          "Unstoppable"
+        ],
+        "description": "Critical (Critical): Inflicts Minor Uncertainty on your target and grants you Minor Savagery, reducing their Weapon and Spell Critical by 1314 and increasing your Weapon and Spell Critical by 1314 for 5.5 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Lady's Smock",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Magicka",
+          "Unstoppable"
+        ],
+        "description": "Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Mountain Flower",
+          "Wormwood"
+        ],
+        "effects": [
+          "Health",
+          "Stamina",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Cowardice",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Lowers your own damage. A leftover combination with little PVP value.",
+    "effects": [
+      "Armor",
+      "Health",
+      "Lower Power"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Luminous Russula",
+          "Mountain Flower"
+        ],
+        "effects": [
+          "Armor",
+          "Health",
+          "Lower Power"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Lower Power (Lower Power): Applies Minor Cowardice to you, reducing your Weapon and Spell Damage by 215 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Imp Stool",
+          "Mountain Flower",
+          "Nirnroot"
+        ],
+        "effects": [
+          "Armor",
+          "Lower Power"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Lower Power (Lower Power): Applies Minor Cowardice to you, reducing your Weapon and Spell Damage by 215 for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Detection",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Reveals stealthed enemies around you. Drink it before hunting gankers.",
+    "effects": [
+      "Critical",
+      "Detection",
+      "Magicka"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Corn Flower",
+          "Lady's Smock",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Detection",
+          "Magicka"
+        ],
+        "description": "Detection (Detection): Increase your Stealth Detection by 43.5 meters for 12 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Lady's Smock",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Detection",
+          "Magicka"
+        ],
+        "description": "Critical (Critical): Grants Major Savagery which gives you 2629 Weapon and Spell Critical Rating for 36.6 seconds. Detection (Detection): Increase your Stealth Detection by 43.5 meters for 12 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Hindering",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Slows you down. Avoid it unless you need one of its secondary effects.",
+    "effects": [
+      "Critical",
+      "Health",
+      "Invisibility",
+      "Lower Power",
+      "Reduce Speed",
+      "Unstoppable"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Luminous Russula",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Health",
+          "Invisibility",
+          "Reduce Speed"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Invisible (Invisibility): Vanish for 12 seconds. Hindrance (Reduce Speed): Applies Hindrance to you, reducing Movement Speed by 40% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Luminous Russula",
+          "Wormwood"
+        ],
+        "effects": [
+          "Health",
+          "Reduce Speed",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Hindrance (Reduce Speed): Applies Hindrance to you, reducing Movement Speed by 40% for 36.6 seconds. Unstoppable (Unstoppable): Become immune to knockback and disabling effects for 8 seconds."
+      },
+      {
+        "reagents": [
+          "Luminous Russula",
+          "Mountain Flower",
+          "Wormwood"
+        ],
+        "effects": [
+          "Health",
+          "Lower Power",
+          "Reduce Speed"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Lower Power (Lower Power): Applies Minor Cowardice to you, reducing your Weapon and Spell Damage by 215 for 36.6 seconds. Hindrance (Reduce Speed): Applies Hindrance to you, reducing Movement Speed by 40% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Luminous Russula",
+          "Water Hyacinth",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Health",
+          "Reduce Speed"
+        ],
+        "description": "Critical (Critical): Grants Major Savagery which gives you 2629 Weapon and Spell Critical Rating for 36.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Hindrance (Reduce Speed): Applies Hindrance to you, reducing Movement Speed by 40% for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Immovability",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Breaks and blocks crowd control while restoring resources. The potion for fighting outnumbered.",
+    "effects": [
+      "Critical",
+      "Detection",
+      "Health",
+      "Invisibility",
+      "Magicka",
+      "Speed",
+      "Stamina",
+      "Unstoppable"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Columbine",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Speed",
+          "Stamina",
+          "Unstoppable"
+        ],
+        "description": "Speed (Speed): Grants Major Expedition which increases your Movement Speed by 30% for 12 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds. Unstoppable (Unstoppable): Become immune to knockback and disabling effects for 8 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Columbine",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Health",
+          "Invisibility",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Invisible (Invisibility): Vanish for 12 seconds. Unstoppable (Unstoppable): Become immune to knockback and disabling effects for 8 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "Wormwood"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds. Unstoppable (Unstoppable): Become immune to knockback and disabling effects for 8 seconds."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Corn Flower",
+          "Wormwood"
+        ],
+        "effects": [
+          "Detection",
+          "Magicka",
+          "Unstoppable"
+        ],
+        "description": "Detection (Detection): Increase your Stealth Detection by 43.5 meters for 12 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds. Unstoppable (Unstoppable): Become immune to knockback and disabling effects for 8 seconds."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Dragonthorn",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Stamina",
+          "Unstoppable"
+        ],
+        "description": "Critical (Critical): Grants Major Savagery which gives you 2629 Weapon and Spell Critical Rating for 36.6 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds. Unstoppable (Unstoppable): Become immune to knockback and disabling effects for 8 seconds."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Lady's Smock",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Magicka",
+          "Unstoppable"
+        ],
+        "description": "Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds. Unstoppable (Unstoppable): Become immune to knockback and disabling effects for 8 seconds."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Mountain Flower",
+          "Wormwood"
+        ],
+        "effects": [
+          "Health",
+          "Stamina",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds. Unstoppable (Unstoppable): Become immune to knockback and disabling effects for 8 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Invisibility",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Turns you invisible for a few seconds. For escapes, repositioning and ganks.",
+    "effects": [
+      "Health",
+      "Invisibility",
+      "Speed"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Bugloss",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Health",
+          "Invisibility"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Invisible (Invisibility): Vanish for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Namira's Rot",
+          "Scrib Jelly"
+        ],
+        "effects": [
+          "Invisibility",
+          "Speed"
+        ],
+        "description": "Invisible (Invisibility): Vanish for 12 seconds. Speed (Speed): Grants Major Expedition which increases your Movement Speed by 30% for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Namira's Rot",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Health",
+          "Invisibility"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Invisible (Invisibility): Vanish for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Scrib Jelly",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Invisibility"
+        ],
+        "description": "Invisible (Invisibility): Vanish for 12 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Lingering Health",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Heals you over time with Health on top. A sustain potion for long fights.",
+    "effects": [
+      "Health",
+      "Sustained Health"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Butterfly Wing",
+          "Scrib Jelly"
+        ],
+        "effects": [
+          "Health",
+          "Sustained Health"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Lingering Health (Sustained Health): Restore 898 Health per second for 13 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Magicka",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Restores Magicka only. A clean sustain potion when you need nothing else.",
+    "effects": [
+      "Magicka"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Corn Flower",
+          "Lady's Smock",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Magicka"
+        ],
+        "description": "Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Power",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Major Brutality and Sorcery in one potion. The damage potion for every build since Update 51.",
+    "effects": [
+      "Critical",
+      "Lower Physical Resistance",
+      "Power",
+      "Speed",
+      "Stamina"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Nightshade"
+        ],
+        "effects": [
+          "Power",
+          "Stamina"
+        ],
+        "description": "Power (Power): Grants Major Brutality which increases your Weapon and Spell Damage by 20% for 36.6 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance",
+          "Power",
+          "Stamina"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your Physical Resistance by 1320 for 36.6 seconds. Power (Power): Grants Major Brutality which increases your Weapon and Spell Damage by 20% for 36.6 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Power",
+          "Stamina"
+        ],
+        "description": "Critical (Critical): Grants Major Savagery which gives you 2629 Weapon and Spell Critical Rating for 36.6 seconds. Power (Power): Grants Major Brutality which increases your Weapon and Spell Damage by 20% for 36.6 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Scrib Jelly",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Power",
+          "Speed"
+        ],
+        "description": "Power (Power): Grants Major Brutality which increases your Weapon and Spell Damage by 20% for 36.6 seconds. Speed (Speed): Grants Major Expedition which increases your Movement Speed by 30% for 12 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Ravage Armor",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Lowers your own Physical Resistance. No PVP use.",
+    "effects": [
+      "Lower Physical Resistance"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your Physical Resistance by 1320 for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Ravage Health",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Ravages your own Health. A self-harm potion with no PVP use.",
+    "effects": [
+      "Creeping",
+      "Defile",
+      "Detection",
+      "Invisibility",
+      "Lower Physical Resistance",
+      "Lower Spell Resistance",
+      "Magicka",
+      "Power",
+      "Protection",
+      "Ravage Health",
+      "Ravage Magicka",
+      "Ravage Stamina"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Corn Flower",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Power",
+          "Ravage Health"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your Spell Resistance by 1320 for 36.6 seconds. Power (Power): Grants Major Brutality which increases your Weapon and Spell Damage by 20% for 36.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds."
+      },
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Emetic Russula",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Ravage Health",
+          "Ravage Magicka"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your Spell Resistance by 1320 for 36.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your Magicka abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Nightshade",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Protection",
+          "Ravage Health"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your Spell Resistance by 1320 for 36.6 seconds. Protection (Protection): Grants you Minor Protection, reducing your damage taken by 5% for 12 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Lady's Smock",
+          "Nightshade"
+        ],
+        "effects": [
+          "Magicka",
+          "Ravage Health"
+        ],
+        "description": "Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Detection",
+          "Lower Physical Resistance",
+          "Ravage Health"
+        ],
+        "description": "Detection (Detection): Increase your Stealth Detection by 43.5 meters for 12 seconds. Fracture (Lower Physical Resistance): Reduces your Physical Resistance by 1320 for 36.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds."
+      },
+      {
+        "reagents": [
+          "Corn Flower",
+          "Torchbug Thorax",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Detection",
+          "Power",
+          "Ravage Health"
+        ],
+        "description": "Detection (Detection): Increase your Stealth Detection by 43.5 meters for 12 seconds. Power (Power): Grants Major Brutality which increases your Weapon and Spell Damage by 20% for 36.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Fleshfly Larva",
+          "Nightshade"
+        ],
+        "effects": [
+          "Creeping",
+          "Ravage Health",
+          "Ravage Stamina"
+        ],
+        "description": "Gradual Ravage Health (Creeping): Ravage 954 Health per second for 37.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance",
+          "Ravage Health",
+          "Ravage Stamina"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your Physical Resistance by 1320 for 36.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Stinkhorn",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Ravage Health",
+          "Ravage Magicka",
+          "Ravage Stamina"
+        ],
+        "description": "Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your Magicka abilities for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Fleshfly Larva",
+          "Nightshade",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Creeping",
+          "Ravage Health",
+          "Ravage Stamina"
+        ],
+        "description": "Gradual Ravage Health (Creeping): Ravage 954 Health per second for 37.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Imp Stool",
+          "Nirnroot",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Ravage Health",
+          "Ravage Stamina"
+        ],
+        "description": "Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Mudcrab Chitin",
+          "Nightshade",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Defile",
+          "Protection",
+          "Ravage Health"
+        ],
+        "description": "Defile (Defile): Grants you Minor Defile, reducing your healing received and damage shield strength by 6% for 36.6 seconds. Protection (Protection): Grants you Minor Protection, reducing your damage taken by 5% for 12 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds."
+      },
+      {
+        "reagents": [
+          "Nightshade",
+          "Nirnroot",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Defile",
+          "Invisibility",
+          "Ravage Health"
+        ],
+        "description": "Defile (Defile): Grants you Minor Defile, reducing your healing received and damage shield strength by 6% for 36.6 seconds. Invisible (Invisibility): Vanish for 12 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds."
+      },
+      {
+        "reagents": [
+          "Nirnroot",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance",
+          "Ravage Health"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your Physical Resistance by 1320 for 36.6 seconds. Ravage Health (Ravage Health): Ravage 8425 Health immediately. Ravage an additional 505 Health every second for 37.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Ravage Magicka",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Drains your own Magicka. No PVP use.",
+    "effects": [
+      "Health",
+      "Ravage Magicka",
+      "Spell Resistance"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Bugloss",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Ravage Magicka",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your Magicka abilities for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Butterfly Wing",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Ravage Magicka"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Ravage Magicka (Ravage Magicka): Increases the cost of your Magicka abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Mudcrab Chitin",
+          "White Cap"
+        ],
+        "effects": [
+          "Ravage Magicka",
+          "Spell Resistance"
+        ],
+        "description": "Ravage Magicka (Ravage Magicka): Increases the cost of your Magicka abilities for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Ravage Spell Protection",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Lowers your own Spell Resistance. No PVP use.",
+    "effects": [
+      "Lower Spell Resistance",
+      "Magicka"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Corn Flower",
+          "Lady's Smock"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Magicka"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your Spell Resistance by 1320 for 36.6 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Lady's Smock",
+          "Namira's Rot",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your Spell Resistance by 1320 for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Ravage Stamina",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Drains your own Stamina. No PVP use.",
+    "effects": [
+      "Armor",
+      "Health",
+      "Lower Physical Resistance",
+      "Lower Power",
+      "Lower Weapon Critical",
+      "Ravage Stamina",
+      "Reduce Speed",
+      "Vitality",
+      "Vulnerability"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Fleshfly Larva",
+          "Imp Stool"
+        ],
+        "effects": [
+          "Armor",
+          "Ravage Stamina",
+          "Vitality"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds. Vitality (Vitality): Grants you Major Vitality, increasing your healing received and damage shield strength by 12% for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Imp Stool",
+          "Luminous Russula"
+        ],
+        "effects": [
+          "Armor",
+          "Lower Power",
+          "Ravage Stamina"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Lower Power (Lower Power): Applies Minor Cowardice to you, reducing your Weapon and Spell Damage by 215 for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Butterfly Wing",
+          "Fleshfly Larva",
+          "Luminous Russula"
+        ],
+        "effects": [
+          "Health",
+          "Ravage Stamina",
+          "Vitality"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds. Vitality (Vitality): Grants you Major Vitality, increasing your healing received and damage shield strength by 12% for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Butterfly Wing",
+          "Imp Stool",
+          "Luminous Russula"
+        ],
+        "effects": [
+          "Health",
+          "Lower Power",
+          "Ravage Stamina"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Lower Power (Lower Power): Applies Minor Cowardice to you, reducing your Weapon and Spell Damage by 215 for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Emetic Russula",
+          "Fleshfly Larva",
+          "Scrib Jelly"
+        ],
+        "effects": [
+          "Ravage Stamina",
+          "Vulnerability"
+        ],
+        "description": "Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds. Vulnerability (Vulnerability): Grants you Minor Vulnerability, increasing your damage taken by 5% for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Fleshfly Larva",
+          "Imp Stool",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Weapon Critical",
+          "Ravage Stamina"
+        ],
+        "description": "Enervation (Lower Weapon Critical): Applies Minor Enervation to you, reducing your Critical Damage by 10% for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Fleshfly Larva",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance",
+          "Ravage Stamina"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your Physical Resistance by 1320 for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Imp Stool",
+          "Luminous Russula",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Power",
+          "Lower Weapon Critical",
+          "Ravage Stamina"
+        ],
+        "description": "Lower Power (Lower Power): Applies Minor Cowardice to you, reducing your Weapon and Spell Damage by 215 for 36.6 seconds. Enervation (Lower Weapon Critical): Applies Minor Enervation to you, reducing your Critical Damage by 10% for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Imp Stool",
+          "Luminous Russula",
+          "Wormwood"
+        ],
+        "effects": [
+          "Lower Power",
+          "Ravage Stamina",
+          "Reduce Speed"
+        ],
+        "description": "Lower Power (Lower Power): Applies Minor Cowardice to you, reducing your Weapon and Spell Damage by 215 for 36.6 seconds. Ravage Stamina (Ravage Stamina): Increases the cost of your Stamina abilities for 36.6 seconds. Hindrance (Reduce Speed): Applies Hindrance to you, reducing Movement Speed by 40% for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Speed",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Major Expedition plus Stamina and Power. For chasing, escaping and gank openers.",
+    "effects": [
+      "Power",
+      "Speed",
+      "Stamina"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Namira's Rot"
+        ],
+        "effects": [
+          "Power",
+          "Speed",
+          "Stamina"
+        ],
+        "description": "Power (Power): Grants Major Brutality which increases your Weapon and Spell Damage by 20% for 36.6 seconds. Speed (Speed): Grants Major Expedition which increases your Movement Speed by 30% for 12 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Scrib Jelly"
+        ],
+        "effects": [
+          "Power",
+          "Speed",
+          "Stamina"
+        ],
+        "description": "Power (Power): Grants Major Brutality which increases your Weapon and Spell Damage by 20% for 36.6 seconds. Speed (Speed): Grants Major Expedition which increases your Movement Speed by 30% for 12 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Scrib Jelly",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Speed"
+        ],
+        "description": "Speed (Speed): Grants Major Expedition which increases your Movement Speed by 30% for 12 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Spell Protection",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Raises your Spell Resistance. For fights against magicka-heavy enemies.",
+    "effects": [
+      "Defile",
+      "Health",
+      "Magicka",
+      "Protection",
+      "Spell Resistance"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Bugloss",
+          "Mudcrab Chitin"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Butterfly Wing",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Luminous Russula",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Mountain Flower",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Water Hyacinth",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Mudcrab Chitin",
+          "Nightshade",
+          "White Cap"
+        ],
+        "effects": [
+          "Defile",
+          "Protection",
+          "Spell Resistance"
+        ],
+        "description": "Defile (Defile): Grants you Minor Defile, reducing your healing received and damage shield strength by 6% for 36.6 seconds. Protection (Protection): Grants you Minor Protection, reducing your damage taken by 5% for 12 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Fracturing Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Lowers your target's Physical Resistance and boosts yours. A bruiser poison for stamina builds.",
+    "effects": [
+      "Lower Physical Resistance"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Stinkhorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your target's Physical Resistance by 1320 for 10.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Gradual Health Drain Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Drains Health from your target over time and heals you. Sustain for long fights.",
+    "effects": [
+      "Health",
+      "Sustained Health"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Butterfly Wing",
+          "Scrib Jelly"
+        ],
+        "effects": [
+          "Health",
+          "Sustained Health"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Lingering Health (Sustained Health): Deals 822 Poison Damage per second to your target and restores 822 Health per second to you for 5.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Hindering Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Slows your target and gives you Health every second. For kiting and chasing.",
+    "effects": [
+      "Critical",
+      "Health",
+      "Invisibility",
+      "Lower Power",
+      "Reduce Speed",
+      "Unstoppable"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Luminous Russula",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Health",
+          "Invisibility",
+          "Reduce Speed"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds. Hindrance (Reduce Speed): Applies Hindrance to your target, reducing their Movement Speed by 40% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Columbine",
+          "Luminous Russula",
+          "Wormwood"
+        ],
+        "effects": [
+          "Health",
+          "Reduce Speed",
+          "Unstoppable"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Hindrance (Reduce Speed): Applies Hindrance to your target, reducing their Movement Speed by 40% for 10.5 seconds. Unstoppable (Unstoppable): Immobilizes your target and grants you Unstoppable, making you immune to control effects for 3.9 seconds. This poison also breaks you free of ongoing control effects."
+      },
+      {
+        "reagents": [
+          "Luminous Russula",
+          "Mountain Flower",
+          "Wormwood"
+        ],
+        "effects": [
+          "Health",
+          "Lower Power",
+          "Reduce Speed"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Lower Power (Lower Power): Applies Minor Cowardice to your target, reducing their Weapon and Spell Damage by 215 for 10.5 seconds. Hindrance (Reduce Speed): Applies Hindrance to your target, reducing their Movement Speed by 40% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Luminous Russula",
+          "Water Hyacinth",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Health",
+          "Reduce Speed"
+        ],
+        "description": "Critical (Critical): Inflicts Minor Uncertainty on your target and grants you Minor Savagery, reducing their Weapon and Spell Critical by 1314 and increasing your Weapon and Spell Critical by 1314 for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Hindrance (Reduce Speed): Applies Hindrance to your target, reducing their Movement Speed by 40% for 10.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Resolve-Draining Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Strips Physical and Spell Resistance from your target. Strong against tanky builds.",
+    "effects": [
+      "Armor",
+      "Defile",
+      "Protection"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Imp Stool",
+          "Mudcrab Chitin",
+          "Nightshade"
+        ],
+        "effects": [
+          "Armor",
+          "Defile",
+          "Protection"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Defile (Defile): Inflicts Minor Defile, reducing your target's healing received and damage shield strength by 6% for 5.5 seconds. Protection (Protection): Inflicts Minor Vulnerability on your target and grants you Minor Protection, increasing the damage your victim takes by 5% and reducing your damage taken by 5% for 2.5 seconds."
+      },
+      {
+        "reagents": [
+          "Mountain Flower",
+          "Mudcrab Chitin",
+          "Nightshade"
+        ],
+        "effects": [
+          "Armor",
+          "Defile",
+          "Protection"
+        ],
+        "description": "Increase Armor (Armor): Reduces your target's Physical Resistance by 1320 and increases your Physical Resistance by 1320 for 5.5 seconds. Defile (Defile): Inflicts Minor Defile, reducing your target's healing received and damage shield strength by 6% for 5.5 seconds. Protection (Protection): Inflicts Minor Vulnerability on your target and grants you Minor Protection, increasing the damage your victim takes by 5% and reducing your damage taken by 5% for 2.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Speed-Draining Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Slows your target and grants you Major Expedition. For chasing and kiting.",
+    "effects": [
+      "Speed"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Namira's Rot",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Speed"
+        ],
+        "description": "Speed (Speed): Inflicts Hindrance on your target and grants you Major Expedition, reducing their Movement Speed by 40% and increasing your Movement Speed by 30% for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Scrib Jelly",
+          "Stinkhorn"
+        ],
+        "effects": [
+          "Speed"
+        ],
+        "description": "Speed (Speed): Inflicts Hindrance on your target and grants you Major Expedition, reducing their Movement Speed by 40% and increasing your Movement Speed by 30% for 5.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Ward-Draining Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Reduces your target's Spell Resistance and raises yours. Good against magicka burst.",
+    "effects": [
+      "Health",
+      "Magicka",
+      "Spell Resistance"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Bugloss",
+          "Mudcrab Chitin"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Butterfly Wing",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Luminous Russula",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Mountain Flower",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Water Hyacinth",
+          "White Cap"
+        ],
+        "effects": [
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Increase Spell Resist (Spell Resistance): Reduces your target's Spell Resistance by 1320 and increases your Spell Resistance by 1320 for 5.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Armor",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Raises your Physical Resistance. Useful against stamina-heavy groups.",
+    "effects": [
+      "Armor",
+      "Defile",
+      "Protection"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Imp Stool",
+          "Mudcrab Chitin",
+          "Nightshade"
+        ],
+        "effects": [
+          "Armor",
+          "Defile",
+          "Protection"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Defile (Defile): Grants you Minor Defile, reducing your healing received and damage shield strength by 6% for 36.6 seconds. Protection (Protection): Grants you Minor Protection, reducing your damage taken by 5% for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Mountain Flower",
+          "Mudcrab Chitin",
+          "Nightshade"
+        ],
+        "effects": [
+          "Armor",
+          "Defile",
+          "Protection"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Defile (Defile): Grants you Minor Defile, reducing your healing received and damage shield strength by 6% for 36.6 seconds. Protection (Protection): Grants you Minor Protection, reducing your damage taken by 5% for 12 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Critical",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Major Savagery and Prophecy in one potion. The burst potion for damage dealers since Update 51.",
+    "effects": [
+      "Critical",
+      "Health",
+      "Lower Physical Resistance",
+      "Lower Spell Resistance",
+      "Magicka",
+      "Stamina"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Bugloss",
+          "Lady's Smock",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Critical",
+          "Health",
+          "Magicka"
+        ],
+        "description": "Critical (Critical): Grants Major Savagery which gives you 2629 Weapon and Spell Critical Rating for 36.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Dragonthorn",
+          "Mountain Flower",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Critical",
+          "Health",
+          "Stamina"
+        ],
+        "description": "Critical (Critical): Grants Major Savagery which gives you 2629 Weapon and Spell Critical Rating for 36.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Dragonthorn",
+          "Stinkhorn",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Lower Physical Resistance"
+        ],
+        "description": "Critical (Critical): Grants Major Savagery which gives you 2629 Weapon and Spell Critical Rating for 36.6 seconds. Fracture (Lower Physical Resistance): Reduces your Physical Resistance by 1320 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Lady's Smock",
+          "Violet Coprinus",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Critical",
+          "Lower Spell Resistance"
+        ],
+        "description": "Critical (Critical): Grants Major Savagery which gives you 2629 Weapon and Spell Critical Rating for 36.6 seconds. Breach (Lower Spell Resistance): Reduces your Spell Resistance by 1320 for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Damage Shield",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Gives you a large damage shield on demand. A survival potion for burst-heavy fights; new with Update 51.",
+    "effects": [
+      "Damage Shield",
+      "Health",
+      "Invisibility",
+      "Reduce Speed"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Butterfly Wing",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Damage Shield",
+          "Health",
+          "Invisibility"
+        ],
+        "description": "Damage Shield (Damage Shield): Grants you a damage shield that absorbs up to 23965 damage for 47.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Invisible (Invisibility): Vanish for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Butterfly Wing",
+          "Luminous Russula",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Damage Shield",
+          "Health",
+          "Reduce Speed"
+        ],
+        "description": "Damage Shield (Damage Shield): Grants you a damage shield that absorbs up to 23965 damage for 47.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Hindrance (Reduce Speed): Applies Hindrance to you, reducing Movement Speed by 40% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Butterfly Wing",
+          "Nirnroot",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Damage Shield",
+          "Invisibility"
+        ],
+        "description": "Damage Shield (Damage Shield): Grants you a damage shield that absorbs up to 23965 damage for 47.6 seconds. Invisible (Invisibility): Vanish for 12 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Health",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Restores Health with Major Fortitude; the tri-stat recipe also refills Magicka and Stamina. The PVP standard.",
+    "effects": [
+      "Armor",
+      "Health",
+      "Magicka",
+      "Spell Resistance",
+      "Stamina",
+      "Vitality"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Butterfly Wing",
+          "Mountain Flower"
+        ],
+        "effects": [
+          "Armor",
+          "Health",
+          "Vitality"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Vitality (Vitality): Grants you Major Vitality, increasing your healing received and damage shield strength by 12% for 12 seconds."
+      },
+      {
+        "reagents": [
+          "Beetle Scuttle",
+          "Columbine",
+          "Mountain Flower"
+        ],
+        "effects": [
+          "Armor",
+          "Health",
+          "Stamina"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "Mountain Flower"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Stamina"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds. Restore Stamina (Stamina): Restore 7582 Stamina immediately. Grants Major Endurance which increases your Stamina Recovery by 30% for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Columbine",
+          "Mudcrab Chitin"
+        ],
+        "effects": [
+          "Health",
+          "Magicka",
+          "Spell Resistance"
+        ],
+        "description": "Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Restore Magicka (Magicka): Restore 7582 Magicka immediately. Grants Major Intellect which increases your Magicka Recovery by 30% for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      },
+      {
+        "reagents": [
+          "Bugloss",
+          "Mountain Flower",
+          "Mudcrab Chitin"
+        ],
+        "effects": [
+          "Armor",
+          "Health",
+          "Spell Resistance"
+        ],
+        "description": "Increase Armor (Armor): Increases your Physical Resistance by 5280 for 36.6 seconds. Restore Health (Health): Restore 8369 Health immediately. Grants Major Fortitude which increases your Health Recovery by 30% for 36.6 seconds. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Mending",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Grants Major Mending for stronger healing. For healers and hybrid builds; one recipe.",
+    "effects": [
+      "Detection",
+      "Lower Weapon Critical",
+      "Mending",
+      "Spell Resistance"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Bugloss",
+          "Torchbug Thorax",
+          "White Cap"
+        ],
+        "effects": [
+          "Detection",
+          "Lower Weapon Critical",
+          "Mending",
+          "Spell Resistance"
+        ],
+        "description": "Detection (Detection): Increase your Stealth Detection by 43.5 meters for 12 seconds. Enervation (Lower Weapon Critical): Applies Minor Enervation to you, reducing your Critical Damage by 10% for 36.6 seconds. Mending (Mending): Grants you Major Mending, increasing your healing done by 16%. Increase Spell Resist (Spell Resistance): Increases your Spell Resistance by 5280 for 36.6 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Heal Absorption Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Blocks part of the healing your target receives. Strong against healers in duels and small scale.",
+    "effects": [
+      "Heal Absorption",
+      "Invisibility",
+      "Speed"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Namira's Rot",
+          "Nirnroot"
+        ],
+        "effects": [
+          "Heal Absorption",
+          "Invisibility",
+          "Speed"
+        ],
+        "description": "Heal Absorption (Heal Absorption): Applies Heal Absorption to your target, absorbing healing they receive. Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds. Speed (Speed): Inflicts Hindrance on your target and grants you Major Expedition, reducing their Movement Speed by 40% and increasing your Movement Speed by 30% for 5.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Power Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Lowers your target’s Weapon and Spell Damage while raising your own. The broad pressure poison since Update 51; six recipes to choose from.",
+    "effects": [
+      "Critical",
+      "Lower Physical Resistance",
+      "Lower Spell Resistance",
+      "Power",
+      "Speed",
+      "Stamina"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Nightshade"
+        ],
+        "effects": [
+          "Power",
+          "Stamina"
+        ],
+        "description": "Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Torchbug Thorax"
+        ],
+        "effects": [
+          "Lower Physical Resistance",
+          "Power",
+          "Stamina"
+        ],
+        "description": "Fracture (Lower Physical Resistance): Reduces your target's Physical Resistance by 1320 for 10.5 seconds. Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Critical",
+          "Power",
+          "Stamina"
+        ],
+        "description": "Critical (Critical): Inflicts Minor Uncertainty on your target and grants you Minor Savagery, reducing their Weapon and Spell Critical by 1314 and increasing your Weapon and Spell Critical by 1314 for 5.5 seconds. Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Dragonthorn",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Power",
+          "Stamina"
+        ],
+        "description": "Critical (Critical): Inflicts Minor Uncertainty on your target and grants you Minor Savagery, reducing their Weapon and Spell Critical by 1314 and increasing your Weapon and Spell Critical by 1314 for 5.5 seconds. Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Lady's Smock",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Lower Spell Resistance",
+          "Power"
+        ],
+        "description": "Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Scrib Jelly",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Power",
+          "Speed"
+        ],
+        "description": "Power (Power): Inflicts Minor Cowardice on your target and grants you Minor Brutality, reducing their Weapon and Spell Damage by 215 and increasing your Weapon and Spell Damage by 10% for 5.5 seconds. Speed (Speed): Inflicts Hindrance on your target and grants you Major Expedition, reducing their Movement Speed by 40% and increasing your Movement Speed by 30% for 5.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Critical Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Drains Weapon and Spell Critical from your target and grants you Minor Savagery. New with Update 51.",
+    "effects": [
+      "Critical",
+      "Health",
+      "Lower Physical Resistance",
+      "Magicka",
+      "Stamina"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Bugloss",
+          "Lady's Smock",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Critical",
+          "Health",
+          "Magicka"
+        ],
+        "description": "Critical (Critical): Inflicts Minor Uncertainty on your target and grants you Minor Savagery, reducing their Weapon and Spell Critical by 1314 and increasing your Weapon and Spell Critical by 1314 for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Magicka (Magicka): Drains Magicka from your target, increasing the cost of their Magicka abilities by 10%, and restores 238 Magicka to you per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Dragonthorn",
+          "Mountain Flower",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Critical",
+          "Health",
+          "Stamina"
+        ],
+        "description": "Critical (Critical): Inflicts Minor Uncertainty on your target and grants you Minor Savagery, reducing their Weapon and Spell Critical by 1314 and increasing your Weapon and Spell Critical by 1314 for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Restore Stamina (Stamina): Drains Stamina from your target, increasing the cost of their Stamina abilities by 10%, and restores 238 Stamina to you per second for 5.5 seconds."
+      },
+      {
+        "reagents": [
+          "Dragonthorn",
+          "Stinkhorn",
+          "Water Hyacinth"
+        ],
+        "effects": [
+          "Critical",
+          "Lower Physical Resistance"
+        ],
+        "description": "Critical (Critical): Inflicts Minor Uncertainty on your target and grants you Minor Savagery, reducing their Weapon and Spell Critical by 1314 and increasing your Weapon and Spell Critical by 1314 for 5.5 seconds. Fracture (Lower Physical Resistance): Reduces your target's Physical Resistance by 1320 for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Dragonthorn",
+          "Stinkhorn",
+          "Wormwood"
+        ],
+        "effects": [
+          "Critical",
+          "Lower Physical Resistance"
+        ],
+        "description": "Critical (Critical): Inflicts Minor Uncertainty on your target and grants you Minor Savagery, reducing their Weapon and Spell Critical by 1314 and increasing your Weapon and Spell Critical by 1314 for 5.5 seconds. Fracture (Lower Physical Resistance): Reduces your target's Physical Resistance by 1320 for 10.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Damage Shield Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Applies Heal Absorption to your target and shields you. A new Update 51 poison for burst trades.",
+    "effects": [
+      "Damage Shield",
+      "Health",
+      "Invisibility",
+      "Reduce Speed"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blue Entoloma",
+          "Butterfly Wing",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Damage Shield",
+          "Health",
+          "Invisibility"
+        ],
+        "description": "Damage Shield (Damage Shield): Applies 1266 Heal Absorption to your target for 3.9 seconds and grants you a damage shield that absorbs up to 4382 damage for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Butterfly Wing",
+          "Luminous Russula",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Damage Shield",
+          "Health",
+          "Reduce Speed"
+        ],
+        "description": "Damage Shield (Damage Shield): Applies 1266 Heal Absorption to your target for 3.9 seconds and grants you a damage shield that absorbs up to 4382 damage for 5.5 seconds. Restore Health (Health): Drains Health from your target, dealing 1266 Poison Damage to your target and restoring 1266 Health to you per second for 3.9 seconds. Hindrance (Reduce Speed): Applies Hindrance to your target, reducing their Movement Speed by 40% for 10.5 seconds."
+      },
+      {
+        "reagents": [
+          "Butterfly Wing",
+          "Nirnroot",
+          "Spider Egg"
+        ],
+        "effects": [
+          "Damage Shield",
+          "Invisibility"
+        ],
+        "description": "Damage Shield (Damage Shield): Applies 1266 Heal Absorption to your target for 3.9 seconds and grants you a damage shield that absorbs up to 4382 damage for 5.5 seconds. Invisible (Invisibility): Marks your victim, letting you see them while they are stealthed for 10.5 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Essence of Heal Absorption",
+    "type": "Potion",
+    "solvent": "Lorkhan's Tears",
+    "summary": "Applies Heal Absorption to yourself. No PVP use beyond its secondary effects.",
+    "effects": [
+      "Heal Absorption",
+      "Invisibility",
+      "Speed"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Blessed Thistle",
+          "Namira's Rot",
+          "Nirnroot"
+        ],
+        "effects": [
+          "Heal Absorption",
+          "Invisibility",
+          "Speed"
+        ],
+        "description": "Heal Absorption (Heal Absorption): Applies Heal Absorption to you, absorbing healing you receive. Invisible (Invisibility): Vanish for 12 seconds. Speed (Speed): Grants Major Expedition which increases your Movement Speed by 30% for 12 seconds."
+      }
+    ]
+  },
+  {
+    "name": "Force Poison IX",
+    "type": "Poison",
+    "solvent": "Alkahest",
+    "summary": "Applies Minor Enervation to your target and grants you Minor Force. Critical damage for burst builds.",
+    "effects": [
+      "Force",
+      "Lower Spell Resistance",
+      "Ravage Health"
+    ],
+    "recipes": [
+      {
+        "reagents": [
+          "Lady's Smock",
+          "Stinkhorn",
+          "Violet Coprinus"
+        ],
+        "effects": [
+          "Force",
+          "Lower Spell Resistance",
+          "Ravage Health"
+        ],
+        "description": "Force (Force): Applies Minor Enervation to your target and grants you Minor Force, reducing their Critical Damage by 10% and increasing your Critical Damage by 10%. Breach (Lower Spell Resistance): Reduces your target's Spell Resistance by 1320 for 10.5 seconds. Ravage Health (Ravage Health): Deals 1266 Poison Damage per second for 5.5 seconds."
+      }
+    ]
+  }
+]

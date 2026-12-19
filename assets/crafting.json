@@ -1,0 +1,613 @@
+{
+  "alchemyReagents": [
+    [
+      "Beetle Scuttle",
+      [
+        "Breach",
+        "Increase Armor",
+        "Protection",
+        "Vitality"
+      ]
+    ],
+    [
+      "Blessed Thistle",
+      [
+        "Restore Stamina",
+        "Increase Power",
+        "Speed",
+        "Heal Absorption"
+      ]
+    ],
+    [
+      "Blue Entoloma",
+      [
+        "Restore Health",
+        "Ravage Magicka",
+        "Invisible",
+        "Heal Absorption"
+      ]
+    ],
+    [
+      "Bugloss",
+      [
+        "Restore Health",
+        "Restore Magicka",
+        "Increase Spell Resist",
+        "Mending"
+      ]
+    ],
+    [
+      "Butterfly Wing",
+      [
+        "Restore Health",
+        "Lingering Health",
+        "Vitality",
+        "Damage Shield"
+      ]
+    ],
+    [
+      "Chaurus Egg",
+      [
+        "Ravage Magicka",
+        "Detection",
+        "Timidity",
+        "Vexation"
+      ]
+    ],
+    [
+      "Clam Gall",
+      [
+        "Increase Spell Resist",
+        "Hindrance",
+        "Vulnerability",
+        "Defile"
+      ]
+    ],
+    [
+      "Columbine",
+      [
+        "Restore Health",
+        "Restore Magicka",
+        "Restore Stamina",
+        "Unstoppable"
+      ]
+    ],
+    [
+      "Corn Flower",
+      [
+        "Ravage Health",
+        "Restore Magicka",
+        "Increase Power",
+        "Detection"
+      ]
+    ],
+    [
+      "Crimson Nirnroot",
+      [
+        "Restore Health",
+        "Gradual Ravage Health",
+        "Timidity",
+        "Force"
+      ]
+    ],
+    [
+      "Cultivated Cryptpods",
+      [
+        "Increase Power",
+        "Heroism",
+        "Damage Shield",
+        "Mending"
+      ]
+    ],
+    [
+      "Daedra-Blood Maggots",
+      [
+        "Cowardice",
+        "Entrapment",
+        "Defile",
+        "Heal Absorption"
+      ]
+    ],
+    [
+      "Dragon Rheum",
+      [
+        "Restore Magicka",
+        "Uncertainty",
+        "Speed",
+        "Heroism"
+      ]
+    ],
+    [
+      "Dragon's Bile",
+      [
+        "Invisible",
+        "Vulnerability",
+        "Vitality",
+        "Heroism"
+      ]
+    ],
+    [
+      "Dragon's Blood",
+      [
+        "Restore Stamina",
+        "Lingering Health",
+        "Defile",
+        "Heroism"
+      ]
+    ],
+    [
+      "Dragonthorn",
+      [
+        "Restore Stamina",
+        "Fracture",
+        "Increase Power",
+        "Critical"
+      ]
+    ],
+    [
+      "Emetic Russula",
+      [
+        "Ravage Health",
+        "Ravage Magicka",
+        "Ravage Stamina",
+        "Entrapment"
+      ]
+    ],
+    [
+      "Fleshfly Larva",
+      [
+        "Ravage Stamina",
+        "Vulnerability",
+        "Gradual Ravage Health",
+        "Vitality"
+      ]
+    ],
+    [
+      "Fossilized Verminous Bones",
+      [
+        "Restore Stamina",
+        "Detection",
+        "Heroism",
+        "Force"
+      ]
+    ],
+    [
+      "Imp Stool",
+      [
+        "Ravage Stamina",
+        "Increase Armor",
+        "Cowardice",
+        "Enervation"
+      ]
+    ],
+    [
+      "Lady's Smock",
+      [
+        "Restore Magicka",
+        "Breach",
+        "Critical",
+        "Force"
+      ]
+    ],
+    [
+      "Luminous Russula",
+      [
+        "Restore Health",
+        "Ravage Stamina",
+        "Cowardice",
+        "Hindrance"
+      ]
+    ],
+    [
+      "Mountain Flower",
+      [
+        "Restore Health",
+        "Restore Stamina",
+        "Increase Armor",
+        "Cowardice"
+      ]
+    ],
+    [
+      "Mudcrab Chitin",
+      [
+        "Increase Spell Resist",
+        "Increase Armor",
+        "Protection",
+        "Defile"
+      ]
+    ],
+    [
+      "Namira's Rot",
+      [
+        "Unstoppable",
+        "Invisible",
+        "Speed",
+        "Enervation"
+      ]
+    ],
+    [
+      "Nightshade",
+      [
+        "Ravage Health",
+        "Protection",
+        "Gradual Ravage Health",
+        "Defile"
+      ]
+    ],
+    [
+      "Nirnroot",
+      [
+        "Ravage Health",
+        "Uncertainty",
+        "Invisible",
+        "Heal Absorption"
+      ]
+    ],
+    [
+      "Powdered Mother of Pearl",
+      [
+        "Speed",
+        "Protection",
+        "Vitality",
+        "Mending"
+      ]
+    ],
+    [
+      "Scrib Jelly",
+      [
+        "Speed",
+        "Vulnerability",
+        "Lingering Health",
+        "Vexation"
+      ]
+    ],
+    [
+      "Spider Egg",
+      [
+        "Invisible",
+        "Hindrance",
+        "Defile",
+        "Damage Shield"
+      ]
+    ],
+    [
+      "Stinkhorn",
+      [
+        "Ravage Health",
+        "Ravage Stamina",
+        "Fracture",
+        "Force"
+      ]
+    ],
+    [
+      "Torchbug Thorax",
+      [
+        "Fracture",
+        "Uncertainty",
+        "Detection",
+        "Mending"
+      ]
+    ],
+    [
+      "Vile Coagulant",
+      [
+        "Ravage Health",
+        "Restore Magicka",
+        "Protection",
+        "Timidity"
+      ]
+    ],
+    [
+      "Violet Coprinus",
+      [
+        "Ravage Health",
+        "Ravage Magicka",
+        "Breach",
+        "Increase Power"
+      ]
+    ],
+    [
+      "Water Hyacinth",
+      [
+        "Restore Health",
+        "Critical",
+        "Entrapment",
+        "Damage Shield"
+      ]
+    ],
+    [
+      "White Cap",
+      [
+        "Ravage Magicka",
+        "Increase Spell Resist",
+        "Detection",
+        "Enervation"
+      ]
+    ],
+    [
+      "Winter's Grave Tongue",
+      [
+        "Breach",
+        "Defile",
+        "Heal Absorption",
+        "Vexation"
+      ]
+    ],
+    [
+      "Wormwood",
+      [
+        "Critical",
+        "Unstoppable",
+        "Detection",
+        "Hindrance"
+      ]
+    ]
+  ],
+  "potion": [
+    [
+      "Natural Water",
+      "Level 3"
+    ],
+    [
+      "Clear Water",
+      "Level 10"
+    ],
+    [
+      "Pristine Water",
+      "Level 20"
+    ],
+    [
+      "Cleansed Water",
+      "Level 30"
+    ],
+    [
+      "Filtered Water",
+      "Level 40"
+    ],
+    [
+      "Purified Water",
+      "CP 10"
+    ],
+    [
+      "Cloud Mist",
+      "CP 50"
+    ],
+    [
+      "Star Dew",
+      "CP 100"
+    ],
+    [
+      "Lorkhan's Tears",
+      "CP 150"
+    ]
+  ],
+  "poison": [
+    [
+      "Grease",
+      "Level 3"
+    ],
+    [
+      "Ichor",
+      "Level 10"
+    ],
+    [
+      "Slime",
+      "Level 20"
+    ],
+    [
+      "Gall",
+      "Level 30"
+    ],
+    [
+      "Terebinthine",
+      "Level 40"
+    ],
+    [
+      "Pitch-Bile",
+      "CP 10"
+    ],
+    [
+      "Tarblack",
+      "CP 50"
+    ],
+    [
+      "Night-Oil",
+      "CP 100"
+    ],
+    [
+      "Alkahest",
+      "CP 150"
+    ]
+  ],
+  "aspect": [
+    [
+      "Ta",
+      "Base",
+      "White"
+    ],
+    [
+      "Jejota",
+      "Fine",
+      "Green"
+    ],
+    [
+      "Denata",
+      "Superior",
+      "Blue"
+    ],
+    [
+      "Rekuta",
+      "Artifact",
+      "Purple"
+    ],
+    [
+      "Kuta",
+      "Legendary",
+      "Gold"
+    ]
+  ],
+  "potency": [
+    [
+      "Jora",
+      "Jode",
+      "1–10"
+    ],
+    [
+      "Porade",
+      "Notade",
+      "5–15"
+    ],
+    [
+      "Jera",
+      "Ode",
+      "10–20"
+    ],
+    [
+      "Jerora",
+      "Tade",
+      "15–25"
+    ],
+    [
+      "Odra",
+      "Jayde",
+      "20–35"
+    ],
+    [
+      "Pojora",
+      "Edode",
+      "25–35"
+    ],
+    [
+      "Edora",
+      "Pojode",
+      "30–40"
+    ],
+    [
+      "Jaera",
+      "Rekude",
+      "35–45"
+    ],
+    [
+      "Pora",
+      "Hade",
+      "40–50"
+    ],
+    [
+      "Denara",
+      "Idode",
+      "CP 10–30"
+    ],
+    [
+      "Rera",
+      "Pode",
+      "CP 30–50"
+    ],
+    [
+      "Derado",
+      "Kedeko",
+      "CP 50–70"
+    ],
+    [
+      "Rekura",
+      "Rede",
+      "CP 70–100"
+    ],
+    [
+      "Kura",
+      "Kude",
+      "CP 100–150"
+    ],
+    [
+      "Rejera",
+      "Jehade",
+      "CP 150"
+    ],
+    [
+      "Repora",
+      "Itade",
+      "CP 160"
+    ]
+  ],
+  "essence": [
+    [
+      "Dekeipa",
+      "Frost"
+    ],
+    [
+      "Deni",
+      "Stamina"
+    ],
+    [
+      "Denima",
+      "Stamina Regen"
+    ],
+    [
+      "Deteri",
+      "Armor"
+    ],
+    [
+      "Hakeijo",
+      "Prism"
+    ],
+    [
+      "Haoko",
+      "Disease"
+    ],
+    [
+      "Indeko",
+      "Prismatic Regen"
+    ],
+    [
+      "Kaderi",
+      "Shield"
+    ],
+    [
+      "Kuoko",
+      "Poison"
+    ],
+    [
+      "Makderi",
+      "Spell Harm"
+    ],
+    [
+      "Makko",
+      "Magicka"
+    ],
+    [
+      "Makkoma",
+      "Magicka Regen"
+    ],
+    [
+      "Meip",
+      "Shock"
+    ],
+    [
+      "Oko",
+      "Health"
+    ],
+    [
+      "Okoma",
+      "Health Regen"
+    ],
+    [
+      "Okori",
+      "Power"
+    ],
+    [
+      "Oru",
+      "Alchemist"
+    ],
+    [
+      "Rakeipa",
+      "Fire"
+    ],
+    [
+      "Taderi",
+      "Physical Harm"
+    ],
+    [
+      "Idenko",
+      "Prismatic Regen"
+    ]
+  ]
+}

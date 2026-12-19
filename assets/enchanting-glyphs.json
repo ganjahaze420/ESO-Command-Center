@@ -1,0 +1,398 @@
+[
+  {
+    "slot": "Weapon",
+    "polarity": "Subtractive",
+    "name": "Glyph of Absorb Magicka",
+    "category": "Weapon · Subtractive",
+    "runes": [
+      "Makko",
+      "Itade"
+    ],
+    "effect": "Deals 1900 Magic Damage and restores 354 Magicka."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Subtractive",
+    "name": "Glyph of Absorb Stamina",
+    "category": "Weapon · Subtractive",
+    "runes": [
+      "Deni",
+      "Itade"
+    ],
+    "effect": "Deals 1900 Physical Damage and restores 354 Stamina."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Subtractive",
+    "name": "Glyph of Crushing",
+    "category": "Weapon · Subtractive",
+    "runes": [
+      "Deteri",
+      "Itade"
+    ],
+    "effect": "Reduce the target's Physical and Spell Resistance by 1622 for 5 seconds."
+  },
+  {
+    "slot": "Armor",
+    "polarity": "Additive",
+    "name": "Glyph of Health",
+    "category": "Armor · Additive",
+    "runes": [
+      "Oko",
+      "Repora"
+    ],
+    "effect": "Adds up to 954 Maximum Health."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Additive",
+    "name": "Glyph of Increase Magical Harm",
+    "category": "Jewelry · Additive",
+    "runes": [
+      "Makderi",
+      "Repora"
+    ],
+    "effect": "Adds 174 Spell Damage."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Additive",
+    "name": "Glyph of Increase Physical Harm",
+    "category": "Jewelry · Additive",
+    "runes": [
+      "Taderi",
+      "Repora"
+    ],
+    "effect": "Adds 174 Weapon Damage."
+  },
+  {
+    "slot": "Armor",
+    "polarity": "Additive",
+    "name": "Glyph of Magicka",
+    "category": "Armor · Additive",
+    "runes": [
+      "Makko",
+      "Repora"
+    ],
+    "effect": "Adds up to 868 Maximum Magicka."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Additive",
+    "name": "Glyph of Magicka Recovery",
+    "category": "Jewelry · Additive",
+    "runes": [
+      "Makkoma",
+      "Repora"
+    ],
+    "effect": "Adds 169 Magicka Recovery."
+  },
+  {
+    "slot": "Armor",
+    "polarity": "Additive",
+    "name": "Glyph of Prismatic Defense",
+    "category": "Armor · Additive",
+    "runes": [
+      "Hakeijo",
+      "Repora"
+    ],
+    "effect": "Adds up to 434 Maximum Magicka. Adds up to 477 Maximum Health. Adds up to 434 Maximum Stamina."
+  },
+  {
+    "slot": "Armor",
+    "polarity": "Additive",
+    "name": "Glyph of Stamina",
+    "category": "Armor · Additive",
+    "runes": [
+      "Deni",
+      "Repora"
+    ],
+    "effect": "Adds up to 868 Maximum Stamina."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Additive",
+    "name": "Glyph of Stamina Recovery",
+    "category": "Jewelry · Additive",
+    "runes": [
+      "Denima",
+      "Repora"
+    ],
+    "effect": "Adds 169 Stamina Recovery."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Subtractive",
+    "name": "Glyph of Weakening",
+    "category": "Weapon · Subtractive",
+    "runes": [
+      "Okori",
+      "Itade"
+    ],
+    "effect": "Reduce target Weapon Damage and Spell Damage by 348 for 5 seconds."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Additive",
+    "name": "Glyph of Weapon Damage",
+    "category": "Weapon · Additive",
+    "runes": [
+      "Okori",
+      "Repora"
+    ],
+    "effect": "Increase your Weapon Damage and Spell Damage by 348 for 5 seconds."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Subtractive",
+    "name": "Glyph of Absorb Health",
+    "category": "Weapon · Subtractive",
+    "runes": [
+      "Oko",
+      "Itade"
+    ],
+    "effect": "Deals 1900 Magic Damage and restores 878 Health."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Additive",
+    "name": "Glyph of Bashing",
+    "category": "Jewelry · Additive",
+    "runes": [
+      "Kaderi",
+      "Repora"
+    ],
+    "effect": "Adds 500 damage to your Bash attacks."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Subtractive",
+    "name": "Glyph of Decrease Health",
+    "category": "Weapon · Subtractive",
+    "runes": [
+      "Okoma",
+      "Itade"
+    ],
+    "effect": "Deals Oblivion Damage based on a portion of the enemy's Max Health. Deals a maximum of 4875 Oblivion Damage."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Decrease Physical Harm",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Taderi",
+      "Itade"
+    ],
+    "effect": "Adds 927 Physical Resistance."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Decrease Spell Harm",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Makderi",
+      "Itade"
+    ],
+    "effect": "Adds 927 Spell Resistance."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Additive",
+    "name": "Glyph of Hardening",
+    "category": "Weapon · Additive",
+    "runes": [
+      "Deteri",
+      "Repora"
+    ],
+    "effect": "Grants a 3784 point Damage Shield for 5 seconds."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Additive",
+    "name": "Glyph of Health Recovery",
+    "category": "Jewelry · Additive",
+    "runes": [
+      "Okoma",
+      "Repora"
+    ],
+    "effect": "Adds 169 Health Recovery."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Additive",
+    "name": "Glyph of Potion Boost",
+    "category": "Jewelry · Additive",
+    "runes": [
+      "Oru",
+      "Repora"
+    ],
+    "effect": "Increase the duration of potion effects by 3.6 seconds."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Potion Speed",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Oru",
+      "Itade"
+    ],
+    "effect": "Reduce the cooldown of potions below this item's level by 5 seconds."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Reduce Feat Cost",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Denima",
+      "Itade"
+    ],
+    "effect": "Reduce Stamina cost of abilities by 203."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Reduce Spell Cost",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Makkoma",
+      "Itade"
+    ],
+    "effect": "Reduce Magicka cost of spells by 203."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Shielding",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Kaderi",
+      "Itade"
+    ],
+    "effect": "Reduce cost of Bash by 203 and reduce cost of Blocking by 203."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Disease Resist",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Haoko",
+      "Itade"
+    ],
+    "effect": "Adds 3520 Disease Resistance."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Additive",
+    "name": "Glyph of Flame",
+    "category": "Weapon · Additive",
+    "runes": [
+      "Rakeipa",
+      "Repora"
+    ],
+    "effect": "Deals 2661 Flame Damage."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Flame Resist",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Rakeipa",
+      "Itade"
+    ],
+    "effect": "Adds 3520 Flame Resistance."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Additive",
+    "name": "Glyph of Foulness",
+    "category": "Weapon · Additive",
+    "runes": [
+      "Haoko",
+      "Repora"
+    ],
+    "effect": "Deals 2534 Disease Damage."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Additive",
+    "name": "Glyph of Frost",
+    "category": "Weapon · Additive",
+    "runes": [
+      "Dekeipa",
+      "Repora"
+    ],
+    "effect": "Deals 2534 Frost Damage."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Frost Resist",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Dekeipa",
+      "Itade"
+    ],
+    "effect": "Adds 3520 Frost Resistance."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Additive",
+    "name": "Glyph of Poison",
+    "category": "Weapon · Additive",
+    "runes": [
+      "Kuoko",
+      "Repora"
+    ],
+    "effect": "Deals 2661 Poison Damage."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Poison Resist",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Kuoko",
+      "Itade"
+    ],
+    "effect": "Adds 3520 Poison Resistance."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Subtractive",
+    "name": "Glyph of Prismatic Onslaught",
+    "category": "Weapon · Subtractive",
+    "runes": [
+      "Hakeijo",
+      "Itade"
+    ],
+    "effect": "Deals 1900 Magic Damage and restores 439 Health and 177 Magicka and Stamina."
+  },
+  {
+    "slot": "Weapon",
+    "polarity": "Additive",
+    "name": "Glyph of Shock",
+    "category": "Weapon · Additive",
+    "runes": [
+      "Meip",
+      "Repora"
+    ],
+    "effect": "Deals 2534 Shock Damage."
+  },
+  {
+    "slot": "Jewelry",
+    "polarity": "Subtractive",
+    "name": "Glyph of Shock Resist",
+    "category": "Jewelry · Subtractive",
+    "runes": [
+      "Meip",
+      "Itade"
+    ],
+    "effect": "Adds 3520 Shock Resistance."
+  }
+]

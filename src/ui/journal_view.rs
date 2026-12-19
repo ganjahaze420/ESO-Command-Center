@@ -1,0 +1,711 @@
+use super::*;
+use crate::journal::{Action::*, *};
+use crate::notes::files::Preview;
+use iced::widget::column;
+use iced::widget::{pick_list, text_editor};
+use Msg::Journal as j;
+fn btn(t: &'static str, a: Action) -> El<'static> {
+    button(t).on_press(j(a)).padding([8, 14]).into()
+}
+fn link(t: &'static str, a: Action) -> El<'static> {
+    button(t).on_press(j(a)).style(button::text).into()
+}
+fn cap(s: impl Into<String>) -> iced::widget::Text<'static> {
+    text(s.into())
+        .size(14)
+        .style(crate::appearance::paint(GOLD))
+}
+fn sub(s: impl Into<String>) -> iced::widget::Text<'static> {
+    text(s.into())
+        .size(20)
+        .style(crate::appearance::paint(SAGE))
+}
+fn entry(label: &str, x: &str, cb: impl Fn(String) -> Action + 'static) -> El<'static> {
+    column![
+        cap(label),
+        text_input("", x).on_input(move |x| j(cb(x))).padding(10)
+    ]
+    .spacing(5)
+    .width(Fill)
+    .into()
+}
+fn form(d: &Value, g: &'static str, k: &'static str, l: &str) -> El<'static> {
+    entry(
+        l,
+        &val(if g.is_empty() { &d[k] } else { &d[g][k] }),
+        move |x| Set(g, k, x),
+    )
+}
+fn joined(v: &Value, k: &str) -> String {
+    arr(v, k).iter().map(val).collect::<Vec<_>>().join(", ")
+}
+fn line(l: &str, x: impl Into<String>) -> El<'static> {
+    gear_line(l, x, "")
+}
+fn gear_color(quality: &str) -> Color {
+    crate::player::QUALITY
+        .into_iter()
+        .find(|q| q.eq_ignore_ascii_case(quality.trim()))
+        .map(super::companion_view::tone)
+        .unwrap_or(INK)
+}
+fn gear_line(l: &str, x: impl Into<String>, quality: &str) -> El<'static> {
+    row![
+        text(l.to_owned())
+            .size(15)
+            .width(180)
+            .style(crate::appearance::paint(MUTED)),
+        text(x.into())
+            .style(crate::appearance::paint(gear_color(quality)))
+            .width(Fill)
+    ]
+    .spacing(10)
+    .into()
+}
+#[derive(Clone, PartialEq, Eq)]
+struct Choice(String, String);
+impl std::fmt::Display for Choice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.1)
+    }
+}
+fn choose(
+    data: &Value,
+    d: &Value,
+    k: &'static str,
+    label: &str,
+    rows: &[Value],
+    none: &str,
+) -> El<'static> {
+    let mut list = vec![Choice(String::new(), none.into())];
+    let id = val(&d[k]);
+    for v in rows {
+        let mut n = val(&v["name"]);
+        if let Some(c) = find(arr(data, "characters"), &v["characterId"]) {
+            n = format!("{}   ·   {}", val(&c["name"]), n)
+        }
+        if list.iter().any(|o| o.1 == n) {
+            n += &format!("  ({})", list.len())
+        }
+        list.push(Choice(val(&v["id"]), n))
+    }
+    let current = list
+        .iter()
+        .find(|o| o.0 == id)
+        .cloned()
+        .unwrap_or(Choice(id, "Historical selection".into()));
+    column![
+        cap(label),
+        pick_list(list, Some(current), move |x| j(Set("", k, x.0)))
+            .width(Fill)
+            .padding(10)
+    ]
+    .spacing(6)
+    .width(Fill)
+    .into()
+}
+fn columns(items: Vec<El<'static>>, wide: bool) -> El<'static> {
+    let mut it = items.into_iter();
+    let mut out = Column::new().spacing(12);
+    while let Some(x) = it.next() {
+        let mut r = row![x].spacing(14);
+        if wide {
+            if let Some(y) = it.next() {
+                r = r.push(y)
+            }
+        }
+        out = out.push(r)
+    }
+    out.into()
+}
+fn who(data: &Value, d: &Value, c: bool) -> String {
+    let mut names = vec![];
+    if c {
+        names.push(
+            find(arr(data, "companions"), &d["companionId"])
+                .map(|x| val(&x["name"]))
+                .unwrap_or_else(|| val(&d["companionName"])),
+        );
+        names.push(val(&d["companionBuildSnapshot"]["name"]))
+    }
+    let p = if d["playerBuildSnapshot"].is_object() {
+        &d["playerBuildSnapshot"]
+    } else {
+        &d["buildSnapshot"]
+    };
+    if !s(p, "characterName").is_empty() {
+        names.push(val(&p["characterName"]))
+    } else if let Some(ch) = find(arr(data, "characters"), &p["characterId"]) {
+        names.push(val(&ch["name"]))
+    }
+    names.push(val(&p["name"]));
+    names.retain(|x| !x.is_empty());
+    names.join("   ·   ")
+}
+fn search(v: &Value, q: &str) -> bool {
+    match v {
+        Value::Object(map) => map
+            .iter()
+            .any(|(k, x)| k != "id" && !k.ends_with("Id") && k != "photo" && search(x, q)),
+        Value::Array(items) => items.iter().any(|x| search(x, q)),
+        Value::String(x) => x.to_lowercase().contains(q),
+        Value::Number(n) => n.to_string().contains(q),
+        _ => false,
+    }
+}
+fn readable(k: &str) -> String {
+    let mut out = String::new();
+    for c in k.chars() {
+        if c.is_uppercase() {
+            out.push(' ')
+        }
+        if out.is_empty() {
+            out.extend(c.to_uppercase())
+        } else {
+            out.push(c)
+        }
+    }
+    out
+}
+fn snapshot(v: &Value, depth: u8) -> El<'static> {
+    let mut body = Column::new().spacing(8);
+    if let Some(map) = v.as_object() {
+        for (k, x) in map {
+            if k == "id" || k.ends_with("Id") || k == "photo" || x.is_null() || x == "" {
+                continue;
+            }
+            if x.is_array() || x.is_object() {
+                if depth < 5 {
+                    body = body.push(cap(readable(k))).push(snapshot(x, depth + 1))
+                }
+            } else {
+                let quality = match k.as_str() {
+                    "weapon" | "weaponQuality" | "weaponTrait" => s(v, "weaponQuality"),
+                    "quality" => s(v, "quality"),
+                    _ => "",
+                };
+                body = body.push(gear_line(&readable(k), val(x), quality))
+            }
+        }
+    } else if let Some(a) = v.as_array() {
+        for (i, x) in a.iter().enumerate() {
+            if x.is_object() {
+                let mut parts = vec![];
+                for k in [
+                    "slot",
+                    "type",
+                    "name",
+                    "weight",
+                    "set",
+                    "quality",
+                    "trait",
+                    "enchantment",
+                ] {
+                    if !val(&x[k]).is_empty() {
+                        parts.push(val(&x[k]))
+                    }
+                }
+                if !parts.is_empty() {
+                    body = body.push(gear_line(
+                        &format!("{}", i + 1),
+                        parts.join("   ·   "),
+                        s(x, "quality"),
+                    ))
+                } else if depth < 5 {
+                    body = body.push(snapshot(x, depth + 1))
+                }
+            } else if x.is_array() && depth < 5 {
+                body = body.push(snapshot(x, depth + 1))
+            } else if x != "" {
+                body = body.push(line(&format!("{}", i + 1), val(x)))
+            }
+        }
+    }
+    body.into()
+}
+impl App {
+    pub(super) fn journal_view(&self) -> El<'_> {
+        let st = &self.journal;
+        let d = &st.draft;
+        let data = &self.reference.data;
+        let wide = self.window_width >= 1100.;
+        let mut body = Column::new().spacing(15);
+        if !st.error.is_empty() {
+            body = body.push(text(&st.error).style(crate::appearance::paint(GOLD)))
+        }
+        if let Some(a) = &st.ask {
+            let (prompt,desc,confirm)=match a{
+ Delete=>("Delete this test?",format!("“{}” and its {} attachment reference(s) will be removed from the native journal. Stored files stay on disk for recovery. Builds are unaffected.",title(d),arr(d,"attachments").len()),"Delete test"),
+ Detach(_)=>("Remove this attachment?","The file stays on disk. Save the test to commit the removal.".into(),"Remove"),
+ _=>("Discard this draft?","You’ll lose unsaved changes to this test. Any copied files will remain on disk.".into(),"Discard")};
+            return body
+                .push(card(
+                    column![
+                        sub(prompt),
+                        text(desc),
+                        row![
+                            btn("Keep working", Cancel),
+                            button(confirm)
+                                .on_press(j(Confirm))
+                                .style(button::danger)
+                                .padding(8)
+                        ]
+                        .spacing(12)
+                    ]
+                    .spacing(16),
+                ))
+                .into();
+        }
+        if let Some((i, p)) = &st.preview {
+            let a = &d["attachments"][*i];
+            let mut v = column![
+                btn("Back to test", ClosePreview),
+                sub(val(&a["name"])),
+                text(val(&a["caption"]))
+            ]
+            .spacing(12);
+            v = match p {
+                Preview::Text(t) => v.push(text(t)),
+                Preview::Image(h) => v.push(image(h.clone()).width(Fill)),
+            };
+            return body.push(card(v)).into();
+        }
+        if !st.editing() && st.index.is_none() {
+            let mut list = vec![];
+            let q = st.query.trim().to_lowercase();
+            for c in [false, true] {
+                if st.filter == if c { "Player" } else { "Companion" } {
+                    continue;
+                }
+                for (i, t) in arr(data, key(c)).iter().enumerate() {
+                    let name = who(data, t, c);
+                    if !q.is_empty() && !name.to_lowercase().contains(&q) && !search(t, &q) {
+                        continue;
+                    }
+                    list.push((c, i, t, name))
+                }
+            }
+            list.sort_by(|a, b| {
+                s(b.2, "date")
+                    .cmp(s(a.2, "date"))
+                    .then_with(|| s(b.2, "updatedAt").cmp(s(a.2, "updatedAt")))
+            });
+            let filter = if st.filter.is_empty() {
+                "All tests"
+            } else {
+                &st.filter
+            };
+            body = body
+                .push(
+                    row![
+                        sub(format!(
+                            "{} record{}",
+                            list.len(),
+                            if list.len() == 1 { "" } else { "s" }
+                        )),
+                        horizontal_space(),
+                        btn("New player test", New(false)),
+                        btn("New companion test", New(true))
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+                )
+                .push(
+                    row![
+                        text_input("Search tests, builds, measurements or notes…", &st.query)
+                            .on_input(|x| j(Search(x)))
+                            .padding(10),
+                        pick_list(["All tests", "Player", "Companion"], Some(filter), |x| j(
+                            Filter(x.into())
+                        ))
+                        .width(162)
+                        .padding(10)
+                    ]
+                    .spacing(12),
+                );
+            if list.is_empty() {
+                body = body.push(card(
+                    column![
+                        sub("No matching tests"),
+                        text("Start a player or companion test, or change the search and filter.")
+                    ]
+                    .spacing(10),
+                ))
+            }
+            for (c, i, t, name) in list {
+                let mut info = column![
+                    row![
+                        cap(if c { "COMPANION" } else { "PLAYER" }),
+                        text(val(&t["date"])).style(crate::appearance::paint(MUTED)),
+                        horizontal_space(),
+                        text(format!(
+                            "{} file{}",
+                            arr(t, "attachments").len(),
+                            if arr(t, "attachments").len() == 1 {
+                                ""
+                            } else {
+                                "s"
+                            }
+                        ))
+                        .style(crate::appearance::paint(MUTED))
+                    ]
+                    .spacing(14),
+                    text(title(t)).size(21)
+                ]
+                .spacing(7)
+                .width(Fill);
+                let meta = [name, val(&t["target"]), joined(t, "testTypes")]
+                    .into_iter()
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("   ·   ");
+                if !meta.is_empty() {
+                    info = info.push(text(meta).size(15).style(crate::appearance::paint(SAGE)))
+                }
+                body = body.push(card(
+                    row![info, btn("View test", Open(c, i))]
+                        .spacing(14)
+                        .align_y(Alignment::Center),
+                ))
+            }
+            return body.into();
+        }
+        let kind = if st.comp { "Companion" } else { "Player" };
+        if st.editing() {
+            let steps = [
+                "Identification",
+                "Measurements",
+                "Conditions & files",
+                "Review",
+            ];
+            body = body.push(
+                row![
+                    sub(format!("{kind} test   /   {} of 4", st.step)),
+                    horizontal_space(),
+                    link("Cancel", Leave(None, None))
+                ]
+                .align_y(Alignment::Center),
+            );
+            let mut tab = iced::widget::Row::new().spacing(10);
+            for (i, l) in steps.iter().enumerate() {
+                let n = i as u8 + 1;
+                tab = tab.push(
+                    text(format!("{n}  {l}"))
+                        .size(if wide { 16 } else { 13 })
+                        .style(crate::appearance::paint(if n == st.step {
+                            GOLD
+                        } else {
+                            MUTED
+                        }))
+                        .width(Fill),
+                )
+            }
+            body = body.push(tab);
+        } else {
+            body = body.push(
+                row![
+                    link("‹ All tests", Back),
+                    horizontal_space(),
+                    btn("Edit test", Edit),
+                    button("Delete test")
+                        .on_press(j(Delete))
+                        .style(button::danger)
+                        .padding(8)
+                ]
+                .spacing(12)
+                .align_y(Alignment::Center),
+            )
+        }
+        match st.step {
+            1 => {
+                let mut id = column![
+                    sub("Test details"),
+                    form(d, "", "title", "Title  ·  optional"),
+                    columns(
+                        vec![
+                            form(d, "", "date", "Date  ·  YYYY-MM-DD"),
+                            form(d, "", "target", "Target or encounter")
+                        ],
+                        wide
+                    )
+                ]
+                .spacing(12);
+                if st.comp {
+                    let c = find(arr(data, "companions"), &d["companionId"]);
+                    id = id.push(columns(
+                        vec![
+                            choose(
+                                data,
+                                d,
+                                "companionId",
+                                "Companion",
+                                arr(data, "companions"),
+                                "Choose a companion",
+                            ),
+                            choose(
+                                data,
+                                d,
+                                "buildId",
+                                "Companion build",
+                                c.map(|v| arr(v, "builds")).unwrap_or_default(),
+                                "Custom configuration",
+                            ),
+                        ],
+                        wide,
+                    ))
+                }
+                id=id.push(choose(data,d,"playerBuildId","Player build",arr(data,"playerBuilds"),"No linked player build")).push(text("Selecting a build captures its current gear and skills. Existing snapshots stay unchanged unless you change the selection.").size(14).style(crate::appearance::paint(MUTED)));
+                body = body.push(card(id));
+                let mut types = column![
+                    sub("Test types"),
+                    text("Select any combination, or leave blank for custom results and notes.")
+                        .size(15)
+                ]
+                .spacing(10);
+                for &(t, _) in GROUPS {
+                    types = types.push(
+                        checkbox(t, arr(d, "testTypes").iter().any(|x| x == t))
+                            .on_toggle(move |x| j(Toggle(t, x))),
+                    )
+                }
+                body = body.push(card(types))
+            }
+            2 => {
+                for &(t, fields) in GROUPS {
+                    if !arr(d, "testTypes").iter().any(|x| x == t)
+                        && !fields
+                            .iter()
+                            .any(|(k, _, _)| !value(&d["measurements"][*k]).is_empty())
+                    {
+                        continue;
+                    }
+                    let mut inputs = vec![];
+                    for &(k, l, u) in fields {
+                        let label = if u.is_empty() {
+                            l.into()
+                        } else {
+                            format!("{l}  ·  {u}")
+                        };
+                        inputs.push(entry(&label, &value(&d["measurements"][k]), move |x| {
+                            Measure(k, u, x)
+                        }))
+                    }
+                    body = body.push(card(column![sub(t), columns(inputs, wide)].spacing(12)))
+                }
+                let mut custom = column![row![
+                    sub("Custom measurements"),
+                    horizontal_space(),
+                    btn("Add measurement", Add)
+                ]
+                .align_y(Alignment::Center)]
+                .spacing(12);
+                for (i, x) in arr(d, "customMeasurements").iter().enumerate() {
+                    let field = move |k, l| entry(l, &val(&x[k]), move |v| Custom(i, k, v));
+                    custom = custom.push(
+                        row![
+                            field("name", "Name"),
+                            field("value", "Value"),
+                            field("unit", "Unit"),
+                            link("Remove", Remove(i))
+                        ]
+                        .align_y(Alignment::End)
+                        .spacing(8),
+                    )
+                }
+                body = body.push(card(custom))
+            }
+            3 => {
+                for (k, l, fields) in [
+                    ("conditions", "Test conditions", CONDITIONS),
+                    (
+                        "customCompanionConfig",
+                        "Custom companion configuration",
+                        CONFIG,
+                    ),
+                ] {
+                    if k != "conditions" && !st.comp {
+                        continue;
+                    }
+                    body = body.push(card(
+                        column![
+                            sub(l),
+                            columns(
+                                fields.iter().map(|&(a, b)| form(d, k, a, b)).collect(),
+                                wide
+                            )
+                        ]
+                        .spacing(14),
+                    ))
+                }
+                body = body.push(card(
+                    column![
+                        sub("Notes and observations"),
+                        text_editor(&st.body)
+                            .on_action(|x| j(Notes(x)))
+                            .height(165)
+                            .padding(12),
+                        entry(
+                            "Tags  ·  separate with commas",
+                            &arr(d, "tags").iter().map(val).collect::<Vec<_>>().join(","),
+                            |x| Set("", "tags", x)
+                        )
+                    ]
+                    .spacing(10),
+                ))
+            }
+            _ => {
+                let mut intro = column![
+                    cap(format!("{kind}   /   {}", val(&d["date"]))),
+                    text(title(d)).size(25),
+                    sub(who(data, d, st.comp))
+                ]
+                .spacing(9);
+                for (l, x) in [
+                    ("Target", val(&d["target"])),
+                    ("Test types", joined(d, "testTypes")),
+                    ("Tags", joined(d, "tags")),
+                ] {
+                    if !x.is_empty() {
+                        intro = intro.push(line(l, x))
+                    }
+                }
+                body = body.push(card(intro));
+                for (k, l) in [
+                    ("playerBuildSnapshot", "Player build snapshot"),
+                    ("companionBuildSnapshot", "Companion build snapshot"),
+                ] {
+                    if d[k].is_object() {
+                        let show = st.expanded.contains(&k);
+                        let mut v = column![row![
+                            sub(l),
+                            horizontal_space(),
+                            link(
+                                if show { "Hide" } else { "Show gear and skills" },
+                                Expand(k)
+                            )
+                        ]
+                        .align_y(Alignment::Center)]
+                        .spacing(12);
+                        if show {
+                            v = v.push(snapshot(&d[k], 0))
+                        }
+                        body = body.push(card(v))
+                    }
+                }
+                let mut metrics = column![sub("Measurements")].spacing(10);
+                let mut any = false;
+                if let Some(map) = d["measurements"].as_object() {
+                    for (k, e) in map {
+                        let x = value(e);
+                        if x.is_empty() {
+                            continue;
+                        }
+                        let (_, l, u) = GROUPS
+                            .iter()
+                            .flat_map(|g| g.1)
+                            .find(|f| f.0 == k)
+                            .copied()
+                            .unwrap_or(("", k.as_str(), ""));
+                        any = true;
+                        metrics = metrics
+                            .push(line(l, format!("{x} {}", e["unit"].as_str().unwrap_or(u))))
+                    }
+                }
+                for e in arr(d, "customMeasurements") {
+                    any = true;
+                    metrics = metrics.push(line(
+                        &val(&e["name"]),
+                        format!("{} {}", val(&e["value"]), val(&e["unit"])),
+                    ))
+                }
+                if any {
+                    body = body.push(card(metrics))
+                }
+                for (k, l) in [
+                    ("conditions", "Test conditions"),
+                    ("customCompanionConfig", "Custom companion configuration"),
+                ] {
+                    if d[k]
+                        .as_object()
+                        .is_some_and(|m| m.values().any(|x| !val(x).is_empty()))
+                    {
+                        body = body.push(card(column![sub(l), snapshot(&d[k], 0)].spacing(12)))
+                    }
+                }
+                if !val(&d["notes"]).is_empty() {
+                    body = body.push(card(
+                        column![sub("Notes and observations"), text(val(&d["notes"]))].spacing(10),
+                    ))
+                }
+            }
+        }
+        if matches!(st.step, 0 | 3 | 4) {
+            let mut files = column![sub(format!(
+                "Attachments   ·   {}",
+                arr(d, "attachments").len()
+            ))]
+            .spacing(14);
+            if st.step == 3 {
+                files = files.push(
+                    row![
+                        btn("Add files", Pick),
+                        text("PNG, JPEG, WebP, TXT, CSV or LOG   ·   25 MiB each")
+                            .size(14)
+                            .style(crate::appearance::paint(MUTED))
+                    ]
+                    .spacing(12)
+                    .align_y(Alignment::Center),
+                )
+            }
+            for (i, a) in arr(d, "attachments").iter().enumerate() {
+                let mut r = row![
+                    text(val(&a["name"])).width(Fill),
+                    btn("Preview", Inspect(i))
+                ]
+                .align_y(Alignment::Center)
+                .spacing(10);
+                if st.step == 3 {
+                    r = r.push(link("Remove", Detach(i)))
+                }
+                let mut item = column![r].spacing(8);
+                if st.step == 3 {
+                    item = item.push(entry("Caption", &val(&a["caption"]), move |v| {
+                        Caption(i, v)
+                    }))
+                } else if !val(&a["caption"]).is_empty() {
+                    item =
+                        item.push(text(val(&a["caption"])).style(crate::appearance::paint(MUTED)))
+                }
+                files = files.push(
+                    container(item)
+                        .padding(12)
+                        .style(|theme| surface(theme, BG, EDGE)),
+                )
+            }
+            body = body.push(card(files))
+        }
+        if st.editing() {
+            let mut nav = iced::widget::Row::new();
+            if st.step > 1 {
+                nav = nav.push(link("Previous", Step(st.step - 1)))
+            }
+            body = body.push(nav.push(horizontal_space()).push(if st.step == 4 {
+                btn("Save test", Save)
+            } else {
+                btn("Continue", Step(st.step + 1))
+            }))
+        }
+        body.into()
+    }
+}
+
+#[test]
+fn journal_uses_build_quality_palette() {
+    for q in crate::player::QUALITY {
+        assert_eq!(gear_color(q), super::companion_view::tone(q));
+        assert_eq!(gear_color(&q.to_lowercase()), gear_color(q));
+    }
+    for q in ["", "Tank", "Unknown"] {
+        assert_eq!(gear_color(q), INK)
+    }
+}

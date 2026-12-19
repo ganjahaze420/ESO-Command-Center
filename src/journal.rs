@@ -1,0 +1,907 @@
+pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
+    (
+        "Damage / DPS",
+        &[
+            ("damage", "Total damage dealt", "damage"),
+            ("dps", "Damage per second", "damage/s"),
+            ("damageDuration", "Parse / damage duration", "s"),
+            ("criticalDamage", "Critical damage", "damage"),
+        ],
+    ),
+    (
+        "Healing",
+        &[
+            ("healing", "Total healing", "healing"),
+            ("hps", "Healing per second", "healing/s"),
+            ("overhealing", "Overhealing", "%"),
+        ],
+    ),
+    (
+        "Tank / Survivability",
+        &[
+            ("damageTaken", "Damage taken", "damage"),
+            ("deaths", "Deaths", "count"),
+            ("survivalDuration", "Time survived", "s"),
+            ("defensiveUptime", "Defensive uptime", "%"),
+        ],
+    ),
+    (
+        "Support / Utility",
+        &[
+            ("buffsApplied", "Buffs applied / maintained", ""),
+            ("debuffsApplied", "Debuffs applied / maintained", ""),
+            ("resourcesRestored", "Resources restored", "resource"),
+            ("supportNotes", "Support / utility results", ""),
+        ],
+    ),
+    (
+        "Behavior / AI",
+        &[
+            ("positioning", "Positioning", ""),
+            ("abilityUsage", "Ability usage", ""),
+            ("targeting", "Targeting", ""),
+            ("movement", "Movement", ""),
+            ("behaviorIssues", "Observed issues", ""),
+        ],
+    ),
+];
+use crate::{notes::files, store::Result, App, Msg};
+use iced::{
+    widget::{scrollable, text_editor},
+    window, Task,
+};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+pub const CONDITIONS: &[(&str, &str)] = &[
+    ("difficulty", "Difficulty"),
+    ("groupSize", "Group size"),
+    ("encounterDetails", "Encounter details"),
+    ("playerSetupChanges", "Player setup changes"),
+    ("buffsDebuffs", "Buffs and debuffs"),
+    ("consumables", "Consumables"),
+    ("environment", "Environment"),
+    ("customConditions", "Other conditions"),
+];
+pub const CONFIG: &[(&str, &str)] = &[
+    ("weaponType", "Weapon type"),
+    ("weaponDetails", "Weapon trait and quality"),
+    ("armorDetails", "Armor and jewelry"),
+    ("skills", "Skills"),
+    ("otherDetails", "Other details"),
+];
+pub fn key(comp: bool) -> &'static str {
+    if comp {
+        "companionTests"
+    } else {
+        "playerTests"
+    }
+}
+pub fn arr<'a>(v: &'a Value, k: &str) -> &'a [Value] {
+    v[k].as_array().map(Vec::as_slice).unwrap_or_default()
+}
+pub fn val(v: &Value) -> String {
+    match v {
+        Value::Null => String::new(),
+        Value::String(s) => s.clone(),
+        _ => v.to_string(),
+    }
+}
+pub fn value(v: &Value) -> String {
+    if v.is_object() {
+        val(&v["value"])
+    } else {
+        val(v)
+    }
+}
+pub fn find<'a>(rows: &'a [Value], id: &Value) -> Option<&'a Value> {
+    rows.iter()
+        .find(|r| id.as_str().is_some_and(|s| !s.is_empty()) && r["id"] == *id)
+}
+pub fn title(v: &Value) -> String {
+    for k in ["title", "target", "date"] {
+        if let Some(x) = v[k].as_str().filter(|x| !x.trim().is_empty()) {
+            return x.into();
+        }
+    }
+    "Test record".into()
+}
+pub fn player_id(v: &Value) -> String {
+    [
+        "/playerBuildId",
+        "/buildId",
+        "/playerBuildSnapshot/id",
+        "/buildSnapshot/id",
+    ]
+    .iter()
+    .find_map(|k| v.pointer(k)?.as_str().filter(|s| !s.is_empty()))
+    .unwrap_or("")
+    .into()
+}
+#[derive(Debug, Clone)]
+pub enum Action {
+    Search(String),
+    Filter(String),
+    New(bool),
+    Open(bool, usize),
+    Edit,
+    Back,
+    Step(u8),
+    Set(&'static str, &'static str, String),
+    Toggle(&'static str, bool),
+    Measure(&'static str, &'static str, String),
+    Custom(usize, &'static str, String),
+    Add,
+    Remove(usize),
+    Notes(text_editor::Action),
+    Save,
+    Delete,
+    Leave(Option<usize>, Option<window::Id>),
+    Cancel,
+    Confirm,
+    Pick,
+    Picked(u128, Vec<PathBuf>),
+    Inspect(usize),
+    ClosePreview,
+    Detach(usize),
+    Caption(usize, String),
+    Expand(&'static str),
+}
+use Action::*;
+#[derive(Default)]
+pub struct State {
+    pub query: String,
+    pub filter: String,
+    pub comp: bool,
+    pub index: Option<usize>,
+    pub step: u8,
+    pub draft: Value,
+    pub original: Value,
+    pub body: text_editor::Content,
+    pub ask: Option<Action>,
+    pub preview: Option<(usize, files::Preview)>,
+    pub expanded: Vec<&'static str>,
+    pub error: String,
+    session: u128,
+}
+fn stamp() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos()
+}
+impl State {
+    pub fn editing(&self) -> bool {
+        self.step > 0
+    }
+    pub fn reset_detail(&mut self) {
+        *self = Self {
+            query: std::mem::take(&mut self.query),
+            filter: std::mem::take(&mut self.filter),
+            ..Default::default()
+        }
+    }
+    fn load(&mut self, v: Value, comp: bool, index: Option<usize>, step: u8) {
+        self.reset_detail();
+        self.session = stamp();
+        self.comp = comp;
+        self.index = index;
+        self.step = step;
+        self.original = v.clone();
+        self.draft = v;
+        let d = &mut self.draft;
+        if d["notes"].is_null() {
+            d["notes"] = d["observations"].clone()
+        }
+        self.body = text_editor::Content::with_text(d["notes"].as_str().unwrap_or(""));
+        if !comp {
+            d["playerBuildId"] = json!(player_id(d));
+            if d["playerBuildSnapshot"].is_null() {
+                d["playerBuildSnapshot"] = d["buildSnapshot"].clone()
+            }
+        }
+        for k in ["testTypes", "customMeasurements", "attachments"] {
+            if d[k].is_null() {
+                d[k] = json!([])
+            }
+        }
+        for k in ["measurements", "conditions", "customCompanionConfig"] {
+            if d[k].is_null() {
+                d[k] = json!({})
+            }
+        }
+        if comp && d["measurements"].is_object() {
+            for (a, b) in [
+                ("damage", "damage"),
+                ("damageDuration", "duration"),
+                ("healing", "healing"),
+                ("damageTaken", "survivability"),
+                ("behaviorIssues", "behavior"),
+            ] {
+                if d["measurements"][a].is_null() && !val(&d[b]).is_empty() {
+                    d["measurements"][a] = json!({"value":d[b]})
+                }
+            }
+        }
+    }
+    fn validate(&self, stage: u8) -> Result<()> {
+        let d = &self.draft;
+        if self.comp && val(&d["companionId"]).is_empty() {
+            return Err("Choose a companion before continuing.".into());
+        }
+        let date = val(&d["date"]);
+        if !date.is_empty()
+            && d["date"] != self.original["date"]
+            && chrono::NaiveDate::parse_from_str(&date, "%Y-%m-%d").is_err()
+        {
+            return Err("Use a valid date in YYYY-MM-DD format.".into());
+        }
+        if stage >= 2 {
+            for (_, fields) in GROUPS {
+                for &(k, label, unit) in *fields {
+                    let entry = &d["measurements"][k];
+                    let x = value(entry);
+                    if unit.is_empty()
+                        || x.is_empty()
+                        || entry == &self.original["measurements"][k]
+                        || (self.original["measurements"][k].is_null()
+                            && entry.get("unit").is_none())
+                    {
+                        continue;
+                    }
+                    if !x.parse::<f64>().is_ok_and(|n| {
+                        n.is_finite()
+                            && n >= 0.
+                            && (unit != "%" || n <= 100.)
+                            && (unit != "count" || n.fract() == 0.)
+                    }) {
+                        return Err(format!("Check {label}. Use a nonnegative number, whole counts and percentages up to 100."));
+                    }
+                }
+            }
+            for x in arr(d, "customMeasurements") {
+                if val(&x["name"]).trim().is_empty() {
+                    return Err("Name each custom measurement or remove its row.".into());
+                }
+            }
+        }
+        Ok(())
+    }
+    fn commit(&mut self, app: &mut App, delete: bool) -> Result<()> {
+        let mut next = app.reference.data.clone();
+        let k = key(self.comp);
+        if next[k].is_null() {
+            next[k] = json!([])
+        }
+        let rows = next[k].as_array_mut().ok_or("Invalid journal collection")?;
+        if let Some(i) = self.index {
+            if rows.get(i) != Some(&self.original) {
+                return Err("Record changed. Reopen it before editing.".into());
+            }
+        }
+        if delete {
+            rows.remove(self.index.ok_or("No saved test")?);
+            app.store.commit(&mut app.reference, next)?;
+            self.reset_detail();
+            app.store.notice =
+                "Test removed. Restore the previous copy in Settings before another save to undo."
+                    .into();
+            return Ok(());
+        }
+        self.validate(4)?;
+        let mut v = self.draft.clone();
+        if val(&v["id"]).is_empty() {
+            v["id"] = json!(format!("test_{}", stamp()))
+        }
+        if val(&v["title"]).trim().is_empty() {
+            let mut parts = vec![
+                if self.comp {
+                    val(&v["companionName"])
+                } else {
+                    val(&v["playerBuildSnapshot"]["name"])
+                },
+                val(&v["target"]),
+                val(&v["date"]),
+            ];
+            parts.retain(|x| !x.trim().is_empty());
+            v["title"] = if parts.is_empty() {
+                json!("Test record")
+            } else {
+                json!(parts.join(" · "))
+            }
+        }
+        if let Some(tags) = v["tags"]
+            .as_array_mut()
+            .filter(|_| self.draft["tags"] != self.original["tags"])
+        {
+            *tags = tags
+                .iter()
+                .filter_map(|x| x.as_str().map(str::trim))
+                .filter(|x| !x.is_empty())
+                .map(|x| json!(x))
+                .collect()
+        }
+        v["updatedAt"] = json!(chrono::Utc::now().to_rfc3339());
+        if self.comp {
+            for (k, field) in [
+                ("damage", "damage"),
+                ("damageDuration", "duration"),
+                ("healing", "healing"),
+                ("damageTaken", "survivability"),
+                ("behaviorIssues", "behavior"),
+            ] {
+                let x = value(&v["measurements"][k]);
+                if v["measurements"][k] != self.original["measurements"][k]
+                    && v["measurements"][k].get("unit").is_some()
+                {
+                    v[field] = if field == "behavior" || field == "survivability" {
+                        json!(x)
+                    } else {
+                        x.parse::<f64>().map(|n| json!(n)).unwrap_or(json!(x))
+                    }
+                }
+            }
+            let original_notes = if self.original["notes"].is_null() {
+                &self.original["observations"]
+            } else {
+                &self.original["notes"]
+            };
+            if self.index.is_none() || v["notes"] != *original_notes {
+                v["observations"] = v["notes"].clone()
+            }
+        } else {
+            v["buildId"] = v["playerBuildId"].clone();
+            if v["buildSnapshot"].is_null()
+                || v["playerBuildId"] != json!(player_id(&self.original))
+            {
+                v["buildSnapshot"] = v["playerBuildSnapshot"].clone()
+            }
+        }
+        let i = if let Some(i) = self.index {
+            rows[i] = v.clone();
+            i
+        } else {
+            rows.insert(0, v.clone());
+            0
+        };
+        app.store.commit(&mut app.reference, next)?;
+        self.load(v, self.comp, Some(i), 0);
+        app.store.notice = "Test saved.".into();
+        Ok(())
+    }
+    fn handle(&mut self, app: &mut App, a: Action) -> Result<Task<Msg>> {
+        let data = &app.reference.data;
+        let folder = app.store.path.with_file_name("journal-v1");
+        let top = || {
+            scrollable::snap_to(
+                scrollable::Id::new("main"),
+                scrollable::RelativeOffset::START,
+            )
+        };
+        if let Picked(s, _) = &a {
+            if *s != self.session || !self.editing() || self.ask.is_some() {
+                return Ok(Task::none());
+            }
+        }
+        self.error.clear();
+        if !app.store.blocked {
+            app.store.notice.clear()
+        }
+        match a {
+            Search(x) => self.query = x,
+            Filter(x) => self.filter = x,
+            New(c) => {
+                let tz = crate::setup::zone(&data["settings"])
+                    .0
+                    .parse::<chrono_tz::Tz>()
+                    .unwrap_or(chrono_tz::UTC);
+                let date = chrono::Utc::now().with_timezone(&tz).date_naive();
+                self.load(json!({"title":"","date":date.to_string(),"target":"","notes":"","tags":[],"buildId":"","playerBuildId":"","attachments":[]}),c,None,1);
+                return Ok(top());
+            }
+            Open(c, i) => {
+                let v = arr(data, key(c))
+                    .get(i)
+                    .filter(|v| v.is_object())
+                    .ok_or("Record unavailable")?;
+                self.load(v.clone(), c, Some(i), 0);
+                return Ok(top());
+            }
+            Edit => {
+                for k in ["testTypes", "customMeasurements", "attachments"] {
+                    if !self.draft[k].is_array() {
+                        return Err(format!("Cannot edit malformed {k}"));
+                    }
+                }
+                for k in ["measurements", "conditions", "customCompanionConfig"] {
+                    if !self.draft[k].is_object() {
+                        return Err(format!("Cannot edit malformed {k}"));
+                    }
+                }
+                self.session = stamp();
+                self.preview = None;
+                self.step = 1;
+                return Ok(top());
+            }
+            Back => {
+                self.reset_detail();
+                return Ok(top());
+            }
+            Step(n) => {
+                if n > self.step {
+                    self.validate(self.step)?
+                }
+                self.step = n;
+                self.preview = None;
+                return Ok(top());
+            }
+            Set(group, k, x) => {
+                let d = &mut self.draft;
+                match k {
+                    "companionId" if d[k] != x => {
+                        d["companionBuildSnapshot"] = Value::Null;
+                        d["buildId"] = json!("");
+                        d["companionName"] = find(arr(data, "companions"), &json!(x))
+                            .map(|v| v["name"].clone())
+                            .unwrap_or_default()
+                    }
+                    "playerBuildId" if d[k] != x => {
+                        d["playerBuildSnapshot"] = find(arr(data, "playerBuilds"), &json!(x))
+                            .cloned()
+                            .unwrap_or_default();
+                        let snap = &mut d["playerBuildSnapshot"];
+                        if let Some(ch) = find(arr(data, "characters"), &snap["characterId"]) {
+                            snap["characterName"] = ch["name"].clone();
+                            if snap["className"].is_null() {
+                                snap["className"] = ch["className"].clone()
+                            }
+                        }
+                        if !self.comp {
+                            d["buildId"] = json!(x);
+                            d["buildSnapshot"] = d["playerBuildSnapshot"].clone()
+                        }
+                    }
+                    "buildId" if d[k] != x => {
+                        d["companionBuildSnapshot"] =
+                            find(arr(data, "companions"), &d["companionId"])
+                                .and_then(|c| find(arr(c, "builds"), &json!(x)))
+                                .cloned()
+                                .unwrap_or_default()
+                    }
+                    "tags" => {
+                        d[k] = json!(x.split(',').collect::<Vec<_>>());
+                        return Ok(Task::none());
+                    }
+                    _ => {}
+                }
+                if group.is_empty() {
+                    d[k] = json!(x)
+                } else {
+                    d[group][k] = json!(x)
+                }
+            }
+            Toggle(t, on) => {
+                let types = self.draft["testTypes"]
+                    .as_array_mut()
+                    .ok_or("Invalid types")?;
+                types.retain(|x| x != t);
+                if on {
+                    types.push(json!(t))
+                }
+            }
+            Measure(k, u, x) => {
+                let entry = &mut self.draft["measurements"][k];
+                if !entry.is_object() {
+                    *entry = json!({})
+                }
+                entry["value"] = json!(x);
+                entry["unit"] = json!(u)
+            }
+            Add => self.draft["customMeasurements"]
+                .as_array_mut()
+                .ok_or("Invalid measurements")?
+                .push(json!({"name":"","unit":"","value":""})),
+            Remove(i) => {
+                if let Some(v) = self.draft["customMeasurements"]
+                    .as_array_mut()
+                    .filter(|v| i < v.len())
+                {
+                    v.remove(i);
+                }
+            }
+            Custom(i, k, x) => {
+                if let Some(v) = self.draft["customMeasurements"]
+                    .get_mut(i)
+                    .filter(|v| v.is_object())
+                {
+                    v[k] = json!(x)
+                }
+            }
+            Notes(a) => {
+                self.body.perform(a);
+                self.draft["notes"] = json!(self.body.text().trim_end_matches('\n'))
+            }
+            Save => {
+                self.commit(app, false)?;
+                return Ok(top());
+            }
+            Delete | Leave(..) | Detach(_) => {
+                self.ask = Some(a);
+                return Ok(top());
+            }
+            Cancel => {
+                self.ask = None;
+                return Ok(top());
+            }
+            Confirm => {
+                match self.ask.take() {
+                    Some(Delete) => self.commit(app, true)?,
+                    Some(Leave(page, id)) => {
+                        if let Some(i) = self.index {
+                            self.load(self.original.clone(), self.comp, Some(i), 0)
+                        } else {
+                            self.reset_detail()
+                        }
+                        if let Some(id) = id {
+                            return Ok(window::close(id));
+                        }
+                        if let Some(i) = page {
+                            return Ok(app.update(Msg::Page(i)));
+                        }
+                    }
+                    Some(Detach(i)) => {
+                        if let Some(v) = self.draft["attachments"]
+                            .as_array_mut()
+                            .filter(|v| i < v.len())
+                        {
+                            v.remove(i);
+                        }
+                        self.preview = None
+                    }
+                    _ => {}
+                }
+                return Ok(top());
+            }
+            Pick => {
+                let session = self.session;
+                return Ok(Task::perform(
+                    async {
+                        rfd::AsyncFileDialog::new()
+                            .add_filter("Test files", files::EXT)
+                            .pick_files()
+                            .await
+                            .unwrap_or_default()
+                            .into_iter()
+                            .map(|p| p.path().to_owned())
+                            .collect()
+                    },
+                    move |paths| Msg::Journal(Picked(session, paths)),
+                ));
+            }
+            Picked(_, paths) => {
+                for p in paths {
+                    let f = files::copy_file(&folder, &p)?;
+                    self.draft["attachments"]
+                        .as_array_mut()
+                        .ok_or("Invalid attachments")?
+                        .push(f)
+                }
+            }
+            Caption(i, x) => {
+                if let Some(f) = self.draft["attachments"]
+                    .get_mut(i)
+                    .filter(|f| f.is_object())
+                {
+                    f["caption"] = json!(x.chars().take(300).collect::<String>())
+                }
+            }
+            Inspect(i) => {
+                self.preview = None;
+                let a = arr(&self.draft, "attachments").get(i).ok_or("No file")?;
+                self.preview = Some((
+                    i,
+                    files::preview(&folder, a, self.draft["id"].as_str(), "testing-journal")?,
+                ));
+                return Ok(top());
+            }
+            ClosePreview => {
+                self.preview = None;
+                return Ok(top());
+            }
+            Expand(k) => {
+                if self.expanded.contains(&k) {
+                    self.expanded.retain(|x| *x != k)
+                } else {
+                    self.expanded.push(k)
+                }
+            }
+        }
+        Ok(Task::none())
+    }
+}
+impl App {
+    pub fn journal_update(&mut self, a: Action) -> Task<Msg> {
+        if !self.store.native || self.page != 8 {
+            return Task::none();
+        }
+        let mut st = std::mem::take(&mut self.journal);
+        let task = st.handle(self, a).unwrap_or_else(|e| {
+            st.error = e;
+            scrollable::snap_to(
+                scrollable::Id::new("main"),
+                scrollable::RelativeOffset::START,
+            )
+        });
+        self.journal = st;
+        task
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    fn fresh() -> (App, PathBuf) {
+        let mut a = App::default();
+        let dir = std::env::temp_dir().join(format!("eso-journal-{}", stamp()));
+        a.setup = None;
+        a.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut a.reference);
+        let data = json!({"schemaVersion":1,"characters":[{"id":"char1","name":"Test Adventurer"}],"items":[],"playerTests":[],"companionTests":[],"companions":[{"id":"c","name":"Sharp-as-Night","builds":[{"id":"cb","name":"Frost tank","weapon":"Ice Staff","weaponQuality":"Legendary","armor":[{"slot":"Chest","weight":"Heavy","quality":"Superior"},{"slot":"Necklace","quality":"Fine"}],"skills":["Taunt","Shield"]}]},{"id":"d","name":"Mirri","builds":[]}],"playerBuilds":[{"id":"p","name":"Warden","characterId":"char1","armor":[{"slot":"Head","quality":"Epic"},{"slot":"Ring 1","quality":"Mythic"}],"weapons":[{"type":"Frost Staff","quality":"Normal"}]}]});
+        a.store.start(&mut a.reference, data).unwrap();
+        let _ = a.update(Msg::Page(8));
+        (a, dir)
+    }
+    fn send(a: &mut App, actions: impl IntoIterator<Item = Action>) {
+        for m in actions {
+            let _ = a.update(Msg::Journal(m));
+        }
+    }
+    fn set(k: &'static str, x: &str) -> Action {
+        Set("", k, x.into())
+    }
+    fn start(a: &mut App) {
+        send(
+            a,
+            [
+                New(true),
+                set("companionId", "c"),
+                set("buildId", "cb"),
+                set("playerBuildId", "p"),
+                set("title", "Frost staff · survivability"),
+                set("target", "Veteran dungeon"),
+                Toggle(GROUPS[2].0, true),
+                Step(2),
+                Measure("damageTaken", "damage", "14200".into()),
+                Measure("defensiveUptime", "%", "94".into()),
+                Measure("survivalDuration", "s", "180".into()),
+                Measure("deaths", "count", "0".into()),
+                Add,
+                Custom(0, "name", "Taunt uptime".into()),
+                Custom(0, "unit", "%".into()),
+                Custom(0, "value", "99".into()),
+            ],
+        )
+    }
+    #[test]
+    fn snapshot_and_legacy() {
+        let (mut a, dir) = fresh();
+        start(&mut a);
+        send(
+            &mut a,
+            [
+                Step(3),
+                Set("conditions", "difficulty", "Veteran".into()),
+                Step(4),
+                Save,
+            ],
+        );
+        assert_eq!(a.journal.step, 0);
+        let old = a.reference.data["companionTests"][0].clone();
+        assert_eq!(old["companionBuildSnapshot"]["weapon"], "Ice Staff");
+        assert_eq!(old["survivability"], "14200");
+        assert_eq!(old["customMeasurements"][0]["unit"], "%");
+        let mut v = a.reference.data.clone();
+        v["companions"][0]["builds"][0]["weapon"] = json!("Bow");
+        v["companionTests"][0]["legacy"] = json!("Keep me");
+        v["companionTests"][0]["damage"] = json!(999);
+        v["companionTests"][0]["notes"] = Value::Null;
+        v["companionTests"][0]["observations"] = json!("Original");
+        a.store.commit(&mut a.reference, v).unwrap();
+        send(
+            &mut a,
+            [
+                Back,
+                Open(true, 0),
+                Edit,
+                set("title", "Edited"),
+                Step(2),
+                Step(3),
+                Step(4),
+                Save,
+            ],
+        );
+        let t = &a.reference.data["companionTests"][0];
+        assert_eq!(t["legacy"], "Keep me");
+        assert_eq!(t["notes"], "Original");
+        assert_eq!(t["id"], old["id"]);
+        assert_eq!(t["companionBuildSnapshot"], old["companionBuildSnapshot"]);
+        assert_eq!(t["measurements"]["damage"]["value"], 999);
+        send(&mut a, [Edit, set("companionId", "d")]);
+        assert_eq!(a.journal.draft["buildId"], "");
+        assert!(a.journal.draft["companionBuildSnapshot"].is_null());
+        fs::remove_dir_all(dir).unwrap()
+    }
+    #[test]
+    fn player_files_and_delete() {
+        let (mut a, dir) = fresh();
+        let p = dir.join("damage.log");
+        fs::write(&p, "damage 200").unwrap();
+        let img = dir.join("trial.png");
+        fs::write(&img, crate::ICON).unwrap();
+        send(
+            &mut a,
+            [
+                New(false),
+                set("playerBuildId", "p"),
+                Toggle(GROUPS[0].0, true),
+                Step(2),
+                Measure("dps", "damage/s", "200".into()),
+                Step(3),
+            ],
+        );
+        let session = a.journal.session;
+        send(
+            &mut a,
+            [
+                Picked(session, vec![p, img]),
+                Caption(0, "Parse".into()),
+                Step(4),
+                Save,
+                Back,
+                Open(false, 0),
+                Inspect(0),
+            ],
+        );
+        assert!(matches!(&a.journal.preview,Some((0,files::Preview::Text(x)))if x=="damage 200"));
+        send(&mut a, [ClosePreview, Inspect(1)]);
+        assert!(matches!(
+            a.journal.preview,
+            Some((1, files::Preview::Image(_)))
+        ));
+        let t = &a.reference.data["playerTests"][0];
+        assert_eq!(t["attachments"][0]["caption"], "Parse");
+        assert_eq!(t["buildSnapshot"]["id"], "p");
+        assert!(crate::player::linked(t, true, "p"));
+        send(
+            &mut a,
+            [
+                ClosePreview,
+                Edit,
+                Step(3),
+                Detach(0),
+                Cancel,
+                Detach(1),
+                Confirm,
+                Step(4),
+                Save,
+                Delete,
+                Cancel,
+            ],
+        );
+        assert_eq!(
+            arr(&a.reference.data["playerTests"][0], "attachments").len(),
+            1
+        );
+        send(&mut a, [Delete, Confirm]);
+        assert!(a.reference.rows("playerTests").is_empty());
+        assert_eq!(a.reference.rows("playerBuilds").len(), 1);
+        a.store.restore(&mut a.reference).unwrap();
+        assert_eq!(a.reference.rows("playerTests").len(), 1);
+        fs::remove_dir_all(dir).unwrap()
+    }
+    #[test]
+    fn validation_and_discard() {
+        let (mut a, dir) = fresh();
+        send(&mut a, [New(true), Step(2)]);
+        assert_eq!(a.journal.step, 1);
+        assert!(!a.journal.error.is_empty());
+        send(
+            &mut a,
+            [set("companionId", "c"), set("date", "2026-02-30"), Step(2)],
+        );
+        assert_eq!(a.journal.step, 1);
+        send(
+            &mut a,
+            [
+                set("date", "2026-12-18"),
+                Step(2),
+                Measure("overhealing", "%", "101".into()),
+                Step(3),
+            ],
+        );
+        assert_eq!(a.journal.step, 2);
+        let _ = a.update(Msg::Page(0));
+        assert_eq!(a.page, 8);
+        send(&mut a, [Cancel]);
+        assert_eq!(a.journal.step, 2);
+        let _ = a.update(Msg::Page(0));
+        send(&mut a, [Confirm]);
+        assert_eq!(a.page, 0);
+        assert!(a.reference.rows("companionTests").is_empty());
+        fs::remove_dir_all(dir).unwrap()
+    }
+    #[test]
+    fn stale_write() {
+        let (mut a, dir) = fresh();
+        send(&mut a, [New(false), set("title", "Draft"), Step(4)]);
+        let mut external = a.reference.data.clone();
+        external["another"] = json!(1);
+        fs::write(&a.store.path, external.to_string()).unwrap();
+        send(&mut a, [Save]);
+        assert!(a.journal.editing());
+        assert_eq!(a.journal.draft["title"], "Draft");
+        assert!(!a.journal.error.is_empty());
+        fs::remove_dir_all(dir).unwrap()
+    }
+    #[test]
+    fn journal_screens() {
+        use iced::{Font, Pixels, Rectangle, Renderer, Size};
+        let (mut app, dir) = fresh();
+        let mut renderer =
+            Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+        start(&mut app);
+        for (screen, actions) in [
+            ("measurements", vec![]),
+            ("conditions", vec![Step(3)]),
+            ("review", vec![Step(4), Expand("playerBuildSnapshot")]),
+            (
+                "detail",
+                vec![
+                    Save,
+                    Expand("playerBuildSnapshot"),
+                    Expand("companionBuildSnapshot"),
+                ],
+            ),
+            ("list", vec![Back]),
+            ("create", vec![New(false)]),
+        ] {
+            send(&mut app, actions);
+            for (w, h) in [(900, 660), (1440, 900)] {
+                let _ = app.update(Msg::WindowWidth(w as f32));
+                let size = Size::new(w as f32, h as f32);
+                let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
+                let mut ui = iced_runtime::UserInterface::build(
+                    app.view(),
+                    size,
+                    Default::default(),
+                    &mut renderer,
+                );
+                ui.draw(
+                    &mut renderer,
+                    &crate::ui::theme(),
+                    &iced_core::renderer::Style {
+                        text_color: iced::color!(0xebe4d1),
+                    },
+                    iced_core::mouse::Cursor::Unavailable,
+                );
+                if let Renderer::Secondary(r) = &mut renderer {
+                    let mut pm = tiny_skia::Pixmap::new(w, h).unwrap();
+                    r.draw::<String>(
+                        &mut pm.as_mut(),
+                        &mut tiny_skia::Mask::new(w, h).unwrap(),
+                        &vp,
+                        &[Rectangle::with_size(size)],
+                        iced::color!(0x121510),
+                        &[],
+                    );
+                    assert!(pm.data().chunks_exact(4).any(|p| p[0] > 150));
+                    if std::env::var_os("ESO_PREVIEW_PNG").is_some() {
+                        for px in pm.data_mut().chunks_exact_mut(4) {
+                            px.swap(0, 2)
+                        }
+                        pm.save_png(format!("journal-{screen}-{w}.png")).unwrap()
+                    }
+                }
+            }
+        }
+        fs::remove_dir_all(dir).unwrap()
+    }
+}

@@ -1,0 +1,37 @@
+[package]
+name = "eso-command-center-native"
+version = "1.0.0-beta.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+libc = "0.2"
+zip = {version="9.10",default-features=false,features=["deflate-flate2-zlib-rs"]}
+sha2="0.10"
+rustix={version="1",features=["fs"]}
+iced = { version = "=0.13.1", features = ["image-without-codecs","tokio","advanced"] }
+image = { version = "=0.25.6", default-features = false, features = ["png","jpeg","webp"] }
+serde = {version="1", features=["derive"]}
+serde_json = { version="1", features=["arbitrary_precision"] }
+dirs = "6"
+base64 = "0.22"
+chrono = {version="0.4", default-features=false, features=["now"]}
+chrono-tz = "0.10"
+rfd = "0.15"
+unicode-segmentation = "1"
+pulldown-cmark="0.13"
+scraper={version="0.24",default-features=false}
+ego-tree="0.10"
+
+[profile.dev]
+debug = 0
+
+[dev-dependencies]
+iced_runtime = "0.13"
+iced_tiny_skia = "0.13"
+iced_graphics = "0.13"
+iced_core = "0.13"
+tiny-skia = "0.11"
+
+[patch.crates-io]
+iced_glyphon = { path = "vendor/iced_glyphon" }

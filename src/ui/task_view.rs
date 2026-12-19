@@ -1,0 +1,677 @@
+use super::*;
+use crate::{
+    companions::rows,
+    cycles,
+    tasks::{Action::*, *},
+};
+use iced::widget::{column, horizontal_rule, pick_list, progress_bar, Row};
+use Msg::Tracker as T;
+fn btn(t: &'static str, a: Action) -> El<'static> {
+    button(text(t).size(14))
+        .padding([8, 11])
+        .on_press(T(a))
+        .into()
+}
+fn link(t: &'static str, a: Action) -> El<'static> {
+    button(text(t).size(14))
+        .style(button::text)
+        .on_press(T(a))
+        .into()
+}
+fn red(t: &'static str, a: Action) -> El<'static> {
+    button(text(t).size(14))
+        .style(button::danger)
+        .on_press(T(a))
+        .into()
+}
+fn input<'a>(v: &'a str, path: String, hint: &str) -> El<'a> {
+    text_input(hint, v)
+        .padding(9)
+        .size(15)
+        .on_input(move |s| T(Set(path.clone(), s)))
+        .into()
+}
+fn named<'a>(name: &'static str, body: El<'a>) -> El<'a> {
+    column![label(name), body].spacing(5).width(Fill).into()
+}
+#[derive(Debug, Clone, PartialEq)]
+struct OptionLabel(String, String);
+impl std::fmt::Display for OptionLabel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.1)
+    }
+}
+fn picker(
+    mut opts: Vec<OptionLabel>,
+    key: &str,
+    action: impl Fn(String) -> Action + 'static,
+) -> El<'static> {
+    if !opts.iter().any(|v| v.0 == key) {
+        opts.push(OptionLabel(key.into(), key.into()))
+    }
+    let current = opts.iter().find(|v| v.0 == key).cloned();
+    pick_list(opts, current, move |v| T(action(v.0)))
+        .padding(9)
+        .width(Fill)
+        .text_size(14)
+        .into()
+}
+fn chars(v: &Value, key: &str, editing: bool) -> El<'static> {
+    let mut list = vec![OptionLabel("".into(), "All characters".into())];
+    list.extend(rows(v, "characters").iter().map(|c| {
+        OptionLabel(
+            s(c, "id").into(),
+            format!("{} ({})", s(c, "name"), s(c, "server")),
+        )
+    }));
+    picker(list, key, move |id| {
+        if editing {
+            Set("characterId".into(), id)
+        } else {
+            Character(id)
+        }
+    })
+}
+fn gold_menu(t: &Value) -> El<'static> {
+    picker(
+        [
+            ("total", "Total gold"),
+            ("bank", "Bank gold"),
+            ("netProfit", "Net profit"),
+        ]
+        .map(|(id, t)| OptionLabel(id.into(), t.into()))
+        .to_vec(),
+        metric(t),
+        |k| Set("economyMetric".into(), k),
+    )
+}
+fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
+    let goal = t["type"] == "goal";
+    let eco = economy(t);
+    let numeric = eco || t["useNumeric"] == true;
+    let f = |k: &str, title: &'static str| named(title, input(s(t, k), k.into(), title));
+    let kind = if goal { "goal" } else { "task" };
+    let heading = format!(
+        "{} {}",
+        if t["id"].is_null() { "New" } else { "Edit" },
+        kind
+    );
+    let controls = || {
+        row![
+            link("Cancel", Cancel),
+            horizontal_space(),
+            btn("Save changes", Save)
+        ]
+        .align_y(Alignment::Center)
+    };
+    let mut fields = column![
+        row![
+            text(heading).size(21).style(crate::appearance::paint(SAGE)),
+            horizontal_space(),
+            link("Cancel", Cancel),
+            btn("Save changes", Save)
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center),
+        f("title", "Title *"),
+        f("subtitle", "Description"),
+        row![
+            named(
+                "Category",
+                picker(
+                    CATEGORIES.map(|k| OptionLabel(k.into(), k.into())).to_vec(),
+                    s(t, "category"),
+                    |k| Set("category".into(), k)
+                )
+            ),
+            named("Assignment", chars(v, s(t, "characterId"), true))
+        ]
+        .spacing(12)
+    ]
+    .spacing(14);
+    {
+        fields = fields.push(
+            checkbox("Pin to Dashboard", t["pinned"] == true)
+                .on_toggle(|b| T(Flag("pinned".into(), b))),
+        )
+    }
+    if eco {
+        fields = fields
+            .push(
+                row![
+                    named("Live economy metric", gold_menu(t)),
+                    f("target", "Target gold")
+                ]
+                .spacing(12),
+            )
+            .push(
+                text("Progress uses transactions in this native workspace.")
+                    .style(crate::appearance::paint(MUTED))
+                    .size(14),
+            )
+    } else {
+        fields = fields.push(
+            checkbox("Track a number", numeric).on_toggle(|b| T(Flag("useNumeric".into(), b))),
+        );
+        if numeric {
+            fields = fields.push(
+                row![
+                    f("current", "Current"),
+                    f("target", "Target"),
+                    f("unit", "Unit")
+                ]
+                .spacing(12),
+            )
+        }
+    }
+    let subs = rows(t, "subtasks");
+    let mut steps = column![text(if goal { "Milestones" } else { "Subtasks" })
+        .size(19)
+        .style(crate::appearance::paint(SAGE))]
+    .spacing(10);
+    if numeric && !eco {
+        steps=steps.push(text("Set a step’s value to add that amount when checked. Unchecking subtracts it. Zero keeps it independent. Finish all steps and reach the target to complete automatically.").size(14).style(crate::appearance::paint(MUTED)))
+    }
+    for (i, part) in subs.iter().enumerate() {
+        let mut line = Row::new().spacing(6).align_y(Alignment::Center).push(input(
+            s(part, "title"),
+            format!("/subtasks/{i}/title"),
+            "Step name",
+        ));
+        if numeric && !eco {
+            line = line.push(
+                container(input(
+                    s(part, "contribution"),
+                    format!("/subtasks/{i}/contribution"),
+                    "Value",
+                ))
+                .width(90),
+            )
+        }
+        if i > 0 {
+            line = line.push(link("Up", Shift(i, i - 1)))
+        }
+        if i + 1 < subs.len() {
+            line = line.push(link("Down", Shift(i, i + 1)))
+        }
+        steps = steps.push(line.push(link("Remove", DropPart(i))))
+    }
+    steps = steps.push(btn(
+        if goal { "Add milestone" } else { "Add subtask" },
+        AddPart,
+    ));
+    column![card(fields), card(steps), controls()]
+        .spacing(14)
+        .into()
+}
+fn task_card<'a>(
+    v: &Value,
+    t: &'a Value,
+    previous: Option<&str>,
+    next: Option<&str>,
+    collapsed: bool,
+) -> El<'a> {
+    let id = s(t, "id").to_owned();
+    let done = completed(v, t);
+    let goal = t["type"] == "goal";
+    let key = id.clone();
+    let mut title = row![
+        checkbox(s(t, "title"), done)
+            .width(Fill)
+            .text_size(18)
+            .on_toggle(move |_| T(Done(key.clone()))),
+        label(s(t, "category"))
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+    {
+        title = title.push(link(
+            if t["pinned"] == true { "Unpin" } else { "Pin" },
+            Pin(id.clone()),
+        ))
+    }
+    let mut body = column![title].spacing(10);
+    if !s(t, "subtitle").is_empty() {
+        body = body.push(
+            text(s(t, "subtitle"))
+                .size(15)
+                .style(crate::appearance::paint(MUTED)),
+        )
+    }
+    let subs = rows(t, "subtasks");
+    let numeric = t["useNumeric"] == true || economy(t);
+    if numeric || !subs.is_empty() {
+        let pct = percent(v, t);
+        let mut progress = row![
+            progress_bar(0.0..=100., pct).height(9),
+            text(format!("{}%", pct.floor()))
+                .style(crate::appearance::paint(SAGE))
+                .size(14)
+        ]
+        .align_y(Alignment::Center)
+        .spacing(12);
+        if numeric {
+            let line = format!(
+                "{} / {} {}",
+                amount(v, t)
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "Not set".into()),
+                total(t),
+                s(t, "unit")
+            );
+            progress = progress.push(text(line).size(15).style(crate::appearance::paint(GOLD)));
+            if !economy(t) && !(goal && done) {
+                progress = progress
+                    .push(
+                        button(text(format!("-{}", increment(t))).size(14))
+                            .style(button::secondary)
+                            .on_press(T(Adjust(id.clone(), -1))),
+                    )
+                    .push(
+                        button(text(format!("+{}", increment(t))).size(14))
+                            .on_press(T(Adjust(id.clone(), 1))),
+                    )
+            }
+        }
+        body = body.push(progress)
+    }
+    if !subs.is_empty() {
+        let checked = subs.iter().filter(|sub| sub["completed"] == true).count();
+        body = body.push(
+            button(
+                text(format!(
+                    "{} steps ({}/{})",
+                    if collapsed { "▸" } else { "▾" },
+                    checked,
+                    subs.len()
+                ))
+                .size(14),
+            )
+            .style(button::text)
+            .on_press(T(ToggleSteps(id.clone()))),
+        );
+        if !collapsed {
+            body = body.push(horizontal_rule(1));
+            for (i, sub) in subs.iter().enumerate() {
+                let key = id.clone();
+                let n = num(&sub["contribution"]);
+                let mut line = row![checkbox(s(sub, "title"), sub["completed"] == true)
+                    .size(16)
+                    .text_size(15)
+                    .width(Fill)
+                    .on_toggle(move |_| T(Sub(key.clone(), i)))];
+                if n > 0 {
+                    line = line.push(
+                        text(format!("+{n}"))
+                            .style(crate::appearance::paint(SAGE))
+                            .size(14),
+                    )
+                }
+                body = body.push(container(line).padding([0, 14]))
+            }
+        }
+    }
+    let name = rows(v, "characters")
+        .iter()
+        .find(|c| c["id"] == t["characterId"])
+        .map(|c| s(c, "name"))
+        .unwrap_or(s(t, "characterName"));
+    let mut controls = row![text(if name.is_empty() {
+        "All characters".to_owned()
+    } else {
+        name.to_owned()
+    })
+    .size(14)
+    .style(crate::appearance::paint(MUTED))
+    .width(Fill)]
+    .align_y(Alignment::Center);
+    if goal && done {
+        controls = controls.push(link("Reopen", Done(id.clone())))
+    }
+    if let Some(k) = previous {
+        controls = controls.push(link("Up", Move(id.clone(), k.into())))
+    }
+    if let Some(k) = next {
+        controls = controls.push(link("Down", Move(id.clone(), k.into())))
+    }
+    container(
+        body.push(
+            controls
+                .push(link("Edit", Edit(Some(id.clone()))))
+                .push(link("Delete", Ask(id))),
+        ),
+    )
+    .width(Fill)
+    .padding(16)
+    .style(move |theme| {
+        if done {
+            surface(theme, crate::appearance::palette(theme).active, SAGE)
+        } else {
+            surface(theme, PANEL, EDGE)
+        }
+    })
+    .into()
+}
+impl App {
+    pub(super) fn tracker_view(&self) -> El<'_> {
+        let st = &self.tasks;
+        let v = &self.reference.data;
+        if let Some(d) = &st.draft {
+            return form(v, d);
+        }
+        if let Some(id) = &st.deleting {
+            if let Some(t) = rows(v, "items").iter().find(|t| t["id"] == id.as_str()) {
+                return card(column![text(format!("Delete “{}”?",s(t,"title"))).style(crate::appearance::paint(GOLD)).size(22),
+text(format!("This removes the entry, its progress and {} linked steps from this workspace.",rows(t,"subtasks").len())),
+row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone()))]].spacing(16));
+            }
+        }
+        let goal = self.page == 4;
+        let all = self
+            .records(self.page)
+            .into_iter()
+            .filter(|t| matches_character(t, &st.who))
+            .collect::<Vec<_>>();
+        let archive = all.iter().filter(|x| completed(v, x)).count();
+        let q = st.q.to_lowercase();
+        let items = all
+            .iter()
+            .copied()
+            .filter(|t| {
+                let done = completed(v, t);
+                matches_character(t, &st.who)
+                    && (!goal || done == st.archive)
+                    && (goal
+                        || match st.status.as_str() {
+                            "Open" => !done,
+                            "Completed" => done,
+                            "Pinned" => t["pinned"] == true,
+                            _ => true,
+                        })
+                    && (q.is_empty()
+                        || ["title", "subtitle", "category"]
+                            .iter()
+                            .any(|k| s(t, k).to_lowercase().contains(&q))
+                        || rows(t, "subtasks")
+                            .iter()
+                            .any(|p| s(p, "title").to_lowercase().contains(&q)))
+            })
+            .collect::<Vec<_>>();
+        let mut tools = Row::new().align_y(Alignment::Center).spacing(10);
+        if goal {
+            tools = tools
+                .push(if st.archive {
+                    link("Active goals", Archive(false))
+                } else {
+                    btn("Active goals", Archive(false))
+                })
+                .push(if st.archive {
+                    btn("Archive", Archive(true))
+                } else {
+                    link("Archive", Archive(true))
+                })
+                .push(
+                    text(format!("{archive} archived"))
+                        .size(14)
+                        .style(crate::appearance::paint(MUTED)),
+                )
+        } else {
+            tools = tools.push(
+                text(format!("{} of {} complete", archive, all.len()))
+                    .style(crate::appearance::paint(SAGE)),
+            )
+        }
+        tools = tools
+            .push(horizontal_space())
+            .push(btn(if goal { "New goal" } else { "New task" }, Edit(None)));
+        let mut filters = row![
+            text_input("Search title or category…", &st.q)
+                .padding(9)
+                .size(15)
+                .on_input(|s| T(Search(s))),
+            chars(v, &st.who, false)
+        ]
+        .spacing(10);
+        if !goal {
+            filters = filters.push(picker(
+                ["", "Open", "Completed", "Pinned"]
+                    .map(|s| {
+                        OptionLabel(
+                            s.into(),
+                            if s.is_empty() {
+                                "All tasks".into()
+                            } else {
+                                s.into()
+                            },
+                        )
+                    })
+                    .to_vec(),
+                &st.status,
+                Status,
+            ))
+        }
+        let percentage = if all.is_empty() {
+            0.0
+        } else {
+            archive as f32 / all.len() as f32 * 100.0
+        };
+
+        let summary = row![
+            progress_bar(0.0..=100.0, percentage).height(8),
+            text(format!("{:.0}%", percentage))
+                .size(14)
+                .style(crate::appearance::paint(SAGE))
+        ]
+        .spacing(12)
+        .align_y(Alignment::Center);
+
+        let mut body = column![tools, summary, filters].spacing(14);
+        if items.is_empty() {
+            body = body.push(card(
+                text(if goal && st.archive {
+                    "No completed goals match this view."
+                } else {
+                    "No matching entries."
+                })
+                .style(crate::appearance::paint(MUTED)),
+            ))
+        }
+        // Independent columns prevent tall cards from
+        // forcing unrelated cards into synchronized rows.
+        let count = if self.window_width >= 1350. { 2 } else { 1 };
+
+        let mut columns: Vec<Column<'_, Msg>> = (0..count)
+            .map(|_| Column::new().spacing(14).width(Fill))
+            .collect();
+
+        for (i, t) in items.iter().enumerate() {
+            let collapsed = v["settings"]["nativeCollapsedTasks"]
+                .as_array()
+                .map_or(false, |ids| {
+                    ids.iter().any(|id| id.as_str() == Some(s(t, "id")))
+                });
+
+            let item = task_card(
+                v,
+                t,
+                if i > 0 {
+                    Some(s(items[i - 1], "id"))
+                } else {
+                    None
+                },
+                items.get(i + 1).map(|t| s(t, "id")),
+                collapsed,
+            );
+
+            let col = i % count;
+            let previous = std::mem::replace(&mut columns[col], Column::new());
+            columns[col] = previous.push(item);
+        }
+
+        let mut layout = Row::new().spacing(14);
+        for column in columns {
+            layout = layout.push(column);
+        }
+        body = body.push(layout);
+        body.into()
+    }
+
+    pub(super) fn dashboard_character_filter(&self) -> El<'_> {
+        container(chars(&self.reference.data, &self.tasks.who, false))
+            .width(240)
+            .into()
+    }
+
+    pub(super) fn dashboard_task<'a>(&self, t: &'a Value, pinned: bool) -> El<'a> {
+        let id = s(t, "id");
+        let data = &self.reference.data;
+        let mut line = row![checkbox(s(t, "title"), completed(data, t))
+            .width(Fill)
+            .on_toggle(move |_| T(Done(id.into())))]
+        .align_y(Alignment::Center)
+        .spacing(8);
+        if pinned {
+            line = line.push(link("Unpin", Pin(id.into())));
+        }
+        let steps = rows(t, "subtasks");
+        if steps.is_empty() {
+            return line.into();
+        }
+        let hidden = rows(&data["settings"], "nativeCollapsedDashboardTasks")
+            .iter()
+            .any(|v| v.as_str() == Some(id));
+        let count = steps
+            .iter()
+            .filter(|step| step["completed"] == true)
+            .count();
+        let action = if hidden {
+            "Show subtasks"
+        } else {
+            "Hide subtasks"
+        };
+        let mut list =
+            column![
+                button(text(format!("{action}  ({count}/{})", steps.len())).size(14))
+                    .padding([3, 7])
+                    .style(button::secondary)
+                    .on_press(T(ToggleDashboardSteps(id.into())))
+            ]
+            .spacing(7);
+        if !hidden {
+            for (index, step) in steps.iter().enumerate() {
+                list = list.push(
+                    checkbox(s(step, "title"), step["completed"] == true)
+                        .width(Fill)
+                        .size(15)
+                        .text_size(14)
+                        .on_toggle(move |_| T(Sub(id.into(), index))),
+                );
+            }
+        }
+        column![
+            line,
+            container(list).padding(iced::Padding::default().left(24).bottom(4))
+        ]
+        .spacing(5)
+        .into()
+    }
+
+    pub(super) fn dashboard_pinned(
+        &self,
+        kind: &'static str,
+        title: &'static str,
+        page: usize,
+    ) -> El<'_> {
+        let v = &self.reference.data;
+        let done = self.pinned_done[page - 2];
+        let mut group = column![
+            row![
+                text(title).style(crate::appearance::paint(SAGE)),
+                horizontal_space(),
+                button("View all")
+                    .style(button::text)
+                    .on_press(Msg::Page(page))
+            ],
+            row![
+                button(text("Open").size(14))
+                    .padding([3, 9])
+                    .style(if done {
+                        button::secondary
+                    } else {
+                        button::primary
+                    })
+                    .on_press(Msg::PinnedView(page - 2, false)),
+                button(text("Completed").size(14))
+                    .padding([3, 9])
+                    .style(if done {
+                        button::primary
+                    } else {
+                        button::secondary
+                    })
+                    .on_press(Msg::PinnedView(page - 2, true))
+            ]
+            .spacing(5)
+        ]
+        .spacing(9);
+
+        let mut n = 0;
+        for t in rows(v, "items").iter().filter(|t| {
+            t["type"] == kind
+                && t["pinned"] == true
+                && matches_character(t, &self.tasks.who)
+                && completed(v, t) == done
+        }) {
+            group = group.push(self.dashboard_task(t, true));
+            n += 1;
+        }
+
+        if n == 0 {
+            group = group.push(
+                text(if done {
+                    "No completed pins."
+                } else {
+                    "No open pins."
+                })
+                .size(14)
+                .style(crate::appearance::paint(MUTED)),
+            );
+        }
+
+        card(group)
+    }
+    pub(super) fn reset_controls(&self) -> El<'_> {
+        if !self.store.native {
+            return Column::new().into();
+        }
+        let p = &self.reference.data["settings"];
+        let Ok((_, [d, w, h])) = cycles::schedule(p) else {
+            return text("Select a supported time zone in setup.").into();
+        };
+        let mut body = column![
+            label("TASK RESETS"),
+            text(format!(
+                "{}   •   Automatic resets {}",
+                setup::zone(p),
+                if p["autoReset"] == false { "off" } else { "on" }
+            )),
+            text(format!(
+                "Daily at {d:02}:00    •    Weekly on {} at {h:02}:00",
+                setup::DAYS[w as usize]
+            ))
+            .style(crate::appearance::paint(MUTED))
+        ]
+        .spacing(12);
+        if let Some(i) = self.tasks.reset {
+            body=body.push(text(format!("Reset all {} tasks for every character? Progress and subtask checks will clear. Pins and goals stay unchanged.",cycles::KINDS[i])).style(crate::appearance::paint(GOLD))).push(row![btn("Cancel",Cancel),red("Confirm reset",Confirm(i))].spacing(12))
+        } else {
+            body = body.push(
+                row![
+                    btn("Reset dailies", Reset(0)),
+                    btn("Reset weeklies", Reset(1))
+                ]
+                .spacing(12),
+            )
+        }
+        card(body)
+    }
+}

@@ -1,0 +1,1041 @@
+use super::*;
+use crate::companions::{Action::*, *};
+use iced::widget::column;
+use iced::widget::{horizontal_rule, pick_list, Row};
+use Msg::Companion as C;
+const GAP: f32 = 14.;
+fn grid(width: f32) -> (usize, f32) {
+    let available = width - SIDEBAR - 2. * f32::from(CONTENT_PADDING);
+    let columns = (((available + GAP) / (350. + GAP)).floor() as usize).clamp(2, 4);
+    (columns, (available + GAP) / columns as f32 - GAP)
+}
+fn btn(title: &'static str, a: Action) -> El<'static> {
+    button(text(title).size(14))
+        .padding([7, 11])
+        .on_press(C(a))
+        .into()
+}
+fn link(title: &'static str, a: Action) -> El<'static> {
+    if matches!(
+        title,
+        "Favorite"
+            | "Unfavorite"
+            | "Duplicate"
+            | "Delete"
+            | "Compare"
+            | "View details"
+            | "Hide details"
+            | "Set active"
+    ) {
+        return card_action(title, C(a));
+    }
+    button(text(title).size(14))
+        .style(button::text)
+        .on_press(C(a))
+        .into()
+}
+fn danger(title: &'static str, a: Action) -> El<'static> {
+    button(text(title).size(14))
+        .style(button::danger)
+        .on_press(C(a))
+        .into()
+}
+pub(super) fn tone(t: &str) -> Color {
+    match t {
+        "Tank" => iced::color!(0x9bc9f0),
+        "Healer" => iced::color!(0x9de0b3),
+        "DPS" => iced::color!(0xf0a29a),
+        "Support DPS" => iced::color!(0xc9a9ed),
+        "Support Healer" => iced::color!(0x91ded9),
+        "Hybrid" => iced::color!(0xe8c77e),
+        "Normal" => iced::color!(0xe6e2d6),
+        "Fine" => iced::color!(0x8fd18f),
+        "Superior" => iced::color!(0x79b0ff),
+        "Epic" => iced::color!(0xc79bff),
+        "Legendary" => iced::color!(0xe6b84f),
+        "Mythic" => iced::color!(0xff8c00),
+        _ => MUTED,
+    }
+}
+fn show(t: &str) -> &str {
+    if t.is_empty() {
+        "—"
+    } else {
+        t
+    }
+}
+fn badge(title: &str, t: &str) -> El<'static> {
+    let color = tone(t);
+    container(
+        text(format!("{title}  {}", show(t)))
+            .size(13)
+            .style(crate::appearance::paint(color)),
+    )
+    .padding([4, 7])
+    .style(move |theme| surface(theme, BG, Color { a: 0.45, ..color }))
+    .into()
+}
+fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'static> {
+    let inside: El = if let Some(p) = photo {
+        image(p.clone())
+            .width(size)
+            .height(size)
+            .content_fit(iced::ContentFit::Cover)
+            .into()
+    } else {
+        text(
+            val(c, "name")
+                .split([' ', '-'])
+                .filter_map(|s| s.chars().next())
+                .take(2)
+                .collect::<String>()
+                .to_uppercase(),
+        )
+        .size(size * 0.34)
+        .font(Font {
+            family: iced::font::Family::Serif,
+            ..Font::DEFAULT
+        })
+        .style(crate::appearance::paint(GOLD))
+        .into()
+    };
+    container(inside)
+        .center_x(size)
+        .center_y(size)
+        .style(|theme| surface(theme, BG, EDGE))
+        .into()
+}
+fn dropdown<'a>(v: &str, options: &[&str], handler: impl Fn(String) -> Action + 'a) -> El<'a> {
+    let mut opts: Vec<String> = options.iter().map(|x| x.to_string()).collect();
+    if !opts.iter().any(|x| x == v) {
+        opts.push(v.to_string())
+    }
+    pick_list(opts, Some(v.to_string()), move |x| C(handler(x)))
+        .width(Fill)
+        .text_size(14)
+        .padding(8)
+        .into()
+}
+fn input<'a>(d: &'a Value, k: &'static str, title: &'static str) -> El<'a> {
+    column![
+        label(title),
+        text_input(title, val(d, k))
+            .on_input(move |v| C(Field(k.into(), v)))
+            .size(15)
+            .padding(9)
+    ]
+    .spacing(5)
+    .width(Fill)
+    .into()
+}
+fn select(k: String, v: &str, options: &[&str]) -> El<'static> {
+    let mut list = vec!["—"];
+    list.extend(options);
+    dropdown(show(v), &list, move |v| {
+        Field(k.clone(), if v == "—" { String::new() } else { v })
+    })
+}
+fn choice(d: &Value, k: &'static str, title: &'static str, opts: &[&str]) -> El<'static> {
+    column![label(title), select(k.into(), val(d, k), opts)]
+        .spacing(5)
+        .width(Fill)
+        .into()
+}
+fn info(title: &str, v: &str) -> El<'static> {
+    column![
+        text(title.to_owned())
+            .style(crate::appearance::paint(MUTED))
+            .size(13),
+        text(show(v).to_owned()).size(16)
+    ]
+    .spacing(3)
+    .width(Fill)
+    .into()
+}
+fn actions() -> El<'static> {
+    row![
+        link("Cancel", Cancel),
+        horizontal_space(),
+        btn("Save changes", Save)
+    ]
+    .align_y(Alignment::Center)
+    .into()
+}
+fn profile_fields(c: &Value) -> El<'_> {
+    let levels = (1..=20).map(|n| n.to_string()).collect::<Vec<_>>();
+    column![
+        row![
+            input(c, "name", "Name *"),
+            input(c, "className", "Class / archetype")
+        ]
+        .spacing(12),
+        row![
+            choice(
+                c,
+                "level",
+                "Level",
+                &levels.iter().map(String::as_str).collect::<Vec<_>>()
+            ),
+            choice(
+                c,
+                "rapport",
+                "Rapport",
+                &[
+                    "Disdainful",
+                    "Irritated",
+                    "Wary",
+                    "Cordial",
+                    "Friendly",
+                    "Close",
+                    "Allied",
+                    "Companion"
+                ]
+            ),
+            choice(
+                c,
+                "questProgress",
+                "Quest progression",
+                &["Not Started", "In Progress", "Completed"]
+            )
+        ]
+        .spacing(12),
+        row![
+            choice(c, "role", "Primary role", &ROLES),
+            choice(
+                c,
+                "keepsake",
+                "Keepsake",
+                &["Locked", "In progress", "Unlocked"]
+            ),
+            choice(
+                c,
+                "weapon",
+                "Current weapon",
+                &[
+                    "One-Handed & Shield",
+                    "Dual Wield",
+                    "Two-Handed",
+                    "Bow",
+                    "Flame Staff",
+                    "Frost Staff",
+                    "Lightning Staff",
+                    "Restoration Staff"
+                ]
+            )
+        ]
+        .spacing(12),
+        input(c, "notes", "Notes")
+    ]
+    .spacing(14)
+    .into()
+}
+fn gear(v: &Value, index: usize) -> El<'static> {
+    let armor = index < 7;
+    let quality = val(v, "quality");
+    let mut fields = row![text(SLOTS[index])
+        .size(15)
+        .width(86)
+        .style(crate::appearance::paint(if quality.is_empty() {
+            INK
+        } else {
+            tone(quality)
+        }))]
+    .spacing(8)
+    .align_y(Alignment::Center);
+    if armor {
+        fields = fields.push(select(
+            format!("/armor/{index}/weight"),
+            val(v, "weight"),
+            &["Light", "Medium", "Heavy"],
+        ))
+    }
+    fields
+        .push(select(
+            format!("/armor/{index}/trait"),
+            val(v, "trait"),
+            &TRAITS,
+        ))
+        .push(select(
+            format!("/armor/{index}/quality"),
+            quality,
+            &QUALITIES,
+        ))
+        .into()
+}
+fn editor(b: &Value) -> El<'_> {
+    let mut armor = column![label("ARMOR    /    Weight, trait and quality")].spacing(8);
+    let mut jewels = column![label("JEWELRY    /    Trait and quality")].spacing(8);
+    for i in 0..10 {
+        let item = gear(&b["armor"][i], i);
+        if i < 7 {
+            armor = armor.push(item)
+        } else {
+            jewels = jewels.push(item)
+        }
+    }
+    let mut skills = column![label("SKILLS & ULTIMATE")].spacing(10);
+    for i in (0..6).step_by(2) {
+        let mut line = Row::new().spacing(10);
+        for j in i..i + 2 {
+            let title = if j == 5 {
+                "Ultimate".into()
+            } else {
+                format!("Skill {}", j + 1)
+            };
+            line = line.push(
+                column![
+                    text(title.clone())
+                        .style(crate::appearance::paint(if j == 5 { GOLD } else { MUTED }))
+                        .size(14),
+                    text_input(&title, b["skills"][j].as_str().unwrap_or(""))
+                        .padding(8)
+                        .on_input(move |v| C(Field(format!("/skills/{j}"), v)))
+                ]
+                .width(Fill)
+                .spacing(4),
+            )
+        }
+        skills = skills.push(line)
+    }
+    column![
+        actions(),
+        card(
+            column![
+                row![
+                    input(b, "name", "Build name *"),
+                    choice(b, "role", "Intended role", &ROLES),
+                    choice(
+                        b,
+                        "status",
+                        "Status",
+                        &["Experimental", "Tested", "Finalized"]
+                    )
+                ]
+                .spacing(10),
+                row![
+                    choice(b, "weapon", "Weapon", &WEAPONS),
+                    choice(b, "weaponTrait", "Weapon trait", &TRAITS),
+                    choice(b, "weaponQuality", "Weapon quality", &QUALITIES)
+                ]
+                .spacing(10)
+            ]
+            .spacing(16)
+        ),
+        card(armor),
+        card(jewels),
+        card(skills),
+        card(
+            column![
+                input(b, "priorities", "Combat priorities"),
+                input(b, "strengths", "Strengths"),
+                input(b, "limitations", "Limitations"),
+                input(b, "notes", "Build notes")
+            ]
+            .spacing(12)
+        ),
+        actions()
+    ]
+    .spacing(14)
+    .into()
+}
+fn attributes(b: &Value) -> Vec<(String, String, Color)> {
+    let mut fields = Vec::new();
+    for (k, t) in [
+        ("role", "Role"),
+        ("status", "Status"),
+        ("weapon", "Weapon"),
+        ("weaponTrait", "Weapon trait"),
+        ("weaponQuality", "Weapon quality"),
+    ] {
+        let v = val(b, k);
+        fields.push((
+            t.to_owned(),
+            show(v).to_owned(),
+            if k == "role" || k == "weaponQuality" {
+                tone(v)
+            } else {
+                INK
+            },
+        ))
+    }
+    for (i, slot) in SLOTS.iter().enumerate() {
+        let v = &b["armor"][i];
+        let q = val(v, "quality");
+        let line = [val(v, "weight"), val(v, "trait"), q]
+            .into_iter()
+            .filter(|t| !t.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        fields.push((slot.to_string(), show(&line).to_string(), tone(q)))
+    }
+    for i in 0..6 {
+        fields.push((
+            if i < 5 {
+                format!("Skill {}", i + 1)
+            } else {
+                "Ultimate".into()
+            },
+            show(b["skills"][i].as_str().unwrap_or("")).into(),
+            if i == 5 { GOLD } else { INK },
+        ))
+    }
+    for (k, t) in [
+        ("priorities", "Priorities"),
+        ("strengths", "Strengths"),
+        ("limitations", "Limitations"),
+        ("notes", "Notes"),
+    ] {
+        fields.push((t.to_string(), show(val(b, k)).into(), INK))
+    }
+    fields
+}
+fn build_overview<'a>(b: &Value, width: f32) -> El<'a> {
+    let fields = attributes(b);
+    let section = |title: &'static str, indices: &[usize]| {
+        let mut col = column![label(title)].width(Fill).spacing(7);
+        for &i in indices {
+            let (name, value, color) = &fields[i];
+            col = col.push(
+                column![
+                    text(name.clone())
+                        .size(13)
+                        .style(crate::appearance::paint(MUTED)),
+                    text(value.clone())
+                        .size(15)
+                        .style(crate::appearance::paint(*color))
+                ]
+                .spacing(2),
+            )
+        }
+        col
+    };
+    let armor = section("Armor", &[5, 6, 7, 8, 9, 10, 11]);
+    let other = section("Weapon & jewelry", &[2, 3, 4, 12, 13, 14]);
+    let skills = section("Skills", &[15, 16, 17, 18, 19, 20]);
+    let mut layout = column![horizontal_rule(1)].spacing(12);
+    if width >= 1140. {
+        layout = layout.push(row![armor, other, skills].spacing(18));
+    } else {
+        layout = layout.push(row![armor, other].spacing(18)).push(
+            row![
+                section("Skills", &[15, 16, 17]),
+                section("Skills & ultimate", &[18, 19, 20])
+            ]
+            .spacing(18),
+        );
+    }
+    let mut notes = Column::new()
+        .width(Fill)
+        .spacing(6)
+        .align_x(Alignment::Center);
+    for (title, value, _) in &fields[21..] {
+        if !value.is_empty() && value != "—" {
+            notes = notes
+                .push(
+                    text(title.clone())
+                        .style(crate::appearance::paint(GOLD))
+                        .size(14),
+                )
+                .push(text(value.clone()).width(Fill).align_x(Alignment::Center));
+        }
+    }
+    layout.push(horizontal_rule(1)).push(notes).into()
+}
+fn table<'a>(a: &Value, b: Option<&Value>) -> El<'a> {
+    let mut list = Column::new().spacing(8);
+    let other = b.map(attributes);
+    for (i, (name, v, color)) in attributes(a).into_iter().enumerate() {
+        if b.is_none() && v == "—" {
+            continue;
+        }
+        let mut r = row![
+            text(name)
+                .size(14)
+                .style(crate::appearance::paint(MUTED))
+                .width(124),
+            text(v)
+                .size(15)
+                .style(crate::appearance::paint(color))
+                .width(Fill)
+        ]
+        .spacing(10);
+        if let Some(right) = &other {
+            r = r.push(
+                text(right[i].1.clone())
+                    .style(crate::appearance::paint(right[i].2))
+                    .width(Fill)
+                    .size(15),
+            )
+        }
+        list = list.push(r).push(horizontal_rule(1))
+    }
+    list.into()
+}
+impl App {
+    pub(super) fn companion_view(&self) -> El<'_> {
+        let st = &self.companions;
+        let data = &self.reference.data;
+        let c = &data["companions"][st.index];
+        match st.screen {
+            Screen::Roster => self.roster(),
+            Screen::Profile => self.profile(c),
+            Screen::Build => column![
+                text(format!(
+                    "{}   /   {}",
+                    val(c, "name"),
+                    if st.build.is_some() {
+                        "Edit build"
+                    } else {
+                        "New build"
+                    }
+                ))
+                .size(22)
+                .style(crate::appearance::paint(SAGE)),
+                editor(&st.draft)
+            ]
+            .spacing(12)
+            .into(),
+            Screen::Identity => card(
+                column![
+                    text(if st.adding {
+                        "New companion"
+                    } else {
+                        "Edit companion"
+                    })
+                    .style(crate::appearance::paint(SAGE))
+                    .size(21),
+                    row![
+                        face(&st.draft, st.preview.as_ref(), 84.),
+                        column![
+                            row![
+                                btn("Choose portrait", Portrait),
+                                link("Remove photo", ClearPhoto)
+                            ]
+                            .spacing(6),
+                            text("PNG, JPEG or WebP   •   Up to 25 MiB")
+                                .size(14)
+                                .style(crate::appearance::paint(MUTED))
+                        ]
+                        .spacing(8)
+                    ]
+                    .align_y(Alignment::Center)
+                    .spacing(16),
+                    profile_fields(&st.draft),
+                    actions()
+                ]
+                .spacing(18),
+            ),
+            Screen::Compare => self.comparison(),
+            Screen::Delete => {
+                let b = st.build.map(|i| &c["builds"][i]);
+                let tests = rows(data, "companionTests")
+                    .iter()
+                    .filter(|t| linked(t, c, b))
+                    .collect::<Vec<_>>();
+                let files: usize = tests.iter().map(|t| rows(t, "attachments").len()).sum();
+                card(column![text(format!("Delete {}?",val(b.unwrap_or(c),"name"))).size(23).style(crate::appearance::paint(GOLD)),
+text(format!("This removes {} build(s), {} linked test(s) and {files} attachment reference(s) from the native workspace.",if b.is_some(){1}else{rows(c,"builds").len()},tests.len())),
+text("The original Tauri files stay untouched. This replaces your previous recovery copy.").style(crate::appearance::paint(MUTED)),
+row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete companion"},Confirm)].spacing(16)].spacing(16))
+            }
+        }
+    }
+    fn roster(&self) -> El<'_> {
+        let st = &self.companions;
+        let data = &self.reference.data;
+        let cs = rows(data, "companions");
+        let list = st.filtered(data);
+        let [q, role, mode, sort, keepsake] = &st.filters;
+        let mut roles = vec!["All roles"];
+        roles.extend(ROLES);
+        let manual = (sort.is_empty() || sort == "Manual") && list.len() == cs.len();
+        let mut body = column![
+            row![
+                text(format!("{} of {} companions", list.len(), cs.len()))
+                    .style(crate::appearance::paint(MUTED)),
+                horizontal_space(),
+                button("Compare builds")
+                    .padding([7, 11])
+                    .style(button::primary)
+                    .on_press_maybe((choices(data).len() > 1).then_some(C(Compare(None)))),
+                btn("Add companion", Identity(true))
+            ]
+            .align_y(Alignment::Center)
+            .spacing(10),
+            row![
+                text_input("Search companions, weapons or builds…", q)
+                    .padding(9)
+                    .on_input(|s| C(Filter(0, s))),
+                checkbox("Favorites only", st.favorites).on_toggle(|v| C(Favorites(v)))
+            ]
+            .align_y(Alignment::Center)
+            .spacing(12),
+            row![
+                dropdown(if role.is_empty() { roles[0] } else { role }, &roles, |v| {
+                    Filter(1, v)
+                }),
+                dropdown(
+                    if mode.is_empty() { FILTER[0] } else { mode },
+                    &FILTER,
+                    |v| Filter(2, v)
+                ),
+                dropdown(
+                    if keepsake.is_empty() {
+                        "All keepsakes"
+                    } else {
+                        keepsake
+                    },
+                    &[
+                        "All keepsakes",
+                        "Locked",
+                        "In progress",
+                        "Unlocked",
+                        "Unset"
+                    ],
+                    |v| Filter(4, v)
+                ),
+                dropdown(if sort.is_empty() { SORT[0] } else { sort }, &SORT, |v| {
+                    Filter(3, v)
+                })
+            ]
+            .spacing(10)
+        ]
+        .spacing(14);
+        if list.is_empty() {
+            body = body.push("No matching companions.")
+        }
+        let (columns, card_width) = grid(self.window_width);
+        for chunk in list.chunks(columns) {
+            let mut line = Row::new().spacing(GAP);
+            for &i in chunk {
+                let c = &cs[i];
+                let a = active(c);
+                let w = if val(a, "weapon").is_empty() {
+                    val(c, "weapon")
+                } else {
+                    val(a, "weapon")
+                };
+                let mut foot = row![
+                    btn("Profile", Open(i)),
+                    link(
+                        if c["favorite"] == true {
+                            "Unfavorite"
+                        } else {
+                            "Favorite"
+                        },
+                        Favorite(i)
+                    ),
+                    horizontal_space()
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center);
+                if manual {
+                    let hint = if self.comp_drag == Some(i) {
+                        "Moving…"
+                    } else if self.comp_target == Some(i) {
+                        "Drop here"
+                    } else if card_width < 350. {
+                        "Drag"
+                    } else {
+                        "Drag to move"
+                    };
+                    foot = foot.push(text(hint).size(14).style(crate::appearance::paint(SAGE)));
+                }
+                let mut summary = column![
+                    text(val(c, "name"))
+                        .size(20)
+                        .style(crate::appearance::paint(if c["favorite"] == true {
+                            GOLD
+                        } else {
+                            INK
+                        })),
+                    text(format!(
+                        "{}   ·   Lv. {}",
+                        show(val(c, "className")),
+                        show(val(c, "level"))
+                    ))
+                    .style(crate::appearance::paint(MUTED))
+                    .size(14),
+                    text(show(w)).size(15).style(crate::appearance::paint(SAGE))
+                ]
+                .width(Fill)
+                .spacing(4);
+                if a.is_null() {
+                    summary = summary.push(
+                        text("No active build")
+                            .style(crate::appearance::paint(MUTED))
+                            .size(14),
+                    )
+                } else {
+                    summary = summary.push(text(val(a, "name")).size(14))
+                }
+                let active_drag = self.comp_drag == Some(i) || self.comp_target == Some(i);
+                let tile = container(
+                    column![
+                        row![face(c, st.photos.get(val(c, "id")), 66.), summary]
+                            .spacing(12)
+                            .align_y(Alignment::Center),
+                        if card_width < 350. {
+                            El::from(
+                                column![
+                                    badge("Primary", val(c, "role")),
+                                    badge("Active", val(a, "role"))
+                                ]
+                                .spacing(5),
+                            )
+                        } else {
+                            El::from(
+                                row![
+                                    badge("Primary", val(c, "role")),
+                                    badge("Active", val(a, "role"))
+                                ]
+                                .spacing(6),
+                            )
+                        },
+                        if card_width < 350. {
+                            El::from(
+                                column![
+                                    row![
+                                        info("Rapport", val(c, "rapport")),
+                                        info("Quest", val(c, "questProgress"))
+                                    ]
+                                    .spacing(6),
+                                    row![
+                                        label("Keepsake"),
+                                        text(show(val(c, "keepsake")).to_owned()).size(14)
+                                    ]
+                                    .spacing(9)
+                                ]
+                                .spacing(6),
+                            )
+                        } else {
+                            El::from(
+                                row![
+                                    info("Rapport", val(c, "rapport")),
+                                    info("Quest", val(c, "questProgress")),
+                                    info("Keepsake", val(c, "keepsake"))
+                                ]
+                                .spacing(6),
+                            )
+                        },
+                        horizontal_rule(1),
+                        foot
+                    ]
+                    .spacing(11),
+                )
+                .width(Fill)
+                .padding(16)
+                .style(move |theme| surface(theme, PANEL, if active_drag { GOLD } else { EDGE }));
+                if manual {
+                    let area = iced::widget::mouse_area(tile)
+                        .on_press(Msg::CompStart(i))
+                        .interaction(if self.comp_drag.is_some() {
+                            iced::mouse::Interaction::Grabbing
+                        } else {
+                            iced::mouse::Interaction::Grab
+                        });
+                    line = line.push(if self.comp_drag.is_some() {
+                        area.on_enter(Msg::CompEnter(i))
+                            .on_exit(Msg::CompExit(i))
+                            .on_release(Msg::CompEnd(Some(i)))
+                    } else {
+                        area
+                    });
+                } else {
+                    line = line.push(tile)
+                }
+            }
+            for _ in chunk.len()..columns {
+                line = line.push(horizontal_space())
+            }
+            body = body.push(line)
+        }
+        body.into()
+    }
+    fn profile<'a>(&'a self, c: &'a Value) -> El<'a> {
+        let st = &self.companions;
+        let data = &self.reference.data;
+        let a = active(c);
+        let mut summary = column![
+            row![
+                face(c, st.photos.get(val(c, "id")), 94.),
+                column![
+                    heading(val(c, "name")),
+                    text(format!(
+                        "{}    •    Level {}",
+                        show(val(c, "className")),
+                        show(val(c, "level"))
+                    ))
+                    .style(crate::appearance::paint(MUTED)),
+                    row![
+                        badge("Primary", val(c, "role")),
+                        badge("Active", val(a, "role"))
+                    ]
+                    .spacing(10)
+                ]
+                .spacing(8)
+                .width(Fill)
+            ]
+            .align_y(Alignment::Center)
+            .spacing(18),
+            row![
+                info("Current weapon", val(c, "weapon")),
+                info("Rapport", val(c, "rapport")),
+                info("Quest progression", val(c, "questProgress")),
+                info("Keepsake", val(c, "keepsake"))
+            ]
+            .spacing(10)
+        ]
+        .spacing(14);
+        if !val(c, "notes").is_empty() {
+            summary = summary.push(text(val(c, "notes")))
+        }
+        let mut body = column![
+            row![
+                link("Back to roster", Roster),
+                horizontal_space(),
+                link(
+                    if c["favorite"] == true {
+                        "Unfavorite"
+                    } else {
+                        "Favorite"
+                    },
+                    Favorite(st.index)
+                ),
+                btn("Edit profile", Identity(false)),
+                link("Delete", Ask(None))
+            ]
+            .spacing(8),
+            card(summary),
+            row![
+                text(format!("Saved builds   {}", rows(c, "builds").len()))
+                    .size(22)
+                    .style(crate::appearance::paint(GOLD)),
+                horizontal_space(),
+                btn("New build", Build(None))
+            ]
+            .align_y(Alignment::Center)
+        ]
+        .spacing(16);
+        let tests = rows(data, "companionTests");
+        for (j, b) in rows(c, "builds").iter().enumerate() {
+            let selected = b["id"] == a["id"];
+            let mut controls = row![btn("Edit", Build(Some(j))), link("Duplicate", Duplicate(j))]
+                .spacing(5)
+                .align_y(Alignment::Center);
+            if !selected {
+                controls = controls.push(link("Set active", Activate(j)))
+            }
+            if choices(data).len() > 1 {
+                controls = controls.push(link("Compare", Compare(Some(j))))
+            }
+            controls = controls
+                .push(horizontal_space())
+                .push(link("Delete", Ask(Some(j))));
+            let count = tests.iter().filter(|t| linked(t, c, Some(b))).count();
+            let open = st.expanded == Some(j);
+            let mut block = column![
+                row![
+                    text(val(b, "name"))
+                        .size(20)
+                        .width(Fill)
+                        .style(crate::appearance::paint(if selected { SAGE } else { INK })),
+                    label(if selected { "ACTIVE" } else { "" }),
+                    badge("Role", val(b, "role"))
+                ]
+                .align_y(Alignment::Center)
+                .spacing(8),
+                row![
+                    text(show(val(b, "weapon")))
+                        .style(crate::appearance::paint(tone(val(b, "weaponQuality")))),
+                    text(show(val(b, "status"))).style(crate::appearance::paint(MUTED)),
+                    text(format!(
+                        "{count} {}",
+                        if count == 1 { "test" } else { "tests" }
+                    ))
+                    .style(crate::appearance::paint(MUTED)),
+                    horizontal_space(),
+                    link(
+                        if open { "Hide details" } else { "View details" },
+                        History(j)
+                    )
+                ]
+                .align_y(Alignment::Center)
+                .spacing(10)
+            ]
+            .spacing(10);
+            if open {
+                block = block.push(build_overview(b, self.window_width));
+                if rows(c, "builds").len() > 1 {
+                    let mut order = row![label("Build order")]
+                        .spacing(10)
+                        .align_y(Alignment::Center);
+                    if j > 0 {
+                        order = order.push(link("Move up", Shift(j, j - 1)))
+                    }
+                    if j + 1 < rows(c, "builds").len() {
+                        order = order.push(link("Move down", Shift(j, j + 1)))
+                    }
+                    block = block.push(order)
+                }
+            }
+            body = body.push(card(block.push(controls)))
+        }
+        let mut history = tests
+            .iter()
+            .filter(|t| linked(t, c, None))
+            .collect::<Vec<_>>();
+        history.sort_by_key(|v| std::cmp::Reverse(val(v, "date")));
+        body = body.push(
+            text(format!("Testing history   {}", history.len()))
+                .size(22)
+                .style(crate::appearance::paint(GOLD)),
+        );
+        for t in history {
+            let name = val(&t["companionBuildSnapshot"], "name");
+            let build = if name.is_empty() {
+                rows(c, "builds")
+                    .iter()
+                    .find(|b| b["id"] == t["buildId"])
+                    .map(|b| val(b, "name"))
+                    .unwrap_or("Custom")
+            } else {
+                name
+            };
+            let mut record = column![
+                text(show(val(t, "title")))
+                    .style(crate::appearance::paint(SAGE))
+                    .size(18),
+                text(format!(
+                    "{}    •    {}    •    {}",
+                    show(val(t, "date")),
+                    build,
+                    show(val(t, "target"))
+                ))
+                .style(crate::appearance::paint(MUTED))
+            ]
+            .spacing(8);
+            if let Some(m) = t["measurements"].as_object() {
+                for (k, v) in m {
+                    let x = if v.is_object() { &v["value"] } else { v };
+                    if x.is_number() || !x.as_str().unwrap_or("").is_empty() {
+                        record = record.push(
+                            text(format!(
+                                "{}    {} {}",
+                                if val(v, "label").is_empty() {
+                                    k
+                                } else {
+                                    val(v, "label")
+                                },
+                                x.as_str()
+                                    .map(String::from)
+                                    .unwrap_or_else(|| x.to_string()),
+                                val(v, "unit")
+                            ))
+                            .size(14),
+                        )
+                    }
+                }
+            }
+            let note = if val(t, "notes").is_empty() {
+                val(t, "observations")
+            } else {
+                val(t, "notes")
+            };
+            if !note.is_empty() {
+                record = record.push(text(note))
+            }
+            if let Some(i) = tests.iter().position(|x| std::ptr::eq(t, x)) {
+                record = record.push(button("View in journal").on_press(Msg::ViewCompanionTest(i)))
+            }
+            body = body.push(card(record))
+        }
+        body.into()
+    }
+    fn comparison(&self) -> El<'_> {
+        let data = &self.reference.data;
+        let pairs = choices(data);
+        let names = pairs
+            .iter()
+            .enumerate()
+            .map(|(n, (i, j))| {
+                let c = &data["companions"][*i];
+                format!(
+                    "{}. {} / {}",
+                    n + 1,
+                    val(c, "name"),
+                    val(&c["builds"][*j], "name")
+                )
+            })
+            .collect::<Vec<_>>();
+        let [left, right] = self.companions.pair;
+        let get = |n: usize| {
+            let (i, j) = pairs[n];
+            &data["companions"][i]["builds"][j]
+        };
+        let pick = |side: usize, n: usize| {
+            pick_list(names.clone(), Some(names[n].clone()), move |s: String| {
+                C(Pick(
+                    side,
+                    s.split('.')
+                        .next()
+                        .and_then(|x| x.parse::<usize>().ok())
+                        .unwrap_or(1)
+                        - 1,
+                ))
+            })
+            .width(Fill)
+            .padding(10)
+            .text_size(14)
+        };
+        column![
+            row![
+                link("Back", Cancel),
+                text("Compare builds")
+                    .style(crate::appearance::paint(GOLD))
+                    .size(22)
+            ]
+            .align_y(Alignment::Center)
+            .spacing(18),
+            card(
+                column![
+                    row![pick(0, left), pick(1, right)].spacing(10),
+                    row![
+                        text("Build")
+                            .width(124)
+                            .style(crate::appearance::paint(GOLD)),
+                        text(names[left].clone())
+                            .width(Fill)
+                            .style(crate::appearance::paint(SAGE)),
+                        text(names[right].clone())
+                            .width(Fill)
+                            .style(crate::appearance::paint(SAGE))
+                    ]
+                    .spacing(10),
+                    table(get(left), Some(get(right)))
+                ]
+                .spacing(16)
+            )
+        ]
+        .spacing(14)
+        .into()
+    }
+}
+
+#[test]
+fn grid_breakpoints() {
+    for (w, n) in [
+        (900., 2),
+        (1383., 2),
+        (1384., 3),
+        (1440., 3),
+        (1747., 3),
+        (1748., 4),
+        (1912., 4),
+        (3840., 4),
+    ] {
+        let (count, width) = grid(w);
+        assert_eq!(count, n);
+        assert!(width >= 290.);
+    }
+}

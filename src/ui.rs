@@ -1,0 +1,1528 @@
+mod achievement_view;
+mod backup_view;
+mod companion_view;
+mod craft_view;
+mod economy_view;
+mod journal_view;
+mod player_view;
+mod preferences;
+mod task_view;
+use super::*;
+use iced::{
+    widget::{
+        button, checkbox, column, container, horizontal_space, image, row, scrollable, text,
+        text_input, Column,
+    },
+    Alignment, Border, Color, Element, Fill, Font, Theme,
+};
+use serde_json::Value;
+const SIDEBAR: f32 = 242.;
+const CONTENT_PADDING: u16 = 32;
+const GOLD: Color = iced::color!(0xe0b56b);
+const SAGE: Color = iced::color!(0xa7c481);
+const INK: Color = iced::color!(0xebe4d1);
+const MUTED: Color = iced::color!(0xb0ad9b);
+const BG: Color = iced::color!(0x121510);
+const PANEL: Color = iced::color!(0x1f241c);
+const EDGE: Color = iced::color!(0x424b36);
+type El<'a> = Element<'a, Msg>;
+const PAGES: [(&str, &str); 14] = [
+    ("Dashboard", ""),
+    ("My checklist", ""),
+    ("Dailies", "daily"),
+    ("Weeklies", "weekly"),
+    ("Long-term goals", "goal"),
+    ("Characters", "characters"),
+    ("Companions", "companions"),
+    ("Player builds", "playerBuilds"),
+    ("Testing journal", "playerTests"),
+    ("Crafting", "research"),
+    ("Achievements", "achievements"),
+    ("Economy", "transactions"),
+    ("Notes", "notes"),
+    ("Settings", "settings"),
+];
+#[cfg(test)]
+pub fn theme() -> Theme {
+    crate::appearance::SCHEMES[0].theme()
+}
+fn surface(theme: &Theme, c: Color, edge: Color) -> container::Style {
+    let p = crate::appearance::palette(theme);
+    let c = p.map(c);
+    let edge = p.map(edge);
+    container::Style {
+        background: Some(c.into()),
+        border: Border {
+            width: 1.,
+            color: edge,
+            radius: 9.into(),
+        },
+        ..Default::default()
+    }
+}
+// One visual language for card actions, including hover and keyboard focus.
+fn card_action(label: &'static str, msg: Msg) -> El<'static> {
+    button(text(label).size(14))
+        .padding([6, 10])
+        .style(move |theme: &Theme, status| {
+            let p = appearance::palette(theme);
+            let tint = match label {
+                "Delete" => iced::color!(0xff9d94),
+                "Favorite" | "Unfavorite" => p.gold,
+                "Compare" | "Duplicate" => iced::color!(0xc5b4f8),
+                "Edit" | "Edit profile" => iced::color!(0x95ccff),
+                _ => p.accent,
+            };
+            let tint = p.foreground(tint);
+            let hot = matches!(status, button::Status::Hovered | button::Status::Pressed);
+            button::Style {
+                background: Some(if hot { tint } else { Color { a: 0.11, ..tint } }.into()),
+                text_color: if hot && p.light() {
+                    Color::WHITE
+                } else if hot {
+                    iced::color!(0x080e16)
+                } else {
+                    tint
+                },
+                border: Border {
+                    color: Color {
+                        a: if hot { 1. } else { 0.65 },
+                        ..tint
+                    },
+                    width: 1.,
+                    radius: 6.into(),
+                },
+                ..Default::default()
+            }
+        })
+        .on_press(msg)
+        .into()
+}
+fn card<'a>(body: impl Into<El<'a>>) -> El<'a> {
+    container(body)
+        .width(Fill)
+        .style(|theme| surface(theme, PANEL, EDGE))
+        .padding(16)
+        .into()
+}
+fn heading(s: &str) -> iced::widget::Text<'_> {
+    text(s)
+        .size(32)
+        .font(Font {
+            family: iced::font::Family::Serif,
+            ..Font::DEFAULT
+        })
+        .style(crate::appearance::paint(INK))
+}
+fn label(s: &str) -> iced::widget::Text<'_> {
+    text(s).size(13).style(crate::appearance::paint(GOLD))
+}
+fn nav(i: usize, active: bool, compact: bool) -> El<'static> {
+    button(text(PAGES[i].0).size(16))
+        .width(Fill)
+        .padding([if compact { 4 } else { 8 }, 14])
+        .on_press(Msg::Page(i))
+        .style(move |theme, status| {
+            let p = crate::appearance::palette(theme);
+            let hover = status == button::Status::Hovered;
+            button::Style {
+                background: Some(
+                    if active {
+                        p.active
+                    } else if hover {
+                        p.panel
+                    } else {
+                        Color::TRANSPARENT
+                    }
+                    .into(),
+                ),
+                text_color: if active { p.accent } else { p.ink },
+                border: Border {
+                    radius: 7.into(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        })
+        .into()
+}
+fn s<'a>(v: &'a Value, k: &str) -> &'a str {
+    v[k].as_str().unwrap_or("")
+}
+fn describe(v: &Value) -> (String, String) {
+    let title = [
+        "title",
+        "name",
+        "target",
+        "description",
+        "item",
+        "category",
+        "trait",
+        "kind",
+    ]
+    .iter()
+    .find_map(|k| v[*k].as_str().filter(|t| !t.is_empty()))
+    .unwrap_or("Untitled");
+    let mut details = Vec::new();
+    for k in [
+        "className",
+        "server",
+        "role",
+        "weapon",
+        "characterName",
+        "status",
+        "category",
+        "subtitle",
+        "kind",
+        "amount",
+        "account",
+        "fromAccount",
+        "toAccount",
+        "craft",
+        "trait",
+        "testType",
+        "updatedAt",
+    ] {
+        let val = &v[k];
+        let t = if val.is_number() {
+            val.to_string()
+        } else {
+            s(v, k).to_string()
+        };
+        if !t.is_empty() && t != title {
+            details.push(t)
+        }
+    }
+    if let Some(b) = v["builds"].as_array() {
+        details.push(format!("{} builds", b.len()));
+        if let Some(a) = b
+            .iter()
+            .find(|a| a["id"] == v["activeBuildId"] && a["id"].is_string())
+        {
+            details.push(format!("Active · {}  {}", s(a, "name"), s(a, "weapon")))
+        }
+    }
+    if let Some(done) = v["completed"].as_bool() {
+        details.push(if done { "Complete" } else { "Open" }.into())
+    }
+    (title.to_owned(), details.join("   ·   "))
+}
+impl App {
+    fn records(&self, i: usize) -> Vec<&Value> {
+        let key = PAGES[i].1;
+        match i {
+            2..=4 => self
+                .reference
+                .rows("items")
+                .iter()
+                .filter(|v| s(v, "type") == key)
+                .collect(),
+            8 => self
+                .reference
+                .rows(key)
+                .iter()
+                .chain(self.reference.rows("companionTests"))
+                .collect(),
+            _ => self.reference.rows(key).iter().collect(),
+        }
+    }
+    pub fn view(&self) -> El<'_> {
+        let base = self.base_view();
+        if let Some(at) = self.achievements.celebration {
+            return iced::widget::stack![
+                base,
+                achievement_view::confetti(at.elapsed().as_secs_f32())
+            ]
+            .width(Fill)
+            .height(Fill)
+            .into();
+        }
+        base
+    }
+    fn base_view(&self) -> El<'_> {
+        if self.setup.is_some() && (self.backups.busy || self.backups.pending.is_some()) {
+            return scrollable(container(self.backups_panel()).padding(32).max_width(920)).into();
+        }
+        if let Some(w) = &self.setup {
+            return self.setup_view(w);
+        }
+        let mut menu = column![].spacing(3);
+        for i in 0..PAGES.len() {
+            if i == 5 && self.store.native {
+                continue;
+            }
+            if let Some(t) = match i {
+                0 => Some("WORKSPACE"),
+                2 => Some(if self.store.native {
+                    "NATIVE WORKSPACE"
+                } else {
+                    "PROTOTYPE PREVIEW"
+                }),
+                13 => Some("APPLICATION"),
+                _ => None,
+            } {
+                menu = menu.push(container(label(t)).padding([10, 14]))
+            }
+            menu = menu.push(nav(i, i == self.page, self.compact()))
+        }
+        let mut rail_body = column![
+            row![
+                image(self.logo.clone()).width(54).height(54),
+                column![
+                    text("ESO").size(22).style(crate::appearance::paint(GOLD)),
+                    text("Command Center").size(15)
+                ]
+            ]
+            .align_y(Alignment::Center)
+            .spacing(10),
+            scrollable(menu).height(Fill)
+        ]
+        .spacing(if self.compact() { 9 } else { 18 });
+        if self.shortcuts() && self.page != 12 {
+            rail_body = rail_body.push(
+                row![
+                    button("Dashboard")
+                        .on_press(Msg::Page(0))
+                        .style(button::secondary),
+                    button("Top")
+                        .on_press(Msg::Pref(appearance::Action::Top))
+                        .style(button::text)
+                ]
+                .spacing(10),
+            );
+        }
+        let rail = container(rail_body)
+            .padding(16)
+            .width(SIDEBAR)
+            .height(Fill)
+            .style(|theme| container::Style {
+                background: Some(crate::appearance::palette(theme).rail.into()),
+                ..Default::default()
+            });
+        if self.page == 12 {
+            if let Some(ed) = &self.editor {
+                let page = ed.themed_view(self.scheme().light()).map(Msg::Notes);
+                if self.window_width < 1300. {
+                    return page;
+                }
+                return row![rail, page].into();
+            }
+        }
+        let mut header = row![heading(PAGES[self.page].0)].align_y(Alignment::Center);
+        if !self.store.native && !matches!(self.page, 1 | 13) {
+            let warning = if self.reference.origin == "Prototype starter records" {
+                "STARTER DATA   /   READ ONLY"
+            } else {
+                "TAURI DATA   /   READ ONLY"
+            };
+            header = header.push(horizontal_space()).push(label(warning));
+        }
+        let mut main = column![header].spacing(if self.compact() { 12 } else { 22 });
+        if !self.error.is_empty() {
+            main = main.push(text(&self.error).style(crate::appearance::paint(GOLD)))
+        }
+        if !self.store.notice.is_empty() {
+            main = main.push(text(&self.store.notice).style(crate::appearance::paint(GOLD)))
+        }
+        main = main.push(match self.page {
+            0 => self.dashboard(),
+            1 => self.checklist(),
+            2..=4 if self.store.native => self.tracker_view(),
+            5 if self.store.native => column![
+                button("Back to Settings")
+                    .style(button::text)
+                    .on_press(Msg::Page(13)),
+                self.characters()
+            ]
+            .spacing(12)
+            .into(),
+            6 if self.store.native => self.companion_view(),
+            7 if self.store.native => self.player_view(),
+            8 if self.store.native => self.journal_view(),
+            10 if self.store.native => self.achievement_view(),
+            9 if self.store.native => self.craft_view(),
+            11 if self.store.native => self.economy_view(),
+            13 => self.settings(),
+            _ => self.catalog(),
+        });
+        let floating = self.floating() && !self.backups.busy && self.backups.pending.is_none();
+        if floating {
+            main = main.push(iced::widget::Space::with_height(58))
+        }
+        let page = scrollable(
+            container(main)
+                .padding(if self.compact() { 16 } else { CONTENT_PADDING })
+                .width(Fill),
+        )
+        .id(scrollable::Id::new("main"))
+        .width(Fill)
+        .height(Fill);
+        if !floating {
+            return row![rail, page].into();
+        }
+        let navigation = container(
+            row![
+                button("Dashboard").on_press(Msg::Page(0)),
+                button("Go to top")
+                    .style(button::secondary)
+                    .on_press(Msg::Pref(appearance::Action::Top))
+            ]
+            .spacing(8),
+        )
+        .padding(7)
+        .style(|theme| surface(theme, PANEL, EDGE));
+        let overlay = container(navigation)
+            .padding(12)
+            .width(Fill)
+            .height(Fill)
+            .align_x(Alignment::Center)
+            .align_y(Alignment::End);
+        row![
+            rail,
+            iced::widget::stack![page, overlay].width(Fill).height(Fill)
+        ]
+        .into()
+    }
+
+    fn character_overview(&self) -> El<'_> {
+        let v = &self.reference.data;
+        let mut body = column![text("Character overview").size(21)].spacing(9);
+        let mut shown = 0;
+        for c in self
+            .reference
+            .rows("characters")
+            .iter()
+            .filter(|c| self.tasks.who.is_empty() || c["id"] == self.tasks.who)
+        {
+            if shown == 3 {
+                body = body.push(text("Select a character above to see their build.").size(14));
+                break;
+            }
+            if shown > 0 {
+                body = body.push(iced::widget::horizontal_rule(1))
+            }
+            shown += 1;
+            let details = ["className", "role", "server"]
+                .map(|k| s(c, k))
+                .into_iter()
+                .filter(|x| !x.is_empty())
+                .collect::<Vec<_>>()
+                .join("  •  ");
+            body = body.push(text(s(c, "name")).size(18).style(appearance::paint(GOLD)));
+            if !details.is_empty() {
+                body = body.push(text(details).size(14).style(appearance::paint(MUTED)))
+            }
+            let id = player::active_id(v, c);
+            if let Some(build) = self
+                .reference
+                .rows("playerBuilds")
+                .iter()
+                .find(|b| !id.is_empty() && b["id"] == id && b["characterId"] == c["id"])
+            {
+                body = body.push(
+                    button(text(format!("Active build   ·   {}", s(build, "name"))).size(15))
+                        .style(button::secondary)
+                        .on_press(Msg::ActiveBuild(id.into())),
+                )
+            } else {
+                body = body.push(
+                    text("No active build")
+                        .size(14)
+                        .style(appearance::paint(MUTED)),
+                )
+            }
+        }
+        if shown == 0 {
+            body = body.push("No matching character.")
+        }
+        card(
+            body.push(
+                button("Manage characters")
+                    .style(button::text)
+                    .on_press(Msg::Page(5)),
+            ),
+        )
+    }
+
+    fn dashboard(&self) -> El<'_> {
+        use crate::dashboard as dash;
+
+        let d = &self.reference.data;
+        let settings = &d["settings"];
+        let order = dash::order(settings);
+        let mut body = Column::new().spacing(16);
+
+        let mut header = row![
+            text(format!(
+                "{}    /    {}",
+                if s(settings, "server").is_empty() {
+                    "NA"
+                } else {
+                    s(settings, "server")
+                },
+                setup::zone(settings)
+            ))
+            .style(crate::appearance::paint(MUTED)),
+            horizontal_space(),
+            button("Data sources")
+                .on_press(Msg::Page(13))
+                .style(button::text)
+        ]
+        .spacing(12)
+        .align_y(Alignment::Center);
+
+        if self.store.native {
+            header = header.push(
+                button(if self.dashboard_customizing {
+                    "Done customizing"
+                } else {
+                    "Customize Dashboard"
+                })
+                .on_press(Msg::Tracker(tasks::Action::DashboardCustomize)),
+            );
+        }
+
+        body = body.push(header);
+
+        if self.store.native {
+            body = body.push(
+                row![
+                    text("Character filter").style(crate::appearance::paint(MUTED)),
+                    self.dashboard_character_filter()
+                ]
+                .spacing(12)
+                .align_y(Alignment::Center),
+            );
+        }
+
+        if self.store.native && self.dashboard_customizing {
+            let mut panel = column![
+                text("Customize Dashboard").size(21).style(crate::appearance::paint(SAGE)),
+                text(
+                    "Move: drag the grip. Resize: drag the arrow. Esc cancels. Widgets automatically fill available space."
+                )
+                .size(14)
+                .style(crate::appearance::paint(MUTED))
+            ]
+            .spacing(10);
+
+            for (index, key) in order.iter().enumerate() {
+                let name = dash::WIDGETS
+                    .iter()
+                    .find(|w| w.0 == key.as_str())
+                    .map(|w| w.1)
+                    .unwrap_or("Widget");
+
+                let width = self
+                    .dashboard_resize
+                    .as_ref()
+                    .filter(|r| &r.key == key)
+                    .map(|r| r.preview)
+                    .unwrap_or_else(|| dash::size(settings, key));
+                let size_name = dash::size_name(width);
+
+                let k = key.clone();
+                let mut controls = row![
+                    checkbox(name, dash::visible(settings, key))
+                        .width(Fill)
+                        .on_toggle(move |b| Msg::Tracker(tasks::Action::Widget(k.clone(), b))),
+                    text(size_name).width(100)
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center);
+
+                for (caption, target, enabled) in [
+                    ("−", width.saturating_sub(1), width > 1),
+                    ("+", width + 1, width < 4),
+                ] {
+                    let mut control = button(caption);
+                    if enabled {
+                        control = control
+                            .on_press(Msg::Tracker(tasks::Action::WidgetSize(key.clone(), target)));
+                    }
+                    controls = controls.push(control);
+                }
+
+                for (caption, direction, enabled) in
+                    [("↑", -1, index > 0), ("↓", 1, index + 1 < order.len())]
+                {
+                    let mut control = button(caption);
+                    if enabled {
+                        control = control.on_press(Msg::Tracker(tasks::Action::WidgetMove(
+                            key.clone(),
+                            direction,
+                        )));
+                    }
+                    controls = controls.push(control);
+                }
+
+                panel = panel.push(controls);
+            }
+
+            if self.dashboard_reset_pending {
+                panel = panel.push(
+                    text("Restore default widget visibility, sizes and order? Your workspace data will not be deleted.")
+                        .style(crate::appearance::paint(GOLD))
+                ).push(row![
+                    button("Cancel").on_press(Msg::Tracker(
+                        tasks::Action::DashboardResetCancel
+                    )),
+                    button("Restore defaults").on_press(
+                        Msg::Tracker(
+                            tasks::Action::DashboardResetConfirm
+                        )
+                    )
+                ].spacing(10));
+            } else {
+                panel = panel.push(
+                    button("Restore default layout")
+                        .style(button::text)
+                        .on_press(Msg::Tracker(tasks::Action::DashboardResetRequest)),
+                );
+            }
+
+            if self.dashboard_dragging.is_some() {
+                panel = panel.push(
+                    row![
+                        text("Drag active: release over another widget handle.")
+                            .style(crate::appearance::paint(GOLD)),
+                        horizontal_space(),
+                        button("Cancel drag").on_press(Msg::DashboardDragCancel)
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+                );
+            }
+
+            let resize_status = self
+                .dashboard_resize
+                .as_ref()
+                .map(|r| format!("Resizing: {}", dash::size_name(r.preview)))
+                .unwrap_or_else(|| "Layout changes are saved automatically.".to_owned());
+
+            panel = panel.push(
+                text(resize_status)
+                    .size(13)
+                    .style(crate::appearance::paint(MUTED)),
+            );
+
+            body = body.push(card(panel));
+        }
+
+        let timers = cycles::countdowns(settings, chrono::Utc::now());
+
+        let format_timer = |index: usize| match &timers {
+            Ok(times) if times[index] >= 0 => {
+                let n = times[index];
+                format!("{}d {:02}h {:02}m", n / 86400, n / 3600 % 24, n / 60 % 60)
+            }
+            _ => "Unavailable".to_owned(),
+        };
+        let mut tasks = column![row![
+            text("Daily checklist").size(21),
+            horizontal_space(),
+            button("View all")
+                .style(button::text)
+                .on_press(Msg::Page(2))
+        ]
+        .align_y(Alignment::Center)]
+        .spacing(14);
+        let visible = self
+            .records(2)
+            .into_iter()
+            .filter(|v| tasks::matches_character(v, &self.tasks.who))
+            .collect::<Vec<_>>();
+        for v in visible.iter().copied().take(6) {
+            if self.store.native {
+                tasks = tasks.push(self.dashboard_task(v, false));
+                continue;
+            }
+            tasks = tasks.push(
+                row![
+                    text(if v["completed"] == true {
+                        "Done"
+                    } else {
+                        "•"
+                    })
+                    .style(crate::appearance::paint(SAGE)),
+                    text(s(v, "title")).width(Fill),
+                    text(s(v, "category"))
+                        .size(13)
+                        .style(crate::appearance::paint(MUTED))
+                ]
+                .spacing(10),
+            )
+        }
+        if visible.is_empty() {
+            tasks = tasks.push("No daily records.")
+        }
+        let mut roster = column![text("Roster").size(21)].spacing(14);
+        for i in [5, 6, 7, 8] {
+            roster = roster.push(
+                row![
+                    button(PAGES[i].0)
+                        .style(button::text)
+                        .on_press(Msg::Page(i)),
+                    horizontal_space(),
+                    text(self.records(i).len().to_string()).style(crate::appearance::paint(GOLD))
+                ]
+                .align_y(Alignment::Center),
+            )
+        }
+
+        let n = self.planner.tasks.iter().filter(|e| !e.done).count();
+
+        let mut widgets: Vec<(&str, El<'_>)> = Vec::new();
+
+        for (key, title, index) in [
+            ("daily_reset", "DAILY RESET", 0),
+            ("weekly_reset", "WEEKLY RESET", 1),
+        ] {
+            widgets.push((
+                key,
+                card(
+                    column![
+                        label(title),
+                        text(format_timer(index)).size(24),
+                        text(if settings["autoReset"] == false {
+                            "Automatic resets off"
+                        } else {
+                            "Automatic resets on"
+                        })
+                        .size(13)
+                        .style(crate::appearance::paint(MUTED))
+                    ]
+                    .spacing(8),
+                ),
+            ));
+        }
+
+        for (key, page) in [
+            ("daily_summary", 2),
+            ("weekly_summary", 3),
+            ("goal_summary", 4),
+        ] {
+            if !dash::visible(settings, key) {
+                continue;
+            }
+            let all = self
+                .records(page)
+                .into_iter()
+                .filter(|t| tasks::matches_character(t, &self.tasks.who))
+                .collect::<Vec<_>>();
+
+            let done = all.iter().filter(|t| tasks::completed(d, t)).count();
+
+            let percent = if all.is_empty() {
+                0.0
+            } else {
+                100.0 * done as f32 / all.len() as f32
+            };
+
+            widgets.push((
+                key,
+                card(
+                    column![
+                        label(PAGES[page].0),
+                        text(format!("{done} / {}", all.len())).size(28),
+                        text(format!("{percent:.0}% completed"))
+                            .size(14)
+                            .style(crate::appearance::paint(MUTED)),
+                        iced::widget::progress_bar(0.0..=100.0, percent).height(8),
+                        button("View all")
+                            .style(button::text)
+                            .on_press(Msg::Page(page))
+                    ]
+                    .spacing(8),
+                ),
+            ));
+        }
+
+        if self.store.native {
+            widgets.push((
+                "pinned_daily",
+                self.dashboard_pinned("daily", "Pinned Dailies", 2),
+            ));
+            widgets.push((
+                "pinned_weekly",
+                self.dashboard_pinned("weekly", "Pinned Weeklies", 3),
+            ));
+            widgets.push((
+                "pinned_goals",
+                self.dashboard_pinned("goal", "Pinned goals", 4),
+            ));
+        }
+
+        if self.store.native {
+            if dash::visible(settings, "character") {
+                widgets.push(("character", self.character_overview()))
+            }
+            if dash::visible(settings, "research") {
+                if let Some(active) = self.research_widget() {
+                    widgets.push(("research", active));
+                }
+            }
+            if dash::visible(settings, "economy") {
+                widgets.push(("economy", self.gold_widget()));
+            }
+            if dash::visible(settings, "gold_goal") {
+                widgets.push(("gold_goal", self.goal_widget()));
+            }
+        }
+        widgets.push(("checklist", card(tasks)));
+        widgets.push(("roster", card(roster)));
+
+        widgets.push((
+            "personal",
+            card(
+                column![
+                    text("My checklist").size(21),
+                    text(format!("{n} open tasks"))
+                        .size(15)
+                        .style(crate::appearance::paint(MUTED)),
+                    button("Open checklist").on_press(Msg::Page(1))
+                ]
+                .spacing(10),
+            ),
+        ));
+
+        let (columns, unit) = dash::grid(self.window_width);
+
+        let mut packed: Vec<(u64, El<'_>)> = Vec::new();
+
+        for key in order {
+            if !dash::visible(settings, &key) {
+                continue;
+            }
+
+            let Some(index) = widgets.iter().position(|w| w.0 == key.as_str()) else {
+                continue;
+            };
+
+            let (_, widget) = widgets.remove(index);
+
+            let requested = self
+                .dashboard_resize
+                .as_ref()
+                .filter(|r| r.key == key)
+                .map(|r| r.preview)
+                .unwrap_or_else(|| dash::size(settings, &key));
+            let span = if requested == 4 {
+                columns
+            } else {
+                requested.min(columns)
+            };
+
+            let widget: El<'_> = if self.store.native && self.dashboard_customizing {
+                let dragging = self.dashboard_dragging.as_ref() == Some(&key);
+
+                let target = self.dashboard_drop_target.as_ref() == Some(&key);
+
+                let name = dash::WIDGETS
+                    .iter()
+                    .find(|w| w.0 == key.as_str())
+                    .map(|w| w.1)
+                    .unwrap_or("Widget");
+
+                let handle_text = if dragging {
+                    format!("⠿  Moving {name}")
+                } else if target {
+                    "⠿  Release to move here".to_owned()
+                } else {
+                    format!("⠿  {name}")
+                };
+
+                let handle = iced::widget::mouse_area(
+                    container(text(handle_text).size(14).style(crate::appearance::paint(
+                        if dragging || target { GOLD } else { SAGE },
+                    )))
+                    .padding([9, 12])
+                    .width(Fill)
+                    .style(move |theme| {
+                        surface(
+                            theme,
+                            if dragging || target {
+                                iced::color!(0x39482c)
+                            } else {
+                                PANEL
+                            },
+                            if dragging || target { SAGE } else { EDGE },
+                        )
+                    }),
+                )
+                .on_press(Msg::DashboardDragStart(key.clone()))
+                .on_enter(Msg::DashboardDragHover(key.clone()))
+                .on_exit(Msg::DashboardDragLeave(key.clone()))
+                .on_release(Msg::DashboardDragDrop(key.clone()))
+                .interaction(if dragging {
+                    iced::mouse::Interaction::Grabbing
+                } else {
+                    iced::mouse::Interaction::Grab
+                });
+
+                let resizing = self
+                    .dashboard_resize
+                    .as_ref()
+                    .map(|r| r.key == key)
+                    .unwrap_or(false);
+
+                let resize_text = "↔";
+
+                let resize_handle = iced::widget::mouse_area(
+                    container(
+                        text(resize_text)
+                            .size(14)
+                            .style(crate::appearance::paint(if resizing { GOLD } else { SAGE })),
+                    )
+                    .padding([9, 12])
+                    .style(move |theme| {
+                        surface(
+                            theme,
+                            if resizing {
+                                iced::color!(0x39482c)
+                            } else {
+                                PANEL
+                            },
+                            if resizing { GOLD } else { EDGE },
+                        )
+                    }),
+                )
+                .on_press(Msg::DashboardResizeStart(key.clone()))
+                .interaction(iced::mouse::Interaction::ResizingHorizontally);
+
+                let controls: El<'_> = if self.dashboard_resize.is_some() {
+                    row![
+                        container(text(name).size(14).style(crate::appearance::paint(SAGE)))
+                            .padding([9, 12])
+                            .width(Fill),
+                        resize_handle
+                    ]
+                    .spacing(4)
+                    .into()
+                } else {
+                    row![handle, resize_handle].spacing(4).into()
+                };
+
+                column![controls, widget].spacing(4).into()
+            } else {
+                widget
+            };
+
+            packed.push((span, widget));
+        }
+
+        if !packed.is_empty() {
+            body = body.push(crate::dashboard_layout::Masonry::new(columns, unit, packed));
+        }
+
+        body.push(
+            text(&self.reference.warning)
+                .size(14)
+                .style(crate::appearance::paint(MUTED)),
+        )
+        .into()
+    }
+
+    fn catalog(&self) -> El<'_> {
+        let mut body = column![text_input("Search summaries…", &self.query)
+            .on_input(Msg::Search)
+            .padding(12)]
+        .spacing(12);
+        let query = self.query.to_lowercase();
+        let mut count = 0;
+        for v in self.records(self.page) {
+            let (a, b) = describe(v);
+            if !query.is_empty() && !format!("{a} {b}").to_lowercase().contains(&query) {
+                continue;
+            }
+            count += 1;
+            if count > self.limit {
+                body = body.push(button("Show more").on_press(Msg::More));
+                break;
+            }
+            let mut info =
+                column![text(a).size(18).style(crate::appearance::paint(SAGE))].spacing(5);
+            if !b.is_empty() {
+                info = info.push(text(b).size(15).style(crate::appearance::paint(MUTED)))
+            }
+            body = body.push(card(info))
+        }
+        if count == 0 {
+            body = body.push(if query.is_empty() {
+                "No records in this section."
+            } else {
+                "No matching records."
+            })
+        }
+        body.into()
+    }
+    fn checklist(&self) -> El<'_> {
+        if self.path.is_none() {
+            return text("Check the local planner file before restarting.").into();
+        }
+        let mut list = Column::new().spacing(12).push(
+            row![
+                text_input("Add a task…", &self.draft)
+                    .padding(10)
+                    .on_input(Msg::Draft)
+                    .on_submit(Msg::Add),
+                button("Add task")
+                    .padding(10)
+                    .on_press_maybe((!self.draft.trim().is_empty()).then_some(Msg::Add))
+            ]
+            .spacing(10),
+        );
+        for (i, t) in self.planner.tasks.iter().enumerate() {
+            let mut line = row![checkbox(t.title.as_str(), t.done)
+                .on_toggle(move |b| Msg::Check(i, b))
+                .width(Fill)]
+            .align_y(Alignment::Center)
+            .spacing(10);
+            line = if self.remove == Some(i) {
+                line.push(button("Cancel").on_press(Msg::Remove(None)))
+                    .push(
+                        button("Delete task")
+                            .style(button::danger)
+                            .on_press(Msg::Delete),
+                    )
+            } else {
+                line.push(
+                    button("Remove")
+                        .style(button::text)
+                        .on_press(Msg::Remove(Some(i))),
+                )
+            };
+            list = list.push(card(line))
+        }
+        list.push(text("These tasks stay here until you remove them. Daily and weekly resets do not apply.").size(14).style(crate::appearance::paint(MUTED))).into()
+    }
+    fn characters(&self) -> El<'_> {
+        use iced::widget::pick_list;
+        if let Some(r) = &self.removal {
+            return card(column![text(format!("Delete {}?",r.name)).size(24).style(crate::appearance::paint(GOLD)),text("The following records will be removed from the native workspace."),text(&r.summary).style(crate::appearance::paint(INK)),text("Original Tauri files are untouched. This replaces the previous recovery copy.").style(crate::appearance::paint(MUTED)),
+row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").style(button::danger).on_press(Msg::ConfirmRemoval)].spacing(12)].spacing(16));
+        }
+        if let Some(f) = &self.form {
+            let input = |i: usize, p: &'static str| {
+                text_input(p, &f.values[i])
+                    .on_input(move |v| Msg::Field(i, v))
+                    .padding(10)
+            };
+            let choice = |i: usize, options: &[&str]| {
+                let mut list: Vec<String> = options.iter().map(|s| s.to_string()).collect();
+                if !f.values[i].is_empty() && !list.contains(&f.values[i]) {
+                    list.push(f.values[i].clone())
+                }
+                let sel = if f.values[i].is_empty() {
+                    "Unassigned".to_string()
+                } else {
+                    f.values[i].clone()
+                };
+                pick_list(list, Some(sel), move |s| {
+                    Msg::Field(i, if s == "Unassigned" { String::new() } else { s })
+                })
+                .width(Fill)
+                .padding(10)
+            };
+            return card(
+                column![
+                    text(if f.id.is_some() {
+                        "Edit character"
+                    } else {
+                        "New character"
+                    })
+                    .size(22)
+                    .style(crate::appearance::paint(SAGE)),
+                    row![
+                        column![label("Character name *"), input(0, "Name")]
+                            .spacing(6)
+                            .width(Fill),
+                        column![label("Class"), input(1, "Class")]
+                            .spacing(6)
+                            .width(Fill)
+                    ]
+                    .spacing(16),
+                    row![
+                        column![label("Server"), choice(2, &["NA", "EU"])]
+                            .spacing(6)
+                            .width(Fill),
+                        column![
+                            label("Role"),
+                            choice(
+                                3,
+                                &[
+                                    "Unassigned",
+                                    "Tank",
+                                    "Healer",
+                                    "DPS",
+                                    "Support DPS",
+                                    "Support Healer",
+                                    "Hybrid"
+                                ]
+                            )
+                        ]
+                        .spacing(6)
+                        .width(Fill)
+                    ]
+                    .spacing(16),
+                    column![
+                        label("Notes"),
+                        input(4, "Mount training, skyshards, reminders…")
+                    ]
+                    .spacing(6),
+                    row![
+                        horizontal_space(),
+                        button("Cancel")
+                            .style(button::secondary)
+                            .on_press(Msg::Cancel),
+                        button("Save character").on_press(Msg::SaveCharacter)
+                    ]
+                    .spacing(12)
+                ]
+                .spacing(20),
+            );
+        }
+        let mut body = column![row![
+            text_input("Search characters…", &self.query)
+                .padding(10)
+                .on_input(Msg::Search),
+            button("Add character")
+                .padding(10)
+                .on_press(Msg::Edit(None))
+        ]
+        .spacing(14)]
+        .spacing(14);
+        let mut count = 0;
+        for c in self.reference.rows("characters") {
+            let (name, desc) = describe(c);
+            if !format!("{name} {desc}")
+                .to_lowercase()
+                .contains(&self.query.to_lowercase())
+            {
+                continue;
+            }
+            count += 1;
+            let builds = self
+                .reference
+                .rows("playerBuilds")
+                .iter()
+                .filter(|b| b["characterId"] == c["id"])
+                .collect::<Vec<_>>();
+            let active = builds
+                .iter()
+                .find(|b| b["id"].is_string() && b["id"] == c["activeBuildId"])
+                .map(|b| s(b, "name"))
+                .unwrap_or("None");
+            let mut details = column![
+                text(name).size(22).style(crate::appearance::paint(SAGE)),
+                text(desc).style(crate::appearance::paint(MUTED)),
+                text(format!(
+                    "Saved builds  {}     •     Active build  {active}",
+                    builds.len()
+                ))
+                .style(crate::appearance::paint(GOLD))
+                .size(15)
+            ]
+            .spacing(7)
+            .width(Fill);
+            if !s(c, "notes").is_empty() {
+                details = details.push(text(s(c, "notes")))
+            }
+            body = body.push(card(
+                row![
+                    details,
+                    button("Edit").on_press(Msg::Edit(Some(s(c, "id").into()))),
+                    button("Delete")
+                        .style(button::danger)
+                        .on_press(Msg::RemoveCharacter(s(c, "id").into()))
+                ]
+                .spacing(12),
+            ))
+        }
+        if count == 0 {
+            body = body.push("No matching characters.")
+        }
+        body.into()
+    }
+    fn workspace_controls(&self) -> El<'_> {
+        if !self.store.native {
+            return Column::new().into();
+        }
+        let count = dashboard::WIDGETS
+            .iter()
+            .filter(|w| dashboard::visible(&self.reference.data["settings"], w.0))
+            .count();
+        card(
+            column![
+                text("Workspace").size(22).style(appearance::paint(SAGE)),
+                row![
+                    text(format!(
+                        "{} characters    •    {} player builds",
+                        self.reference.rows("characters").len(),
+                        self.reference.rows("playerBuilds").len()
+                    )),
+                    horizontal_space(),
+                    button("Manage characters").on_press(Msg::Page(5))
+                ]
+                .align_y(Alignment::Center),
+                row![
+                    text(format!(
+                        "{count} of {} widgets enabled",
+                        dashboard::WIDGETS.len()
+                    )),
+                    horizontal_space(),
+                    button("Customize Dashboard").on_press(Msg::ArrangeWidgets)
+                ]
+                .align_y(Alignment::Center),
+                row![
+                    text("Revisit preferences or add characters.")
+                        .size(14)
+                        .style(appearance::paint(MUTED)),
+                    horizontal_space(),
+                    button("Run setup again")
+                        .style(button::secondary)
+                        .on_press(Msg::Setup(setup::Action::Open))
+                ]
+                .align_y(Alignment::Center)
+            ]
+            .spacing(12),
+        )
+    }
+    fn settings(&self) -> El<'_> {
+        if self.backups.pending.is_some() || self.backups.busy {
+            return self.backups_panel();
+        }
+        if let Some(d) = &self.prefs {
+            return self.preferences(d);
+        }
+        let mut panel = column![
+            label(if self.store.native {
+                "NATIVE WORKSPACE"
+            } else {
+                "READ-ONLY PREVIEW"
+            }),
+            text(&self.reference.origin),
+            text(format!(
+                "Time zone    •    {}",
+                setup::zone(&self.reference.data["settings"])
+            ))
+            .style(crate::appearance::paint(SAGE))
+        ]
+        .spacing(14);
+        if !self.store.native {
+            panel = panel
+                .push(text(&self.reference.warning).style(crate::appearance::paint(MUTED)))
+                .push(button("Reload preview").on_press(Msg::Refresh));
+            if !self.store.blocked && self.reference.origin != "Prototype starter records" {
+                panel=panel.push(text("Copy this save once to edit characters. The native copy stays separate. Later Tauri changes will not sync. Attachment references are retained, but files stay in Tauri.")).push(button("Create native copy").padding(10).on_press(Msg::CreateWorkspace))
+            }
+        }
+        if !self.store.blocked && !self.store.native {
+            panel = panel.push(
+                button(if self.store.native {
+                    "Run setup again"
+                } else {
+                    "Open setup"
+                })
+                .style(button::secondary)
+                .on_press(Msg::Setup(setup::Action::Open)),
+            )
+        }
+        if self.store.native || self.store.blocked {
+            panel = panel.push(label("RECOVERY")).push(
+                text(self.store.backup().display().to_string())
+                    .size(14)
+                    .style(crate::appearance::paint(MUTED)),
+            );
+            if self.store.backup().is_file() {
+                panel=panel.push(if self.confirm_restore{
+column![text("Replace the native workspace with the previous saved version? Your separate checklist stays unchanged."),row![button("Cancel").on_press(Msg::Restore(false)),button("Restore previous").style(button::danger).on_press(Msg::ConfirmRestore)].spacing(12)].spacing(10)
+}else{column![button("Restore previous copy").style(button::secondary).on_press(Msg::Restore(true))]})
+            } else {
+                panel=panel.push(text("No previous copy available. A backup is created before each workspace change.").style(crate::appearance::paint(MUTED)))
+            }
+        }
+        column![
+            self.preference_summary(),
+            self.workspace_controls(),
+            self.backups_panel(),
+            self.reset_controls(),
+            card(panel),
+            card(
+                column![
+                    label("ABOUT"),
+                    text(format!(
+                        concat!(
+                            "ESO Command Center    •    Native ",
+                            env!("CARGO_PKG_VERSION"),
+                            "    •    {}"
+                        ),
+                        if cfg!(windows) { "Windows" } else { "Linux" }
+                    )),
+                    text("Local saves    •    No ads, analytics or online services")
+                        .style(appearance::paint(MUTED)),
+                    label("MY CHECKLIST"),
+                    text(
+                        data::location()
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_default()
+                    )
+                ]
+                .spacing(10)
+            )
+        ]
+        .spacing(16)
+        .into()
+    }
+}
+impl App {
+    fn setup_view<'a>(&'a self, w: &'a setup::Setup) -> El<'a> {
+        use iced::widget::pick_list;
+        use setup::{Action::*, DAYS, ZONES};
+        let native = self.store.native;
+        let source = !native && self.reference.origin != "Prototype starter records";
+        let opt = |i: usize, mut choices: Vec<String>| {
+            if !choices.contains(&w.options[i]) {
+                choices.push(w.options[i].clone())
+            }
+            pick_list(choices, Some(w.options[i].clone()), move |s| {
+                Msg::Setup(Set(i, s))
+            })
+            .width(Fill)
+            .padding(9)
+        };
+        let server = || vec!["NA".to_string(), "EU".into()];
+        let hours = || (0..24).map(|n| format!("{n:02}:00")).collect::<Vec<_>>();
+        let names = ["Welcome", "Preferences", "Characters", "Review"];
+        let mut steps = row![].spacing(10);
+        for (i, t) in names.iter().enumerate() {
+            steps = steps.push(
+                container(text(format!("{}   {t}", i + 1)).size(15).style(
+                    crate::appearance::paint(if w.step == i { GOLD } else { MUTED }),
+                ))
+                .width(Fill)
+                .padding(10)
+                .style(move |theme| surface(theme, PANEL, if i == w.step { GOLD } else { EDGE })),
+            )
+        }
+        let mut layout = column![
+            row![
+                image(self.logo.clone()).width(58).height(58),
+                column![
+                    label("ESO COMMAND CENTER"),
+                    heading(if native {
+                        "Workspace setup"
+                    } else {
+                        "Welcome to Tamriel"
+                    })
+                ]
+                .spacing(3)
+            ]
+            .spacing(16)
+            .align_y(Alignment::Center),
+            steps
+        ]
+        .spacing(20);
+        if !self.store.notice.is_empty() {
+            layout = layout.push(text(&self.store.notice).style(crate::appearance::paint(GOLD)))
+        }
+        let mut body = column![].spacing(16);
+        match w.step {
+            0 => {
+                if native {
+                    body=body.push(text("Update your preferences").size(22).style(crate::appearance::paint(SAGE))).push("Your existing characters and records stay in place. You can add more characters during setup. Changes are saved together when you finish.")
+                } else {
+                    body = body.push(
+                        row![
+                            button("Import backup").on_press(Msg::Backup(backup::Action::Import)),
+                            text("Native ZIP, Tauri v1 ZIP or workspace JSON")
+                        ]
+                        .spacing(12)
+                        .align_y(Alignment::Center),
+                    );
+                    if !self.backups.status.is_empty() {
+                        body = body.push(text(&self.backups.status).style(appearance::paint(GOLD)))
+                    }
+                    body = body.push(iced::widget::horizontal_rule(1));
+                    if source {
+                        body=body.push(text("Use your Tauri records").size(22).style(crate::appearance::paint(SAGE))).push(text(&self.reference.origin).size(14)).push("Copy your current save once and go straight to the dashboard. Attachments stay in Tauri. Later changes do not sync.").push(button("Copy save and finish").on_press(Msg::Setup(Copy))).push(iced::widget::horizontal_rule(1))
+                    } else if !self.reference.warning.is_empty() {
+                        body = body.push(
+                            text(&self.reference.warning).style(crate::appearance::paint(MUTED)),
+                        )
+                    }
+                    body=body.push(text("Start a new workspace").size(22).style(crate::appearance::paint(SAGE))).push("Begin with the eight companions and an empty task list. Your existing files stay untouched. Skip setup to keep browsing the read-only preview.")
+                }
+            }
+            1 => {
+                let selected = setup::Zone(&w.options[1]);
+                let mut zones = ZONES.map(|(id, _)| setup::Zone(id)).to_vec();
+                if !zones.contains(&selected) {
+                    zones.push(selected)
+                }
+                let zone_picker = pick_list(zones, Some(selected), |zone| {
+                    Msg::Setup(Set(1, zone.0.to_owned()))
+                })
+                .width(Fill)
+                .padding(9);
+                body = body
+                    .push(
+                        row![
+                            column![label("Server"), opt(0, server())]
+                                .spacing(6)
+                                .width(Fill),
+                            column![label("Time zone"), zone_picker]
+                                .spacing(6)
+                                .width(iced::Length::FillPortion(2))
+                        ]
+                        .spacing(12),
+                    )
+                    .push(
+                        row![
+                            column![label("Daily reset"), opt(2, hours())]
+                                .spacing(6)
+                                .width(Fill),
+                            column![label("Weekly day"), opt(3, DAYS.map(String::from).to_vec())]
+                                .spacing(6)
+                                .width(Fill),
+                            column![label("Weekly reset"), opt(4, hours())]
+                                .spacing(6)
+                                .width(Fill)
+                        ]
+                        .spacing(12),
+                    );
+                for (i, t) in [
+                    "Automatic resets",
+                    "Completion sounds",
+                    "Achievement sounds",
+                    "Achievement confetti",
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    body = body
+                        .push(checkbox(t, w.flags[i]).on_toggle(move |v| Msg::Setup(Toggle(i, v))))
+                }
+                body=body.push(text("Resets use local time in the selected zone. Achievement sounds and confetti play on completion when enabled.").size(14).style(crate::appearance::paint(MUTED)))
+            }
+            2 => {
+                body = body
+                    .push(
+                        text("Add a character")
+                            .size(22)
+                            .style(crate::appearance::paint(SAGE)),
+                    )
+                    .push("Optional. You can manage characters later in Settings.");
+                if native {
+                    body = body.push(
+                        text(format!(
+                            "Existing characters kept   {}",
+                            self.reference.rows("characters").len()
+                        ))
+                        .style(crate::appearance::paint(MUTED)),
+                    )
+                }
+                body = body
+                    .push(
+                        row![
+                            text_input("Character name", &w.options[5])
+                                .on_input(|s| Msg::Setup(Set(5, s)))
+                                .padding(10),
+                            text_input("Class", &w.options[6])
+                                .on_input(|s| Msg::Setup(Set(6, s)))
+                                .padding(10),
+                            container(opt(7, server())).width(100)
+                        ]
+                        .spacing(10),
+                    )
+                    .push(button("Add to list").on_press(Msg::Setup(Add)));
+                for (i, f) in w.additions.iter().enumerate() {
+                    body = body.push(
+                        row![
+                            text(format!("{}   ·   {}", f.values[0], f.values[2])),
+                            horizontal_space(),
+                            button("Remove")
+                                .style(button::text)
+                                .on_press(Msg::Setup(Remove(i)))
+                        ]
+                        .align_y(Alignment::Center),
+                    )
+                }
+            }
+            _ => {
+                body = body
+                    .push(
+                        text(if native {
+                            "Update this workspace"
+                        } else {
+                            "Create a new workspace"
+                        })
+                        .size(22)
+                        .style(crate::appearance::paint(SAGE)),
+                    )
+                    .push(text(format!(
+                        "{}    •    {}",
+                        w.options[0],
+                        setup::Zone(&w.options[1])
+                    )))
+                    .push(text(format!(
+                        "Daily at {}    •    Weekly on {} at {}",
+                        w.options[2], w.options[3], w.options[4]
+                    )))
+                    .push(
+                        text(format!("New characters   {}", w.additions.len()))
+                            .style(crate::appearance::paint(GOLD)),
+                    );
+                for f in &w.additions {
+                    body = body.push(text(format!(
+                        "{}   {}   {}",
+                        f.values[0], f.values[1], f.values[2]
+                    )))
+                }
+                if source {
+                    body = body.push(
+                        text(
+                            "This starts fresh. To use the Tauri save instead, go back to Welcome.",
+                        )
+                        .style(crate::appearance::paint(GOLD)),
+                    )
+                }
+            }
+        }
+        let mut actions = row![
+            button(if native { "Cancel" } else { "Skip setup" })
+                .style(button::text)
+                .on_press(Msg::Setup(Close)),
+            horizontal_space()
+        ]
+        .spacing(12);
+        if w.step > 0 {
+            actions = actions.push(
+                button("Back")
+                    .style(button::secondary)
+                    .on_press(Msg::Setup(Back)),
+            )
+        }
+        actions = actions.push(
+            button(if w.step == 3 {
+                "Finish setup"
+            } else if w.step == 0 && !native {
+                "Start fresh"
+            } else {
+                "Continue"
+            })
+            .padding([9, 16])
+            .on_press(Msg::Setup(if w.step == 3 { Finish } else { Next })),
+        );
+        layout = layout.push(card(body)).push(actions);
+        scrollable(
+            container(container(layout).max_width(780).width(Fill))
+                .padding(30)
+                .center_x(Fill),
+        )
+        .height(Fill)
+        .width(Fill)
+        .id(scrollable::Id::new("main"))
+        .into()
+    }
+}

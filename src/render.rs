@@ -1,0 +1,825 @@
+use super::*;
+use iced::{Font, Pixels, Rectangle, Renderer, Size};
+#[test]
+fn screens() {
+    let mut app = App::default();
+    app.reference = data::Reference {
+        data: serde_json::from_str(include_str!("../assets/starter.json")).unwrap(),
+        origin: "Prototype starter records".into(),
+        warning: String::new(),
+    };
+    app.store = store::Store {
+        path: "workspace-v1.json".into(),
+        native: false,
+        blocked: false,
+        notice: String::new(),
+    };
+    app.planner = Planner::default();
+    app.error.clear();
+    let mut renderer =
+        Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+    for (w, h) in [(1440, 900), (900, 660), (1912, 1010), (1748, 900)] {
+        app.backups = Default::default();
+        let size = Size::new(w as f32, h as f32);
+        let _ = app.update(Msg::WindowWidth(size.width));
+        let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
+        for page in 0..49 {
+            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41) {
+                continue;
+            }
+            app.prefs = None;
+            app.backups = Default::default();
+            app.store.native = page >= 14;
+            app.form = None;
+            app.setup = None;
+            let screen = page;
+            let page = match screen {
+                14 | 15 => {
+                    app.reference.data["characters"] = serde_json::json!([{"id":"demo","name":"Vaelen Stormcaller","role":"Tank","server":"NA","className":"Arcanist"}]);
+                    5
+                }
+                16..=20 | 22 => 13,
+                21 => 5,
+                23..=29 => 6,
+                30..=37 => 7,
+                38 => 2,
+                39 => 3,
+                40..=42 => 4,
+                43 => 0,
+                44..=46 => 13,
+                47 => 0,
+                48 => 13,
+                _ => screen,
+            };
+            if screen == 15 {
+                let _ = app.update(Msg::Edit(Some("demo".into())));
+            }
+            let _ = app.update(Msg::Page(page));
+            if (17..=20).contains(&screen) || screen == 22 {
+                if screen == 22 {
+                    app.store.native = false;
+                }
+                let _ = app.update(Msg::Setup(setup::Action::Open));
+                app.setup.as_mut().unwrap().step = if screen == 22 { 0 } else { screen - 17 };
+            }
+            if screen == 21 {
+                let _ = app.update(Msg::RemoveCharacter("demo".into()));
+            }
+            if (23..=29).contains(&screen) {
+                use companions::Action::*;
+                app.reference.data = demo_party();
+                app.companions = companions::State::load(&app.reference.data);
+                if screen != 23 {
+                    let _ = app.update(Msg::Companion(Open(4)));
+                }
+                let action = match screen {
+                    25 => Some(Build(Some(0))),
+                    26 => Some(Compare(Some(0))),
+                    27 => Some(Identity(false)),
+                    28 => Some(Ask(Some(0))),
+                    29 => Some(History(0)),
+                    _ => None,
+                };
+                if let Some(act) = action {
+                    let _ = app.update(Msg::Companion(act));
+                }
+            }
+            if (30..=37).contains(&screen) {
+                use player::Action::*;
+                app.reference.data = demo_builds();
+                app.player = Default::default();
+                if screen > 30 {
+                    let id = "ice".to_string();
+                    let _ = app.update(Msg::Player(match screen {
+                        31 => View(id),
+                        37 => Ask(id),
+                        _ => Edit(id),
+                    }));
+                    if (32..=36).contains(&screen) {
+                        let _ = app.update(Msg::Player(Tab(screen - 32)));
+                    }
+                }
+            }
+            if screen >= 38 {
+                app.reference.data = demo_tasks();
+                app.tasks = Default::default();
+                if screen == 41 {
+                    app.tasks.draft =
+                        Some(crate::tasks::draft(app.reference.data["items"][2].clone()).unwrap())
+                }
+                if screen == 42 {
+                    app.tasks.archive = true
+                }
+                if screen == 44 {
+                    app.tasks.reset = Some(0)
+                }
+            }
+            if screen >= 47 {
+                app.reference.data["settings"]["showBottomNavigation"] = serde_json::json!(true);
+                app.reference.data["settings"]["nativeWidgetOrder"] = serde_json::json!([
+                    "character",
+                    "daily_reset",
+                    "daily_summary",
+                    "weekly_summary"
+                ]);
+                if screen == 48 {
+                    let _ = app.update(Msg::Pref(appearance::Action::Edit));
+                }
+            }
+            if screen == 46 {
+                let _ = app.update(Msg::Backup(backup::Action::Reset));
+            }
+            let mut ui = iced_runtime::UserInterface::build(
+                app.view(),
+                size,
+                Default::default(),
+                &mut renderer,
+            );
+            ui.draw(
+                &mut renderer,
+                &ui::theme(),
+                &iced_core::renderer::Style {
+                    text_color: iced::color!(0xebe4d1),
+                },
+                iced_core::mouse::Cursor::Unavailable,
+            );
+            if let Renderer::Secondary(r) = &mut renderer {
+                let mut pm = tiny_skia::Pixmap::new(w, h).unwrap();
+                r.draw::<String>(
+                    &mut pm.as_mut(),
+                    &mut tiny_skia::Mask::new(w, h).unwrap(),
+                    &vp,
+                    &[Rectangle::with_size(size)],
+                    iced::color!(0x121510),
+                    &[],
+                );
+                assert!(pm.data().chunks_exact(4).any(|p| p[0] > 150));
+                if (screen >= 38 || matches!(screen, 22 | 23 | 29 | 31))
+                    && std::env::var_os("ESO_PREVIEW_PNG").is_some()
+                {
+                    for pixel in pm.data_mut().chunks_exact_mut(4) {
+                        pixel.swap(0, 2);
+                    }
+                    pm.save_png(format!("target/screen-{screen}-{w}.png"))
+                        .unwrap()
+                }
+            }
+        }
+    }
+}
+#[test]
+fn checklist_actions() {
+    let folder = std::env::temp_dir().join(format!("command-ui-{}", std::process::id()));
+    std::fs::create_dir(&folder).unwrap();
+    let path = folder.join("local.json");
+    let mut a = App {
+        planner: Planner::default(),
+        path: Some(path.clone()),
+        ..App::default()
+    };
+    for m in [
+        Msg::Page(1),
+        Msg::Draft("  Gear  ".into()),
+        Msg::Add,
+        Msg::Check(0, true),
+        Msg::Remove(Some(0)),
+        Msg::Remove(None),
+        Msg::Delete,
+    ] {
+        let _ = a.update(m);
+    }
+    let saved = Planner::load(&path).unwrap();
+    assert_eq!(
+        saved.tasks,
+        vec![Entry {
+            title: "Gear".into(),
+            done: true
+        }]
+    );
+    crate::sounds::take();
+    let _ = a.update(Msg::Check(0, false));
+    assert_eq!(crate::sounds::take(), [crate::sounds::Cue::Undo]);
+    let _ = a.update(Msg::Remove(Some(0)));
+    let _ = a.update(Msg::Delete);
+    assert!(Planner::load(&path).unwrap().tasks.is_empty());
+    std::fs::remove_file(path).unwrap();
+    std::fs::remove_file(folder.join("workspace.lock")).unwrap();
+    std::fs::remove_dir(folder).unwrap();
+}
+
+fn isolated(name: &str) -> (App, PathBuf) {
+    let folder = std::env::temp_dir().join(format!("eso-{name}-{}", std::process::id()));
+    std::fs::create_dir(&folder).unwrap();
+    let mut app = App::default();
+    app.reference = data::Reference {
+        data: serde_json::from_str(include_str!("../assets/starter.json")).unwrap(),
+        origin: "Prototype starter records".into(),
+        warning: String::new(),
+    };
+    app.store = store::Store::open(folder.join("workspace-v1.json"), &mut app.reference);
+    app.setup = Some(setup::Setup::initial());
+    (app, folder)
+}
+#[test]
+fn wizard_skip_resume_finish() {
+    use setup::Action::*;
+    let (mut a, dir) = isolated("wizard");
+    assert!(a.store.needs_setup());
+    a.setup_action(Close).unwrap();
+    assert!(!a.store.needs_setup());
+    assert!(!a.store.path.exists());
+    for m in [
+        Open,
+        Next,
+        Set(0, "EU".into()),
+        Set(1, "UTC".into()),
+        Set(2, "22:00".into()),
+        Toggle(1, false),
+        Next,
+        Set(5, "One".into()),
+        Add,
+        Set(5, "Two".into()),
+        Next,
+        Back,
+        Next,
+        Finish,
+    ] {
+        a.setup_action(m).unwrap()
+    }
+    let d = &a.reference.data;
+    assert_eq!(d["characters"].as_array().unwrap().len(), 2);
+    assert_eq!(d["characters"][1]["server"], "EU");
+    assert_eq!(d["settings"]["timeZone"], "UTC");
+    assert_eq!(d["settings"]["dailyResetHourUTC"], 22);
+    assert_eq!(d["soundEnabled"], false);
+    assert_eq!(d["items"], serde_json::json!([]));
+    assert_eq!(d["companions"].as_array().unwrap().len(), 8);
+    assert!(a.store.native);
+    let bytes = std::fs::read(&a.store.path).unwrap();
+    for m in [Open, Next, Set(0, "NA".into()), Close] {
+        a.setup_action(m).unwrap()
+    }
+    assert_eq!(bytes, std::fs::read(&a.store.path).unwrap());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn phase_two_upgrade_delete_and_recover() {
+    use serde_json::json;
+    let (mut a, dir) = isolated("upgrade");
+    let old = json!({"schemaVersion":1,"settings":{"server":"NA","other":72},"characters":[{"id":"c","name":"Test"},{"id":"keep","name":"Other"}],"items":[{"characterId":"c"},{"characterId":"keep"}],"research":[{"characterId":"c"}],"playerBuilds":[{"id":"b","characterId":"c"},{"id":"q","characterId":"keep"}],"playerTests":[{"playerBuildSnapshot":{"id":"b"},"attachments":[{"name":"test.png"}]},{"buildId":"b"},{"playerBuildId":"q"}],"activePlayerBuildId":"b","companionTests":[{"playerBuildId":"b","playerBuildSnapshot":{"id":"b"},"notes":"keep"}]});
+    std::fs::write(&a.store.path, old.to_string()).unwrap();
+    a.store = store::Store::open(a.store.path.clone(), &mut a.reference);
+    assert!(a.store.native && !a.store.needs_setup());
+    a.setup = None;
+    use setup::Action::*;
+    for action in [
+        Open,
+        Next,
+        Set(1, "America/Denver".into()),
+        Next,
+        Next,
+        Finish,
+    ] {
+        a.setup_action(action).unwrap()
+    }
+    let base = a.reference.data.clone();
+    assert_eq!(base["settings"]["other"], 72);
+    assert_eq!(base["characters"], old["characters"]);
+    let _ = a.update(Msg::RemoveCharacter("c".into()));
+    let _ = a.update(Msg::CancelRemoval);
+    assert_eq!(a.reference.data, base);
+    let _ = a.update(Msg::RemoveCharacter("c".into()));
+    let _ = a.update(Msg::ConfirmRemoval);
+    let d = &a.reference.data;
+    assert_eq!(d["characters"], json!([old["characters"][1]]));
+    assert_eq!(d["items"], json!([{"characterId":"keep"}]));
+    assert_eq!(d["playerTests"], json!([{"playerBuildId":"q"}]));
+    assert_eq!(d["research"], json!([]));
+    assert_eq!(d["companionTests"][0]["notes"], "keep");
+    assert_eq!(d["companionTests"][0]["playerBuildId"], "");
+    assert_eq!(d["activePlayerBuildId"], "");
+    a.store.restore(&mut a.reference).unwrap();
+    assert_eq!(a.reference.data, base);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn demo_party() -> serde_json::Value {
+    use serde_json::json;
+    let mut data: serde_json::Value =
+        serde_json::from_str(include_str!("../assets/starter.json")).unwrap();
+    for (i, r, w, n) in [
+        (0, "DPS", "Inferno Staff", "Ember path"),
+        (1, "Healer", "Restoration Staff", "Twilight healer"),
+        (4, "Tank", "Ice Staff", "Ice Staff Tank"),
+        (5, "Support DPS", "Ice Staff", "Frost support"),
+    ] {
+        let c = &mut data["companions"][i];
+        c["className"] = json!(["Dragonknight", "Nightblade", "", "", "Warden", "Arcanist"][i]);
+        c["weapon"] = json!(w);
+        c["level"] = json!("20");
+        c["questProgress"] = json!("Completed");
+        c["rapport"] = json!("Allied");
+        c["role"] = json!(r);
+        c["activeBuildId"] = json!(format!("b{i}"));
+        c["builds"] = json!([{"name":n,"role":r,"id":format!("b{i}"),"weapon":w,"status":"Tested","weaponTrait":"Quickened","weaponQuality":"Legendary","armor":[{"slot":"Head","weight":"Heavy","trait":"Bolstered","quality":"Epic","unknown":42}],"skills":["Shield","","","","","Storm"]}]);
+    }
+    data["companionTests"] = json!([{"companionId":"comp_sharp","buildId":"b4","title":"Survival trial","date":"2026-12-18","target":"Training session","measurements":{"duration":{"value":60,"unit":"s"}},"attachments":[{"name":"test.txt"}]},{"companionId":"comp_mirri","buildId":"b1","title":"Other test"}]);
+    data
+}
+#[test]
+fn companion_lifecycle() {
+    use companions::Action::*;
+    let (mut a, dir) = isolated("companion");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_party()).unwrap();
+    let _ = a.update(Msg::Page(6));
+    let act = |app: &mut App, m| {
+        let _ = app.update(Msg::Companion(m));
+    };
+    for m in [
+        Open(4),
+        Identity(false),
+        Field("notes".into(), "Updated".into()),
+        Save,
+        Build(Some(0)),
+        Field("/armor/9/quality".into(), "Legendary".into()),
+        Field("/armor/9/trait".into(), "Vigorous".into()),
+        Field("/skills/5".into(), "Frost".into()),
+        Save,
+        Duplicate(0),
+        Activate(1),
+        Shift(1, 0),
+        Shift(0, 1),
+        Compare(Some(1)),
+        Pick(1, 0),
+        Cancel,
+        Ask(Some(0)),
+        Cancel,
+    ] {
+        act(&mut a, m)
+    }
+    let v = &a.reference.data;
+    let c = &v["companions"][4];
+    let b = &c["builds"][1];
+    assert_eq!(c["notes"], "Updated");
+    assert_eq!(c["activeBuildId"], b["id"]);
+    assert_ne!(b["id"], "b4");
+    assert_eq!(b["status"], "Experimental");
+    assert_eq!(b["skills"][5], "Frost");
+    assert_eq!(b["armor"][0]["unknown"], 42);
+    assert_eq!(b["armor"][9]["quality"], "Legendary");
+    assert_eq!(v["companionTests"], demo_party()["companionTests"]);
+    let before = v.clone();
+    act(&mut a, Ask(Some(0)));
+    act(&mut a, Confirm);
+    assert_eq!(a.reference.rows("companionTests").len(), 1);
+    assert_eq!(
+        a.reference.rows("companionTests")[0]["companionId"],
+        "comp_mirri"
+    );
+    a.store.restore(&mut a.reference).unwrap();
+    assert_eq!(a.reference.data, before);
+    let loaded = store::Store::open(a.store.path.clone(), &mut a.reference);
+    assert!(loaded.native);
+    assert_eq!(a.reference.data, before);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn remembered_filters_pins_and_research() {
+    use tasks::Action::*;
+    let (mut a, dir) = isolated("filters153");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_tasks()).unwrap();
+    for m in [
+        Msg::Page(2),
+        Msg::Tracker(Status("Open".into())),
+        Msg::Tracker(Search("writ".into())),
+        Msg::Tracker(Character("a".into())),
+        Msg::Page(3),
+        Msg::Tracker(Status("Pinned".into())),
+        Msg::Page(4),
+        Msg::Tracker(Pin("g".into())),
+        Msg::Tracker(Archive(true)),
+        Msg::Page(0),
+        Msg::PinnedView(2, true),
+        Msg::Page(2),
+    ] {
+        let _ = a.update(m);
+    }
+    assert_eq!(a.tasks.status, "Open");
+    assert_eq!(a.tasks.q, "writ");
+    assert_eq!(a.tasks.who, "a");
+    assert_eq!(a.pinned_done, [false, false, true]);
+    assert_eq!(a.reference.data["items"][2]["pinned"], true);
+    let _ = a.update(Msg::Page(3));
+    assert_eq!(a.tasks.status, "Pinned");
+    assert!(a.tasks.q.is_empty());
+    let _ = a.update(Msg::Page(4));
+    assert!(a.tasks.archive);
+    let _ = a.update(Msg::Page(9));
+    for b in [true, false] {
+        let _ = a.update(Msg::Craft(crafting::Action::AutoRemove(b)));
+        assert_eq!(a.reference.data["settings"]["nativeAutoRemoveResearch"], b);
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn drag_drop_keepsake_and_cancel() {
+    use companions::Action::*;
+    let (mut a, dir) = isolated("drag153");
+    a.setup = None;
+    let before = demo_party();
+    a.store.start(&mut a.reference, before.clone()).unwrap();
+    for m in [
+        Msg::Page(6),
+        Msg::CompStart(0),
+        Msg::CompEnter(3),
+        Msg::CompEnd(None),
+    ] {
+        let _ = a.update(m);
+    }
+    assert_eq!(before["companions"], a.reference.data["companions"]);
+    for m in [
+        Msg::CompStart(0),
+        Msg::CompEnter(3),
+        Msg::CompEnd(Some(3)),
+        Msg::Companion(Open(3)),
+        Msg::Companion(Identity(false)),
+        Msg::Companion(Field("keepsake".into(), "Unlocked".into())),
+        Msg::Companion(Save),
+    ] {
+        let _ = a.update(m);
+    }
+    let after = &a.reference.data["companions"];
+    assert_eq!(after[0], before["companions"][1]);
+    assert_eq!(after[3]["id"], before["companions"][0]["id"]);
+    assert_eq!(after[3]["keepsake"], "Unlocked");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn roster_changes() {
+    use companions::Action::*;
+    let (mut a, dir) = isolated("roster");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_party()).unwrap();
+    let _ = a.update(Msg::Page(6));
+    for act in [
+        Favorites(true),
+        Filter(1, "Tank".into()),
+        Filter(0, "ice".into()),
+    ] {
+        let _ = a.update(Msg::Companion(act));
+    }
+    assert_eq!(a.companions.filtered(&a.reference.data), vec![4]);
+    for act in [
+        Identity(true),
+        Field("name".into(), "New member".into()),
+        Save,
+        Favorite(8),
+        Roster,
+        Move(8, 7),
+        Open(7),
+        Build(None),
+        Field("name".into(), "First build".into()),
+        Save,
+    ] {
+        let _ = a.update(Msg::Companion(act));
+    }
+    let c = &a.reference.data["companions"][7];
+    assert_eq!(c["favorite"], true);
+    assert_eq!(companions::active(c)["name"], "First build");
+    for act in [Ask(None), Confirm] {
+        let _ = a.update(Msg::Companion(act));
+    }
+    assert_eq!(a.reference.rows("companions").len(), 8);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn demo_builds() -> serde_json::Value {
+    use serde_json::json;
+    json!({"schemaVersion":1,"items":[],"settings":{"timeZone":"America/New_York"},"characters":[{"id":"a","name":"Vaelen Stormcaller","className":"Warden","server":"NA","activeBuildId":"ice"},{"id":"b","name":"Lysa","server":"EU","activeBuildId":"bow"}],
+"playerBuilds":[
+{"id":"ice","name":"Winter’s Watch","className":"Warden","role":"Tank","characterId":"a","status":"Finalized","armor":[{"slot":"Head","weight":"Heavy","set":"Iceheart","quality":"Legendary","enchantment":"Health","trait":"Sturdy","extra":123},{"slot":"Shoulders","weight":"Medium","set":"Iceheart","quality":"Epic","trait":"Divines"},{},{},{},{},{},{},{"slot":"Ring 1","set":"Oakensoul Ring","quality":"Mythic","trait":"Infused","enchantment":"Magicka Recovery"}],"weapons":[{"type":"Frost Staff","quality":"Legendary","trait":"Defending","set":"Winter's Respite","enchantment":"Crusher"}],"skills":["Frost Cloak","Polar Wind","Frost Clench","Gripping Shards","Bull Netch","Permafrost"],"priorities":"Maintain armor and crowd control.","strengths":"Group protection","notes":"First line\nSecond line","custom":{"keep":true}},
+{"id":"heal","name":"Green Balance","characterId":"a","role":"Healer","status":"Tested","weapon":"Restoration Staff","weaponQuality":"Superior","sets":"Sanctuary"},
+{"id":"bow","name":"Hawk’s Eye","characterId":"b","role":"DPS","status":"Experimental"},
+{"id":"spare","name":"Solo expedition","characterId":"","role":"Hybrid","status":"Experimental"}],
+"playerTests":[{"id":"t1","playerBuildId":"ice","title":"Ice trial","date":"2026-12-18","attachments":[{"id":"one"},{"id":"two"}]},{"id":"t2","buildSnapshot":{"id":"ice","notes":"Old notes"},"title":"Survival","date":"2026-12-14"},{"id":"t3","buildId":"heal","attachments":[{"id":"keep"}]}],
+"companionTests":[{"id":"c1","companionId":"sharp","buildId":"ice","playerBuildId":"ice","playerBuildSnapshot":{"id":"ice","notes":"Old notes"},"companionBuildSnapshot":{"id":"ice","name":"Preserve"},"measurements":{"damage":10},"attachments":[{"id":"photo"}]},{"id":"c2","playerBuildSnapshot":{"id":"ice","armor":[{}]}},{"id":"c3","buildId":"ice","playerBuildId":"heal","playerBuildSnapshot":{"id":"heal"}}]})
+}
+#[test]
+fn player_delete_warning_cancel_commit_restore() {
+    use player::Action::*;
+    let (mut a, dir) = isolated("pdelete");
+    a.setup = None;
+    let original = demo_builds();
+    a.store.start(&mut a.reference, original.clone()).unwrap();
+    let path = a.store.path.clone();
+    let before = std::fs::read(&path).unwrap();
+    let id = "ice".to_string();
+    assert_eq!(player::impact(&original, &id), (2, 2, 2));
+    for act in [
+        Delete(id.clone()),
+        View(id.clone()),
+        Ask(id.clone()),
+        Delete("heal".into()),
+        Cancel,
+    ] {
+        let _ = a.update(Msg::Player(act));
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+    assert!(a.player.page == player::Page::Detail);
+    for act in [Ask(id.clone()), Delete(id.clone())] {
+        let _ = a.update(Msg::Player(act));
+    }
+    a.store = store::Store::open(path.clone(), &mut a.reference);
+    let d = &a.reference.data;
+    assert_eq!(d["playerBuilds"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        d["playerTests"],
+        serde_json::json!([original["playerTests"][2]])
+    );
+    assert_eq!(d["characters"][0]["activeBuildId"], "heal");
+    assert_eq!(d["characters"][1]["activeBuildId"], "bow");
+    let mut kept = original["companionTests"].clone();
+    for i in [0, 1] {
+        kept[i]["playerBuildId"] = serde_json::json!("");
+        kept[i]["playerBuildSnapshot"] = serde_json::Value::Null
+    }
+    assert_eq!(d["companionTests"], kept);
+    assert_eq!(player::impact(d, &id), (0, 0, 0));
+    a.store.restore(&mut a.reference).unwrap();
+    assert_eq!(a.reference.data, original);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn player_build_lifecycle() {
+    use player::Action::*;
+    let (mut a, dir) = isolated("pbuild");
+    a.setup = None;
+    let mut input = demo_builds();
+    input["characters"][0]["activeBuildId"] = serde_json::json!("");
+    input["activePlayerBuildId"] = serde_json::json!("heal");
+    a.store.start(&mut a.reference, input.clone()).unwrap();
+    let run = |a: &mut App, x| {
+        let _ = a.update(Msg::Player(x));
+    };
+    run(&mut a, View("heal".into()));
+    assert_eq!(a.player.draft["weapons"][0]["type"], "Restoration Staff");
+    run(&mut a, New);
+    run(&mut a, Save);
+    assert!(a.player.page == player::Page::Editor);
+    assert_eq!(a.reference.data, input);
+    for (path, value) in [
+        ("/name", "Dusk"),
+        ("/characterId", "a"),
+        ("/armor/9/quality", "Mythic"),
+        ("/weapons/1/type", "Bow"),
+        ("/skills/11", "Dawnbreaker"),
+    ] {
+        run(&mut a, Change(path.into(), value.into()))
+    }
+    run(&mut a, Save);
+    let key = a.player.selected.clone();
+    assert_eq!(a.reference.data["characters"][0]["activeBuildId"], "heal");
+    assert_eq!(a.player.draft["skills"][11], "Dawnbreaker");
+    assert_eq!(a.player.draft["armor"][9]["quality"], "Mythic");
+    assert_eq!(a.player.draft["weapons"][1]["type"], "Bow");
+    run(&mut a, Activate(key.clone()));
+    assert_eq!(a.reference.data["characters"][0]["activeBuildId"], key);
+    run(&mut a, Edit(key.clone()));
+    run(&mut a, Change("/characterId".into(), "b".into()));
+    run(&mut a, Save);
+    assert_eq!(a.reference.data["characters"][0]["activeBuildId"], "ice");
+    assert_eq!(a.reference.data["characters"][1]["activeBuildId"], "bow");
+    run(&mut a, Edit("ice".into()));
+    run(&mut a, Change("/armor/0/set".into(), "New set".into()));
+    run(&mut a, Save);
+    assert_eq!(a.player.draft["armor"][0]["extra"], 123);
+    assert_eq!(a.player.draft["notes"], "First line\nSecond line");
+    run(&mut a, Duplicate("ice".into()));
+    assert_ne!(a.player.selected, "ice");
+    assert_eq!(a.player.draft["status"], "Experimental");
+    assert_eq!(a.player.draft["custom"]["keep"], true);
+    assert_eq!(a.reference.data["playerTests"], input["playerTests"]);
+    assert_eq!(a.reference.data["companionTests"], input["companionTests"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn demo_tasks() -> serde_json::Value {
+    use serde_json::json;
+    let mut v = demo_builds();
+    v["startingBalances"] = json!({"bank":600,"carried":175});
+    v["transactions"] = json!([{"kind":"transfer","fromAccount":"carried","toAccount":"bank","amount":100},{"kind":"income","account":"carried","amount":70},{"kind":"expense","account":"bank","amount":20}]);
+    v["items"] = json!([
+    {"id":"d","type":"daily","category":"Crafting","title":"Crafting writs","subtitle":"Finish the seven daily writs","useNumeric":true,"current":3,"target":7,"unit":"writs","characterId":"a","pinned":true},
+    {"id":"w","type":"weekly","category":"PvE","title":"Weekly trials","pinned":true,"subtasks":[{"id":"s1","title":"Cloudrest","completed":true},{"id":"s2","title":"Sunspire"}]},
+    {"id":"g","type":"goal","category":"Exploration","title":"Northern skyshards","useNumeric":true,"current":3,"target":6,"unit":"shards","subtasks":[{"title":"Western Skyrim","completed":true,"contribution":3},{"title":"The Reach","completed":false,"contribution":3}],"extra":"preserve"},
+    {"id":"g6","type":"goal","category":"Economy","title":"Manor Reserve","unit":"gold","target":1000},
+    {"id":"f","type":"goal","category":"PvE","title":"First veteran dungeon","completed":true},
+    {"id":"d2","type":"daily","category":"PvE","title":"Random dungeon","completed":true},
+    {"id":"d3","type":"daily","category":"General","title":"Mount training","characterId":"b"}
+    ]);
+    v
+}
+#[test]
+fn dashboard_steps_persist_separately_and_keep_progress() {
+    use tasks::Action::*;
+    let (mut a, dir) = isolated("dashboard-steps");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_tasks()).unwrap();
+    let run = |a: &mut App, x| {
+        let _ = a.update(Msg::Tracker(x));
+    };
+    let before = a.reference.data["items"].clone();
+    run(&mut a, ToggleDashboardSteps("w".into()));
+    let saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&a.store.path).unwrap()).unwrap();
+    let key = "nativeCollapsedDashboardTasks";
+    assert_eq!(saved["settings"][key], serde_json::json!(["w"]));
+    assert_eq!(saved["items"], before);
+    run(&mut a, ToggleSteps("w".into()));
+    run(&mut a, ToggleDashboardSteps("w".into()));
+    assert_eq!(a.reference.data["settings"][key], serde_json::json!([]));
+    assert_eq!(
+        a.reference.data["settings"]["nativeCollapsedTasks"],
+        serde_json::json!(["w"])
+    );
+    run(&mut a, Sub("w".into(), 1));
+    assert_eq!(a.reference.data["items"][1]["completed"], true);
+    run(&mut a, ToggleDashboardSteps("w".into()));
+    run(&mut a, Sub("w".into(), 1));
+    assert_eq!(a.reference.data["items"][1]["completed"], false);
+    assert_eq!(a.reference.data["settings"][key], serde_json::json!(["w"]));
+    run(&mut a, Ask("w".into()));
+    run(&mut a, Delete("w".into()));
+    assert_eq!(a.reference.data["settings"][key], serde_json::json!([]));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn tasks_progress_archive_pins_and_manual_reset() {
+    use tasks::Action::*;
+    let (mut a, dir) = isolated("goals");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_tasks()).unwrap();
+    let run = |a: &mut App, x| {
+        let _ = a.update(Msg::Tracker(x));
+    };
+    let goal = |a: &App| a.reference.data["items"][2].clone();
+    run(&mut a, Sub("g".into(), 1));
+    assert_eq!(goal(&a)["completed"], true);
+    assert_eq!(goal(&a)["current"], 6);
+    run(&mut a, Archive(true));
+    run(&mut a, Sub("g".into(), 1));
+    assert!(!a.tasks.archive);
+    assert_eq!(goal(&a)["current"], 3);
+    assert_eq!(goal(&a)["extra"], "preserve");
+    run(&mut a, Done("d".into()));
+    assert!(!tasks::pinned(&a.reference.data["items"][0], ""));
+    run(&mut a, Reset(0));
+    run(&mut a, Cancel);
+    run(&mut a, Confirm(0));
+    assert_eq!(a.reference.data["items"][0]["completed"], true);
+    run(&mut a, Reset(0));
+    run(&mut a, Confirm(0));
+    assert!(tasks::pinned(&a.reference.data["items"][0], "a"));
+    assert!(!tasks::pinned(&a.reference.data["items"][0], "b"));
+    run(&mut a, Pin("d".into()));
+    assert!(!tasks::pinned(&a.reference.data["items"][0], ""));
+    assert_eq!(goal(&a)["current"], 3);
+    run(&mut a, Sub("w".into(), 1));
+    assert_eq!(a.reference.data["items"][1]["completed"], true);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn task_authoring_persistence_and_deletion() {
+    use tasks::Action::*;
+    let (mut a, dir) = isolated("task-edit");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_tasks()).unwrap();
+    let _ = a.update(Msg::Page(2));
+    for action in [
+        Edit(None),
+        Set("title".into(), "Daily test".into()),
+        Set("characterId".into(), "b".into()),
+        Flag("useNumeric".into(), true),
+        Set("target".into(), "5".into()),
+        AddPart,
+        Set("/subtasks/0/title".into(), "Explore".into()),
+        Set("/subtasks/0/contribution".into(), "2".into()),
+        Save,
+    ] {
+        let _ = a.update(Msg::Tracker(action));
+    }
+    let key = a.reference.rows("items").last().unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let _ = a.update(Msg::Tracker(Sub(key.clone(), 0)));
+    a.store = store::Store::open(a.store.path.clone(), &mut a.reference);
+    let t = a.reference.rows("items").last().unwrap();
+    assert_eq!(t["current"], 2);
+    assert_eq!(t["characterName"], "Lysa");
+    assert_eq!(t["completed"], false);
+    let before = a.reference.data.clone();
+    for action in [Ask(key.clone()), Cancel, Delete(key.clone())] {
+        let _ = a.update(Msg::Tracker(action));
+    }
+    assert_eq!(a.reference.data, before);
+    for action in [Ask(key.clone()), Delete(key)] {
+        let _ = a.update(Msg::Tracker(action));
+    }
+    assert_eq!(a.reference.rows("items").len(), 7);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn live_gold() {
+    let v = demo_tasks();
+    let mut g = v["items"][3].clone();
+    assert_eq!(tasks::amount(&v, &g), Some(680));
+    g["economyMetric"] = serde_json::json!("total");
+    assert_eq!(tasks::amount(&v, &g), Some(825));
+    g["economyMetric"] = serde_json::json!("netProfit");
+    assert_eq!(tasks::amount(&v, &g), Some(50));
+}
+#[test]
+fn cycle_recovery_on_disk() {
+    use chrono::{DateTime, Utc};
+    let at = |s: &str| s.parse::<DateTime<Utc>>().unwrap();
+    let (mut a, dir) = isolated("cycle");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_tasks()).unwrap();
+    a.cycle_check(at("2026-12-14T05:55:00Z"), false).unwrap();
+    assert_eq!(a.reference.data["items"], demo_tasks()["items"]);
+    assert!(!a.store.backup().exists());
+    a.cycle_check(at("2026-12-14T06:00:00Z"), false).unwrap();
+    assert_eq!(a.reference.data["items"][0]["current"], 0);
+    a.store.restore(&mut a.reference).unwrap();
+    a.cycle_check(at("2026-12-14T06:01:00Z"), true).unwrap();
+    a.cycle_check(at("2026-12-14T06:02:00Z"), false).unwrap();
+    assert_eq!(a.reference.data["items"], demo_tasks()["items"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn settings_to_dashboard_and_build() {
+    let (mut a, dir) = isolated("settings15");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_tasks()).unwrap();
+    let _ = a.update(Msg::Page(13));
+    let _ = a.update(Msg::ArrangeWidgets);
+    assert_eq!(a.page, 0);
+    assert!(a.dashboard_customizing);
+    let _ = a.update(Msg::Tracker(tasks::Action::DashboardCustomize));
+    let _ = a.update(Msg::ActiveBuild("ice".into()));
+    assert_eq!(a.page, 7);
+    assert!(a.player.page == player::Page::Detail);
+    assert_eq!(a.player.draft["name"], "Winter’s Watch");
+    std::fs::remove_dir_all(dir).unwrap()
+}
+
+#[test]
+fn roster_pointer_events() {
+    use iced_core::{clipboard, mouse, Event, Point};
+    let (mut a, dir) = isolated("mouse153");
+    a.setup = None;
+    let before = demo_party();
+    a.store.start(&mut a.reference, before.clone()).unwrap();
+    let _ = a.update(Msg::Page(6));
+    let mut renderer =
+        Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+    let mut cache = Default::default();
+    let end = Point::new(820., 350.);
+    for (point, event) in [
+        (
+            Point::new(420., 350.),
+            mouse::Event::ButtonPressed(mouse::Button::Left),
+        ),
+        (end, mouse::Event::CursorMoved { position: end }),
+        (end, mouse::Event::ButtonReleased(mouse::Button::Left)),
+    ] {
+        let mut messages = Vec::new();
+        let mut ui = iced_runtime::UserInterface::build(
+            a.view(),
+            Size::new(1440., 900.),
+            cache,
+            &mut renderer,
+        );
+        let _ = ui.update(
+            &[Event::Mouse(event)],
+            mouse::Cursor::Available(point),
+            &mut renderer,
+            &mut clipboard::Null,
+            &mut messages,
+        );
+        cache = ui.into_cache();
+        for message in messages {
+            let _ = a.update(message);
+        }
+    }
+    assert_eq!(a.comp_drag, None);
+    assert_eq!(
+        a.reference.data["companions"][1]["id"],
+        before["companions"][0]["id"]
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

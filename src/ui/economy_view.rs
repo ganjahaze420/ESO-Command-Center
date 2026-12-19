@@ -1,0 +1,481 @@
+use super::*;
+use crate::companions::rows;
+use crate::economy::{Action::*, *};
+use iced::widget::{column, pick_list, progress_bar};
+use Msg::Economy as E;
+const GREEN: Color = iced::color!(0x9ad19a);
+const RED: Color = iced::color!(0xf09d96);
+const BLUE: Color = iced::color!(0x91bfed);
+const PURPLE: Color = iced::color!(0xc6a4ed);
+fn tint(n: i128) -> Color {
+    if n < 0 {
+        RED
+    } else {
+        GREEN
+    }
+}
+fn btn(name: &'static str, action: Action) -> El<'static> {
+    button(text(name).size(15))
+        .padding([9, 14])
+        .on_press(E(action))
+        .into()
+}
+fn link(name: &'static str, action: Action) -> El<'static> {
+    button(text(name).size(15))
+        .style(button::text)
+        .on_press(E(action))
+        .into()
+}
+fn colored(name: &'static str, action: Action, c: Color) -> El<'static> {
+    button(text(name).size(15))
+        .padding([10, 12])
+        .width(Fill)
+        .style(move |theme, status| {
+            let mut s = button::primary(theme, status);
+            s.background = Some(
+                Color {
+                    a: if status == button::Status::Hovered {
+                        1.
+                    } else {
+                        0.84
+                    },
+                    ..c
+                }
+                .into(),
+            );
+            s.text_color = BG;
+            s.border.radius = 5.into();
+            s
+        })
+        .on_press(E(action))
+        .into()
+}
+fn title(x: impl Into<String>) -> iced::widget::Text<'static> {
+    text(x.into()).size(20).style(crate::appearance::paint(INK))
+}
+fn amount(l: &'static str, n: Option<i128>, c: Color) -> El<'static> {
+    container(
+        column![
+            label(l),
+            text(display(n)).size(23).style(crate::appearance::paint(
+                if n.is_some_and(|x| x < 0) { RED } else { c }
+            ))
+        ]
+        .spacing(8),
+    )
+    .padding(14)
+    .width(Fill)
+    .style(|theme| surface(theme, PANEL, EDGE))
+    .into()
+}
+fn totals(b: Balance) -> El<'static> {
+    row![
+        amount("CARRIED", b.carried, INK),
+        amount("BANK", Some(b.bank), INK),
+        amount("TOTAL GOLD", b.total(), GOLD)
+    ]
+    .spacing(12)
+    .into()
+}
+fn field(k: &'static str, l: &'static str, s: &str) -> El<'static> {
+    column![
+        label(l),
+        text_input("", s)
+            .padding(10)
+            .on_input(move |x| E(Field(k, x)))
+    ]
+    .width(Fill)
+    .spacing(6)
+    .into()
+}
+fn menu(k: &'static str, l: &'static str, opts: Vec<String>, x: &str) -> El<'static> {
+    column![
+        label(l),
+        pick_list(opts, Some(x.to_owned()), move |x| E(Field(k, x)))
+            .padding(10)
+            .width(Fill)
+    ]
+    .spacing(6)
+    .width(Fill)
+    .into()
+}
+fn options(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
+fn categories(d: &Value) -> Vec<String> {
+    let mut opts = options(&CATEGORIES);
+    for t in crate::companions::rows(d, "transactions") {
+        let c = category(t);
+        if !opts.iter().any(|x| x == c) {
+            opts.push(c.into())
+        }
+    }
+    opts
+}
+fn description(t: &Value) -> String {
+    [s(t, "description"), s(t, "item")]
+        .into_iter()
+        .filter(|x| !x.is_empty())
+        .collect::<Vec<_>>()
+        .join("  ·  ")
+}
+fn tx_line(t: &Value, date: String, i: Option<usize>) -> El<'static> {
+    let n = crate::tasks::num(&t["amount"]) as i128;
+    let (sign, c) = match s(t, "kind") {
+        "transfer" => ("", BLUE),
+        "expense" => ("-", RED),
+        _ => ("+", GREEN),
+    };
+    let mut x = column![row![
+        text(kind(t)).size(16).style(crate::appearance::paint(c)),
+        text(category(t).to_owned()).size(16),
+        horizontal_space(),
+        text(format!("{sign}{}", gold(n)))
+            .size(19)
+            .style(crate::appearance::paint(c))
+    ]
+    .spacing(12)
+    .align_y(Alignment::Center)]
+    .spacing(7);
+    let desc = description(t);
+    if !desc.is_empty() {
+        x = x.push(text(desc).style(crate::appearance::paint(INK)).size(15))
+    }
+    let info = format!(
+        "{}    ·    {}{}",
+        date,
+        route(t),
+        if t["reconciliation"] == true {
+            "    ·    Reconciled"
+        } else {
+            ""
+        }
+    );
+    let mut bar = row![
+        text(info).size(14).style(crate::appearance::paint(MUTED)),
+        horizontal_space()
+    ]
+    .align_y(Alignment::Center);
+    if let Some(i) = i {
+        bar = bar.push(link("Edit", Edit(i))).push(
+            button(text("Delete").size(14).style(crate::appearance::paint(RED)))
+                .style(button::text)
+                .on_press(E(Delete(i))),
+        )
+    }
+    card(x.push(bar))
+}
+impl App {
+    pub(super) fn gold_widget(&self) -> El<'_> {
+        let b = balances(&self.reference.data);
+        card(
+            column![
+                label("ECONOMY"),
+                text(display(b.total()))
+                    .size(24)
+                    .style(crate::appearance::paint(GOLD)),
+                text(format!("Bank   {}", gold(b.bank))),
+                text(format!("Net profit   {}", gold(b.net())))
+                    .style(crate::appearance::paint(tint(b.net()))),
+                button("Open ledger")
+                    .style(button::text)
+                    .on_press(Msg::Page(11))
+            ]
+            .spacing(8),
+        )
+    }
+    pub(super) fn goal_widget(&self) -> El<'_> {
+        let d = &self.reference.data;
+        let mut v = column![label("GOLD GOAL")].spacing(9);
+        if let Some(t) = self.reference.rows("items").iter().find(|t| {
+            tasks::economy(t)
+                && !tasks::completed(d, t)
+                && tasks::matches_character(t, &self.tasks.who)
+        }) {
+            let m = match tasks::metric(t) {
+                "bank" => "Bank",
+                "netProfit" => "Net profit",
+                _ => "Total gold",
+            };
+            let p = tasks::percent(d, t);
+            v = v
+                .push(title(s(t, "title")))
+                .push(text(format!("{m}   ·   {p:.0}%")).style(crate::appearance::paint(SAGE)))
+                .push(progress_bar(0.0..=100.0, p).height(8))
+                .push(
+                    text(format!(
+                        "{} / {}",
+                        display(tasks::amount(d, t).map(i128::from)),
+                        gold(tasks::total(t) as i128)
+                    ))
+                    .size(15),
+                )
+        } else {
+            v = v
+                .push(text("No active gold goal").style(crate::appearance::paint(MUTED)))
+                .push(text("Create a long-term goal in the Economy category.").size(14))
+        }
+        card(
+            v.push(
+                button("View goals")
+                    .style(button::text)
+                    .on_press(Msg::Page(4)),
+            ),
+        )
+    }
+    pub(super) fn economy_view(&self) -> El<'_> {
+        let st = &self.economy;
+        let d = &self.reference.data;
+        let tz = timezone(d);
+        let b = balances(d);
+        let mut body = Column::new().spacing(14);
+        if !st.error.is_empty() {
+            body = body.push(text(&st.error).style(crate::appearance::paint(RED)))
+        }
+        if st.leave.is_some() {
+            return body
+                .push(card(
+                    column![
+                        title("Discard unsaved changes?"),
+                        text("Leaving this screen will discard the open entry."),
+                        row![
+                            btn("Keep editing", Back),
+                            button("Discard").style(button::danger).on_press(E(Discard))
+                        ]
+                        .spacing(10)
+                    ]
+                    .spacing(16),
+                ))
+                .into();
+        }
+        if let Some(f) = &st.form {
+            let x = &f.fields;
+            let name = match f.mode.as_str() {
+                "opening" => "Starting balances",
+                "reconcile" => "Update carried gold",
+                "transfer" => "Bank transfer",
+                "expense" => "Expense",
+                "clear" => "Delete all transactions?",
+                "reset" => "Reset economy tracker?",
+                "delete" => "Delete transaction?",
+                _ => "Income",
+            };
+            let heading = if f.mode == "delete" {
+                name.into()
+            } else if f.review {
+                format!("Review   /   {name}")
+            } else if f.index.is_some() {
+                format!("Edit   /   {name}")
+            } else {
+                name.into()
+            };
+            body = body
+                .push(
+                    row![title(heading), horizontal_space(), link("Cancel", Cancel)]
+                        .align_y(Alignment::Center),
+                )
+                .push(label("CURRENT BALANCES"))
+                .push(totals(b));
+            if f.review {
+                if matches!(f.mode.as_str(), "clear" | "reset") {
+                    let detail = if f.mode == "reset" {
+                        "Starting balances and trade history will also be cleared."
+                    } else {
+                        "Balances will return to their starting amounts."
+                    };
+                    body=body.push(card(text(format!("All {} transactions selected, including hidden and filtered entries. {detail} Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
+                } else if f.mode == "reconcile" {
+                    body = body.push(card(text(f.breakdown(d).unwrap_or_default())));
+                } else if f.mode == "delete" {
+                    body=body.push(tx_line(&f.original,local(s(&f.original,"date"),tz),None)).push(text("This removes the transaction and recalculates your balances and goals.").style(crate::appearance::paint(RED)))
+                } else if f.mode == "opening" {
+                    body=body.push(card(text(format!("Starting amounts    ·    Carried {}g    ·    Bank {}g\nAll transactions will be applied to these starting amounts.",s(x,"carried"),s(x,"bank")))))
+                } else {
+                    let mut t = x.clone();
+                    t["kind"] = f.mode.clone().into();
+                    t["amount"] = s(x, "amount").replace(',', "").trim().to_string().into();
+                    body = body.push(tx_line(&t, s(x, "date").to_owned(), None))
+                }
+                match f.projected(d) {
+                    Ok(next) => {
+                        body = body
+                            .push(label("BALANCES AFTER THIS CHANGE"))
+                            .push(totals(next));
+                        if next.bank < 0 || next.carried.is_some_and(|n| n < 0) {
+                            body=body.push(text("This leaves a negative balance. Check your starting amounts and any missing transactions.").style(crate::appearance::paint(RED)))
+                        }
+                    }
+                    Err(err) => {
+                        return body
+                            .push(text(err).style(crate::appearance::paint(RED)))
+                            .into()
+                    }
+                }
+                let actions = if matches!(f.mode.as_str(), "delete" | "clear" | "reset") {
+                    row![
+                        link("Cancel", Cancel),
+                        horizontal_space(),
+                        button(match f.mode.as_str() {
+                            "reset" => "Reset entire economy",
+                            "clear" => "Delete all transactions",
+                            _ => "Confirm deletion",
+                        })
+                        .style(button::danger)
+                        .on_press(E(Confirm))
+                    ]
+                } else {
+                    row![
+                        link("Back to edit", Back),
+                        horizontal_space(),
+                        btn("Confirm and save", Confirm)
+                    ]
+                };
+                return body.push(actions).into();
+            }
+            let input = |k, l| field(k, l, s(x, k));
+            let mut form = Column::new().spacing(16);
+            let mut submit = "Review";
+            match f.mode.as_str(){
+ "opening"=>{form=form.push(text("Enter the amounts you held before the first transaction. Changing these amounts keeps your transaction history.").style(crate::appearance::paint(MUTED))).push(row![input("carried","Starting carried gold"),input("bank","Starting bank gold")].spacing(14))}
+ "reconcile"=>{form=form.push(text("How much gold are you carrying right now? Leave out bank gold.").style(crate::appearance::paint(MUTED))).push(input("amount","Gold in your bag now")).push(input("repair","Repair cost (optional)")).push(text("Already paid for repairs? Enter the cost only if you haven’t logged it yet. We won’t subtract it twice.").size(14));
+ if f.repairs().unwrap_or_default()>0 {if let Ok(line)=f.breakdown(d){form=form.push(text(line));}} else if let Ok(diff)=f.difference(d){let msg=if diff<0{submit="Enter expense";format!("You spent {}. Choose a category next.",gold(-diff))}else if diff>0{submit="Review income";format!("You gained {}.",gold(diff))}else{submit="Done";"Your balance matches.".into()};form=form.push(text(msg).style(crate::appearance::paint(tint(diff))))}}
+ _=>{
+ if x["reconciliation"]==true{form=form.push(text("Carried gold reconciliation").style(crate::appearance::paint(PURPLE)))}else{
+ form=form.push(menu("kind","Transaction type",options(&KINDS[1..]),if f.mode=="transfer"{"Transfer"}else{name}))}
+ let transfer=f.mode=="transfer";let k=if transfer{"fromAccount"}else{"account"};
+ let direction=if transfer{["Carried to Bank","Bank to Carried"]}else{["Carried","Bank"]};
+ let choice=pick_list(direction,Some(direction[(x[k]=="bank")as usize]),move|a|E(Field(k,if a==direction[0]{"carried"}else{"bank"}.into()))).width(Fill).padding(10);
+ form=form.push(row![input("amount","Gold amount"),column![label(if transfer{"Direction"}else{"Account"}),choice].width(Fill).spacing(6)].spacing(14))
+ .push(row![menu("category","Category",categories(d),category(x)),input("date","Date & time   ·   YYYY-MM-DD HH:MM")].spacing(14))
+ .push(input("description","Description  ·  optional"))
+ .push(text(format!("Times use {}.",crate::setup::zone(&d["settings"]))).size(14).style(crate::appearance::paint(MUTED)))
+ }}
+            return body
+                .push(card(form))
+                .push(row![
+                    link("Cancel", Cancel),
+                    horizontal_space(),
+                    btn(submit, Review)
+                ])
+                .into();
+        }
+        body = body
+            .push(
+                row![
+                    title("Gold balances"),
+                    horizontal_space(),
+                    link(
+                        if b.carried.is_none() {
+                            "Set starting balances"
+                        } else {
+                            "Edit starting balances"
+                        },
+                        Start("opening")
+                    )
+                ]
+                .align_y(Alignment::Center),
+            )
+            .push(totals(b));
+        if b.carried.is_none() {
+            body=body.push(text("Set your starting gold to see your carried and total balances. All existing transactions will be included.").style(crate::appearance::paint(GOLD)))
+        }
+        body = body.push(
+            row![
+                colored("Reconcile", Start("reconcile"), PURPLE),
+                colored("Bank transfer", Start("transfer"), BLUE),
+                colored("Expense", Start("expense"), RED),
+                colored("Income", Start("income"), GREEN)
+            ]
+            .spacing(10),
+        );
+        body = body.push(
+            row![
+                btn("Select all transactions", Start("clear")),
+                horizontal_space(),
+                link("Reset economy tracker", Start("reset"))
+            ]
+            .align_y(Alignment::Center),
+        );
+        let mut cats = categories(d);
+        cats.insert(0, "All categories".into());
+        let mut filters = column![
+            row![
+                title("Transaction history"),
+                horizontal_space(),
+                link("Reset filters", Reset)
+            ]
+            .align_y(Alignment::Center),
+            row![
+                menu(
+                    "period",
+                    "Period",
+                    options(&PERIODS),
+                    st.selection("period")
+                ),
+                menu("kind", "Type", options(&KINDS), st.selection("kind")),
+                menu("category", "Category", cats, st.selection("category"))
+            ]
+            .spacing(12)
+        ]
+        .spacing(12);
+        if st.selection("period") == "Custom dates" {
+            filters = filters.push(
+                row![
+                    field("start", "From  ·  YYYY-MM-DD", st.selection("start")),
+                    field("end", "Through  ·  YYYY-MM-DD", st.selection("end"))
+                ]
+                .spacing(12),
+            )
+        }
+        filters = filters.push(
+            text_input(
+                "Search description, item, account or amount…",
+                st.selection("search"),
+            )
+            .padding(9)
+            .on_input(|x| E(Field("search", x))),
+        );
+        body = body.push(card(filters));
+        let report = match st.report(d, chrono::Utc::now().with_timezone(&tz).date_naive()) {
+            Ok(r) => r,
+            Err(e) => {
+                return body
+                    .push(text(e).style(crate::appearance::paint(GOLD)))
+                    .into()
+            }
+        };
+        let r = report.sums;
+        let limit = st.limit.max(50);
+        body = body
+            .push(
+                row![
+                    amount("INCOME", Some(r.income), GREEN),
+                    amount("EXPENSES", Some(r.expense), RED),
+                    amount("NET PROFIT", Some(r.net()), tint(r.net()))
+                ]
+                .spacing(12),
+            )
+            .push(
+                text(format!(
+                    "Transactions   {}     /     Transfers   {}     /     {}",
+                    report.list.len(),
+                    r.transfers,
+                    crate::setup::zone(&d["settings"])
+                ))
+                .size(14)
+                .style(crate::appearance::paint(MUTED)),
+            );
+        if report.list.is_empty() {
+            body = body.push(card(
+                text("No transactions match this view.").style(crate::appearance::paint(MUTED)),
+            ))
+        }
+        for (i, t, stamp) in report.list.iter().take(limit) {
+            body = body.push(tx_line(t, stamp.clone(), Some(*i)))
+        }
+        if report.list.len() > limit {
+            body = body.push(btn("Show more", More))
+        }
+        body.into()
+    }
+}

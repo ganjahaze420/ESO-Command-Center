@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ESO Command Center Native
+GenericName=Offline game companion
+Comment=Manage tasks, characters, builds, crafting, notes and gold locally
+Exec=/usr/bin/eso-command-center-native
+Icon=eso-command-center-native
+Terminal=false
+Categories=Game;
+Keywords=ESO;Tamriel;Builds;Crafting;Journal;
+StartupNotify=false

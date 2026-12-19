@@ -1,0 +1,66 @@
+ESO Command Center Native 1.0.0-beta.1 for Linux Mint, x86-64
+
+Close other versions before opening this one. Install the DEB with the Linux
+Mint package installer. Open ESO Command Center Native from the Games menu.
+No Rust tools, additional player, account or Internet connection are required
+on a standard Mint desktop. The operating system supplies the display, file
+picker and audio service. The app can be installed alongside the Tauri build.
+
+The native app uses the existing workspace in
+~/.local/share/eso-command-center-native/ or under XDG_DATA_HOME if set.
+Uninstalling the package leaves these files in place. Back up your workspace
+before upgrading. Use Settings > Backups and recovery > Create Backup to save a full ZIP.
+Use a local drive for your files. Syncing a folder with another tool is
+outside the application's control.
+
+No analytics, advertising, remote updates or cloud saves. The application
+blocks IPv4 and IPv6 socket creation at startup. Copy link in Notes copies text without
+opening a browser. The optional diagnostic creates and removes a temporary
+save and checks built-in resources without reading your personal workspace.
+Run it with the command below.
+    eso-command-center-native --offline-check
+
+Settings > Customize > Sounds and celebrations
+The only sound set is fantasy. Enable sound, adjust volume, try the previews,
+and save your preferences. Your existing mute choices are respected.
+Sound is synthesized by the application and sent directly to the local
+PulseAudio-compatible desktop service, including PipeWire-Pulse.
+
+0.15.3
+Choose Manual and clear roster filters to drag a companion to another card.
+Record keepsake status in Edit profile. Change auto-removal in Crafting.
+Completed traits remain available through the Completed status filter.
+
+Reconcile uses the actual carried amount after repairs. Only enter repairs
+that have already been paid and have no entry in this ledger. Review the
+calculated income or additional expense before confirming. Select all
+includes transactions hidden by filters. Reset also removes opening
+balances and trade history. Neither action deletes long-term goals.
+
+All nine effects are synthesized locally by the Rust code. No sampled
+sound pack is bundled. See copyright for third-party software notices.
+
+0.15.5
+Eastmarch replaces Blackreach Caverns with a snow-white light theme.
+Choose Settings > Customize. Existing Blackreach selections use Eastmarch.
+
+0.15.4
+Select Murkmire or Eastmarch in Settings > Customize. Filter
+companions by keepsake status. Unset means no status has been recorded.
+
+The installer contains no personal workspace. With no native workspace,
+the app can preview a local Tauri file in Documents/ESO Command Center.
+Start fresh creates an empty personal workspace with generic companions.
+
+New portable backups omit previous note versions. Existing exports do not
+change. Keep backups private. They include current notes and drafts and
+are not encrypted. Clear recovery history requires confirmation and cannot
+be undone. It preserves media, personal exports and unsaved rescue files.
+
+Removing the older Tauri app
+Settings > Backups and recovery reports whether current note or journal
+attachments still use the old data folder. If offered, copy attachments
+to native storage before deleting the old folder. Check the files, keep
+the old folder in a private backup for older snapshots, then export a
+new native ZIP. A copy failure may leave unlinked local files. It never
+deletes the original files.

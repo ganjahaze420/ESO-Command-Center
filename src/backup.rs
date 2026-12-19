@@ -1,0 +1,1369 @@
+// Only generated, content-addressed paths are ever written to disk.
+use crate::{
+    notes::files,
+    store::{atomic, checked, Result, Store},
+    Planner,
+};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::{self, File},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
+const MB: usize = 1024 * 1024;
+const TOTAL: usize = 512 * MB;
+const WORK: &str = "workspace-v1.json";
+const PLAN: &str = "planner-v1.json";
+const UNDO: &str = "before-import-v1.json";
+const PENDING: &str = "pending-import-v1.json";
+type Files = BTreeMap<String, Vec<u8>>;
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+fn hash(b: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(b))
+}
+fn encode(x: &impl serde::Serialize) -> Result<Vec<u8>> {
+    serde_json::to_vec(x).map_err(err)
+}
+fn read(mut r: impl Read, max: usize) -> Result<Vec<u8>> {
+    let mut b = vec![];
+    (&mut r)
+        .take(max as u64 + 1)
+        .read_to_end(&mut b)
+        .map_err(err)?;
+    if b.len() > max {
+        return Err("Backup exceeds the size limit.".into());
+    }
+    Ok(b)
+}
+fn load(p: &Path, max: usize) -> Result<Vec<u8>> {
+    if p.is_symlink() || !p.is_file() {
+        return Err(format!("Missing or unsupported file — {}", p.display()));
+    }
+    read(File::open(p).map_err(err)?, max)
+}
+fn limit(n: &str) -> usize {
+    match n {
+        WORK | PLAN | "app-data.json" => 50 * MB,
+        "manifest.json" => 4 * MB,
+        _ => 25 * MB,
+    }
+}
+pub(crate) fn capacity(v: &Value, size: usize, previous: Option<(&Value, usize)>) -> Result<()> {
+    let count = |d: &Value| d["items"].as_array().map_or(0, Vec::len);
+    if count(v) > 5000 && !previous.is_some_and(|(old, _)| count(v) < count(old)) {
+        return Err("Backup limit reached. Reduce tasks below 5,001 before adding more.".into());
+    }
+    if size > limit(WORK) && !previous.is_some_and(|(_, old)| size < old) {
+        return Err("Workspace exceeds the 50 MiB backup limit. Reduce stored data first.".into());
+    }
+    Ok(())
+}
+pub(crate) fn validate(v: &Value) -> Result<()> {
+    let b = encode(v)?;
+    capacity(v, b.len(), None)?;
+    checked(&b)?;
+    for k in [
+        "settings",
+        "startingBalances",
+        "goldBalance",
+        "expandedSubtasks",
+    ] {
+        if !v[k].is_null() && !v[k].is_object() {
+            return Err(format!("Invalid {k}"));
+        }
+    }
+
+    crate::cycles::schedule(&v["settings"])?;
+    crate::notes::validate_backup(v)
+}
+// The export rewrites legacy links only in its private copy. JSON strips all media.
+fn links(
+    v: &mut Value,
+    root: &Path,
+    mut map: impl FnMut(&str, &str, &str, PathBuf) -> Result<String>,
+    strip: bool,
+) -> Result<()> {
+    for (key, base, section) in [
+        ("notes", "notes-v1", "notes"),
+        ("playerTests", "journal-v1", "testing-journal"),
+        ("companionTests", "journal-v1", "testing-journal"),
+    ] {
+        let Some(rows) = v.get_mut(key).and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for row in rows {
+            let owner = row["id"].as_str().unwrap_or("").to_owned();
+            if !row["attachments"].is_null() {
+                let links = row["attachments"]
+                    .as_array_mut()
+                    .ok_or("Invalid attachment list")?;
+                if strip {
+                    links.clear()
+                } else {
+                    for a in links {
+                        let id = files::id(a["id"].as_str().unwrap_or(""))?;
+                        let ext = files::extension(Path::new(a["name"].as_str().unwrap_or("")))?;
+                        let path =
+                            files::attachment_path(&root.join(base), a, Some(&owner), section)?;
+                        let new = map(&format!("{base}/files"), id, &ext, path)?;
+                        a["id"] = json!(new);
+                        a["nativeFile"] = json!(true);
+                    }
+                }
+            }
+            if key == "notes" {
+                if let Some(runs) = row.get_mut("nativeDoc").and_then(Value::as_array_mut) {
+                    for run in runs {
+                        if let Some(id) = run[2]["image"].as_str().filter(|s| !s.is_empty()) {
+                            files::id(id)?;
+                            let dir = "notes-v1/images";
+                            let new = if strip {
+                                String::new()
+                            } else {
+                                map(dir, id, "png", root.join(dir).join(format!("{id}.png")))?
+                            };
+                            run[2]["image"] = json!(new);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+fn collect(root: &Path, mut v: Value, planner: Option<&Planner>) -> Result<Files> {
+    // Only transport current notes. Undo remains on the originating computer.
+    if let Some(map) = v.as_object_mut() {
+        map.remove("nativePreviousNotes");
+        map.remove("nativeImportToken");
+    }
+    if let Some(notes) = v["notes"].as_array_mut() {
+        for note in notes {
+            if let Some(map) = note.as_object_mut() {
+                map.remove("originalContent");
+            }
+        }
+    }
+    validate(&v)?;
+    let mut out = Files::new();
+    let mut total = 0;
+    if let Some(p) = planner {
+        out.insert(PLAN.into(), encode(p)?);
+    }
+    links(
+        &mut v,
+        root,
+        |dir, _, ext, path| {
+            if root.join(dir).is_symlink() || root.join(dir).parent().unwrap().is_symlink() {
+                return Err("Unsupported linked media folder.".into());
+            }
+            let data = load(&path, 25 * MB)?;
+            let id = format!("b{}", hash(&data));
+            let name = format!("{dir}/{id}.{ext}");
+            if !out.contains_key(&name) {
+                total += data.len();
+                if total > TOTAL || out.len() >= 9998 {
+                    return Err("Too much media for a single backup.".into());
+                }
+                out.insert(name, data);
+            }
+            Ok(id)
+        },
+        planner.is_none(),
+    )?;
+    out.insert(WORK.into(), encode(&v)?);
+    if planner.is_some() {
+        let sums: BTreeMap<_, _> = out.iter().map(|(k, b)| (k, hash(b))).collect();
+        out.insert(
+            "manifest.json".into(),
+            encode(&json!({"format":"eso-native-1","sha256":sums}))?,
+        );
+    }
+    if out.iter().any(|(k, b)| b.len() > limit(k))
+        || out.values().map(Vec::len).sum::<usize>() > TOTAL
+    {
+        return Err("Backup too large.".into());
+    }
+    Ok(out)
+}
+pub fn export(root: &Path, dest: &Path, v: Value, planner: Option<&Planner>) -> Result<()> {
+    let out = collect(root, v, planner)?;
+    let tmp = dest.with_extension(format!(
+        "{}.{}.part",
+        std::process::id(),
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+    ));
+    let mut f = crate::platform::create(&tmp).map_err(err)?;
+    let result = (|| -> Result<()> {
+        if planner.is_some() {
+            let mut z = ZipWriter::new(&mut f);
+            for (k, b) in out {
+                z.start_file(
+                    k,
+                    SimpleFileOptions::default()
+                        .compression_method(zip::CompressionMethod::Deflated),
+                )
+                .map_err(err)?;
+                z.write_all(&b).map_err(err)?;
+            }
+            z.finish().map_err(err)?;
+        } else {
+            f.write_all(&out[WORK]).map_err(err)?
+        }
+        f.sync_all().map_err(err)?;
+        crate::platform::publish(&tmp, dest, false)
+            .map_err(|e| format!("Could not publish backup. Choose a new filename. {e}"))?;
+        Ok(())
+    })();
+    let _ = fs::remove_file(tmp);
+    result
+}
+// Port version 1 Tauri exports in memory. Never extract user-provided paths.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyManifest {
+    format: String,
+    format_version: u32,
+    data_schema_version: u32,
+    files: Vec<LegacyFile>,
+}
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyFile {
+    path: String,
+    size: u64,
+    sha256: String,
+}
+
+fn legacy(manifest: Value, mut input: Files) -> Result<Files> {
+    let m: LegacyManifest = serde_json::from_value(manifest).map_err(err)?;
+    if m.format != "eso-command-center-backup"
+        || m.format_version != 1
+        || m.data_schema_version != 1
+        || m.files.len() != input.len()
+    {
+        return Err("Unsupported Tauri backup or missing files.".into());
+    }
+    let mut seen = BTreeSet::new();
+    for f in m.files {
+        let b = input.get(&f.path).ok_or("Missing file in Tauri backup.")?;
+        if !seen.insert(f.path) || f.size != b.len() as u64 || f.sha256 != hash(b) {
+            return Err("Tauri backup integrity check failed.".into());
+        }
+    }
+    let mut v = checked(&input.remove("app-data.json").ok_or("Missing Tauri data.")?)?;
+    let mut output = Files::new();
+    for (key, section, base) in [
+        ("notes", "notes", "notes-v1"),
+        ("playerTests", "testing-journal", "journal-v1"),
+        ("companionTests", "testing-journal", "journal-v1"),
+    ] {
+        let Some(rows) = v.get_mut(key).and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for row in rows {
+            if row["attachments"].is_null() {
+                continue;
+            }
+            let owner = files::id(row["id"].as_str().unwrap_or(""))?.to_owned();
+            for a in row["attachments"]
+                .as_array_mut()
+                .ok_or("Invalid Tauri attachments.")?
+            {
+                let id = files::id(a["id"].as_str().unwrap_or(""))?;
+                let ext = files::extension(Path::new(a["name"].as_str().unwrap_or("")))?;
+                let b = input
+                    .remove(&format!("attachments/{section}/{owner}/{id}.{ext}"))
+                    .ok_or("Missing or duplicate Tauri attachment.")?;
+                if b.is_empty() || a["size"].as_u64() != Some(b.len() as u64) {
+                    return Err("Attachment size differs from Tauri metadata.".into());
+                }
+                let id = format!("b{}", hash(&b));
+                output.insert(format!("{base}/files/{id}.{ext}"), b);
+                a["id"] = json!(id);
+                a["nativeFile"] = json!(true);
+            }
+        }
+    }
+    if !input.is_empty() {
+        return Err("Unexpected Tauri archive entries.".into());
+    }
+    output.insert("app-data.json".into(), encode(&v)?);
+    Ok(output)
+}
+
+// Reject unknown paths before decompressing entry bodies. Only generated
+// names are accepted, never user-visible filenames or OS-specific paths.
+fn allowed_entry(name: &str) -> bool {
+    if matches!(name, WORK | PLAN | "manifest.json" | "app-data.json") {
+        return true;
+    }
+    let parts: Vec<_> = name.split('/').collect();
+    let (filename, native, inline) = match parts.as_slice() {
+        ["notes-v1" | "journal-v1", "files", file] => (file, true, false),
+        ["notes-v1", "images", file] => (file, true, true),
+        ["attachments", "notes" | "testing-journal", owner, file] if files::id(owner).is_ok() => {
+            (file, false, false)
+        }
+        _ => return false,
+    };
+    let Some((id, ext)) = filename.rsplit_once('.') else {
+        return false;
+    };
+    files::EXT.contains(&ext)
+        && (!inline || ext == "png")
+        && if native {
+            id.len() == 65
+                && id.starts_with('b')
+                && id
+                    .bytes()
+                    .skip(1)
+                    .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+        } else {
+            files::id(id).is_ok()
+        }
+}
+
+fn archive(p: &Path) -> Result<Files> {
+    if !p.is_file() || p.is_symlink() {
+        return Err("Select a regular ZIP file.".into());
+    }
+    let f = File::open(p).map_err(err)?;
+    if f.metadata().map_err(err)?.len() > 530 * MB as u64 {
+        return Err("Archive too large.".into());
+    }
+    let mut z = ZipArchive::new(f).map_err(err)?;
+    if z.len() > 10000 || z.offset() != 0 {
+        return Err("Unsupported archive.".into());
+    }
+    let mut out = Files::new();
+    let mut remaining = TOTAL;
+    let mut central = z.central_directory_start();
+    for i in 0..z.len() {
+        let f = z.by_index(i).map_err(err)?;
+        let key = f.name().map_err(err)?.into_owned();
+        if f.central_header_start() != central
+            || f.encrypted()
+            || !f.is_file()
+            || f.is_symlink()
+            || key.len() > 256
+            || !allowed_entry(&key)
+            || key.contains("..")
+            || key.starts_with('/')
+            || key.contains('\\')
+            || out.contains_key(&key)
+        {
+            return Err("Unsafe or duplicate ZIP entry.".into());
+        }
+        central += 46
+            + f.name_raw().len() as u64
+            + f.extra_data().unwrap_or_default().len() as u64
+            + f.comment_raw().len() as u64;
+        let max = remaining.min(limit(&key));
+        let size = f.size();
+        if size > max as u64 {
+            return Err("Backup size limit exceeded.".into());
+        }
+        let b = read(f, size as usize)?;
+        if b.len() as u64 != size {
+            return Err("Incomplete ZIP entry.".into());
+        }
+        remaining -= b.len();
+        out.insert(key, b);
+    }
+    let manifest: Value = serde_json::from_slice(
+        &out.remove("manifest.json")
+            .ok_or("Missing backup manifest.")?,
+    )
+    .map_err(err)?;
+    if manifest["format"] == "eso-command-center-backup" {
+        return legacy(manifest, out);
+    }
+    let sums: BTreeMap<_, _> = out.iter().map(|(k, b)| (k, hash(b))).collect();
+    if out.contains_key("app-data.json") {
+        return Err("Unexpected Tauri entry in native archive.".into());
+    }
+    if manifest != json!({"format":"eso-native-1","sha256":sums}) {
+        return Err("Backup integrity check failed.".into());
+    }
+    Ok(out)
+}
+#[derive(Debug)]
+pub struct Prepared {
+    pub data: Value,
+    pub planner: Option<Planner>,
+    pub media: Files,
+    pub undo: bool,
+    pub reset: bool,
+    pub source: String,
+}
+pub fn prepare(p: &Path, undo: bool) -> Result<Prepared> {
+    let mut media = Files::new();
+    let mut tauri = false;
+    let (mut data, planner) = if undo {
+        let snapshot: Value = serde_json::from_slice(&load(p, 110 * MB)?).map_err(err)?;
+        (
+            snapshot["workspace"].clone(),
+            Some(serde_json::from_value(snapshot["planner"].clone()).map_err(err)?),
+        )
+    } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")) {
+        media = archive(p)?;
+        if let Some(bytes) = media.remove("app-data.json") {
+            tauri = true;
+            (checked(&bytes)?, None)
+        } else {
+            let v = checked(&media.remove(WORK).ok_or("Missing workspace.")?)?;
+            let planner = serde_json::from_slice(&media.remove(PLAN).ok_or("Missing checklist.")?)
+                .map_err(err)?;
+            (v, Some(planner))
+        }
+    } else {
+        (checked(&load(p, 50 * MB)?)?, None)
+    };
+    if !undo {
+        if let Some(map) = data.as_object_mut() {
+            map.remove("nativePreviousNotes");
+        }
+    }
+    validate(&data)?;
+    if !undo {
+        let mut used = BTreeSet::new();
+        links(
+            &mut data,
+            Path::new(""),
+            |dir, id, ext, _| {
+                let name = format!("{dir}/{id}.{ext}");
+                let b = media.get(&name).ok_or("Backup is missing a linked file.")?;
+                if !used.contains(&name) && id != format!("b{}", hash(b)) {
+                    return Err("Invalid media identifier.".into());
+                }
+                used.insert(name);
+                Ok(id.to_owned())
+            },
+            planner.is_none() && !tauri,
+        )?;
+        if used.len() != media.len() {
+            return Err("Unexpected file in backup.".into());
+        }
+    }
+    Ok(Prepared {
+        data,
+        planner,
+        media,
+        undo,
+        reset: false,
+        source: if tauri {
+            format!("Tauri v1 ZIP  •  {}", p.display())
+        } else {
+            p.display().to_string()
+        },
+    })
+}
+
+// The workspace rename is the commit point. Only finish the checklist and
+// recovery snapshot if the matching workspace actually reached disk.
+fn finish(root: &Path) -> Result<()> {
+    let marker = root.join(PENDING);
+    let tx: Value = serde_json::from_slice(&load(&marker, 180 * MB)?).map_err(err)?;
+    let path = root.join(WORK);
+    if path.try_exists().map_err(err)?
+        && tx["digest"] == hash(&crate::data::bounded(&path, 100 * MB).map_err(err)?)
+    {
+        if !tx["planner"].is_null() {
+            atomic(&root.join(PLAN), &encode(&tx["planner"])?)?
+        }
+        let undo = root.join(UNDO);
+        if !tx["before"].is_null() {
+            atomic(&undo, &encode(&tx["before"])?)?
+        } else if undo.try_exists().map_err(err)? {
+            fs::remove_file(undo).map_err(err)?
+        }
+    }
+    fs::remove_file(marker).map_err(err)?;
+    crate::platform::sync_dir(root).map_err(err)
+}
+pub fn resume(path: &Path) -> Result<()> {
+    if !path.with_file_name(PENDING).try_exists().map_err(err)? {
+        return Ok(());
+    }
+    let lock = crate::platform::lock(&path.with_file_name("workspace.lock")).map_err(err)?;
+    lock.try_lock().map_err(|_| "Another import is running.")?;
+    if path.with_file_name(PENDING).exists() {
+        finish(path.parent().ok_or("Missing workspace folder")?)?
+    }
+    Ok(())
+}
+pub fn install(store: &Store, old: &Value, planner: &Planner, prepared: &Prepared) -> Result<()> {
+    let _lock = store.lock()?;
+    let root = store.path.parent().ok_or("No workspace folder.")?;
+    if root.join(PENDING).exists() {
+        return Err("Restart to finish the previous import.".into());
+    }
+    let current = if store.path.try_exists().map_err(err)? {
+        Some(crate::data::bounded(&store.path, 100 * MB).map_err(err)?)
+    } else {
+        None
+    };
+    if store.native {
+        if checked(current.as_ref().ok_or("Missing workspace.")?)? != *old {
+            return Err("Workspace changed. Restart before importing.".into());
+        }
+    } else if let Some(bytes) = &current {
+        if !store.blocked || checked(bytes).is_ok() {
+            return Err("Workspace changed. Restart before importing.".into());
+        }
+        atomic(
+            &root.join(format!(
+                "unreadable-{}.json",
+                chrono::Utc::now().timestamp_micros()
+            )),
+            bytes,
+        )?;
+    }
+    if Planner::load(&root.join(PLAN)).map_err(err)? != *planner {
+        return Err("Checklist changed. Restart before importing.".into());
+    }
+    let mut next = prepared.data.clone();
+    if let Some((v, _)) = crate::cycles::advance(&next, chrono::Utc::now(), true)? {
+        next = v
+    }
+    next["nativeImportToken"] = json!(format!(
+        "{}-{}",
+        std::process::id(),
+        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
+    ));
+    validate(&next)?;
+    let bytes = encode(&next)?;
+    let before = if !prepared.undo && store.native {
+        validate(old).map_err(|e| format!("Could not create a usable undo snapshot. {e}"))?;
+        json!({"workspace":old,"planner":planner})
+    } else {
+        Value::Null
+    };
+    if encode(&before)?.len() > 110 * MB {
+        return Err("Recovery snapshot too large.".into());
+    }
+    let tx = encode(&json!({"digest":hash(&bytes),"before":before,"planner":prepared.planner}))?;
+    if tx.len() > 180 * MB {
+        return Err("Recovery data too large.".into());
+    }
+    for (name, data) in &prepared.media {
+        let path = root.join(name);
+        let dir = path.parent().unwrap();
+        if crate::platform::is_link(dir)
+            || crate::platform::is_link(dir.parent().unwrap())
+            || crate::platform::is_link(&path)
+        {
+            return Err("Refusing symbolic link in workspace.".into());
+        }
+        crate::data::private_dir(dir).map_err(err)?;
+        if path.try_exists().map_err(err)? {
+            if load(&path, 25 * MB)? != *data {
+                return Err("Existing media conflicts with backup.".into());
+            }
+        } else {
+            atomic(&path, data)?
+        }
+    }
+    if store.native {
+        atomic(&store.backup(), current.as_ref().unwrap())?
+    }
+    atomic(&root.join(PENDING), &tx)?;
+    atomic(&store.path, &bytes)?;
+    finish(root)
+}
+const SOURCES: [(&str, &str, &str); 3] = [
+    ("notes", "notes-v1", "notes"),
+    ("playerTests", "journal-v1", "testing-journal"),
+    ("companionTests", "journal-v1", "testing-journal"),
+];
+pub(crate) fn linked_count(v: &Value) -> usize {
+    SOURCES
+        .iter()
+        .map(|(k, _, _)| {
+            crate::companions::rows(v, k)
+                .iter()
+                .flat_map(|row| crate::companions::rows(row, "attachments"))
+                .filter(|a| a["nativeFile"] != true)
+                .count()
+        })
+        .sum()
+}
+// This is a local file copy only. No import, reset or source deletion.
+fn copy_linked(
+    store: &mut Store,
+    r: &mut crate::Reference,
+    read_source: impl Fn(&Path) -> Result<Vec<u8>>,
+) -> Result<usize> {
+    let root = store.path.parent().ok_or("Missing workspace")?;
+    let mut next = r.data.clone();
+    let mut count = 0;
+    for (k, folder, section) in SOURCES {
+        let Some(records) = next.get_mut(k).and_then(Value::as_array_mut) else {
+            continue;
+        };
+        let base = root.join(folder);
+        let dir = base.join("files");
+        for row in records {
+            let owner = row["id"].as_str().unwrap_or_default().to_owned();
+            let Some(attachments) = row.get_mut("attachments").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for a in attachments.iter_mut().filter(|v| v["nativeFile"] != true) {
+                let source = files::attachment_path(&base, a, Some(&owner), section)?;
+                let bytes = read_source(&source)?;
+                let id = format!("att_{}", crate::notes::store::id());
+                let dest = dir.join(format!("{id}.{}", files::extension(&source)?));
+                if base.is_symlink() || dir.is_symlink() || dest.try_exists().map_err(err)? {
+                    return Err("Unexpected destination. No records changed.".into());
+                }
+                crate::data::private_dir(&dir).map_err(err)?;
+                atomic(&dest, &bytes)?;
+                if load(&dest, 25 * MB)? != bytes {
+                    return Err("File verification failed.".into());
+                }
+                a["id"] = json!(id);
+                a["nativeFile"] = json!(true);
+                a["size"] = json!(bytes.len());
+                count += 1;
+            }
+        }
+    }
+    if count > 0 {
+        store.commit(r, next)?;
+    }
+    Ok(count)
+}
+// Only known recovery snapshots. Never traverse media or remove user-selected exports.
+fn clear_history(store: &Store, reference: &mut crate::Reference) -> Result<()> {
+    if !store.native || store.blocked {
+        return Err("Workspace is read-only".into());
+    }
+    let _guard = store.lock()?;
+    let root = store.path.parent().ok_or("No workspace")?;
+    if root.join(PENDING).try_exists().map_err(err)?
+        || checked(&load(&store.path, 100 * MB)?)? != reference.data
+    {
+        return Err("Workspace changed. Reopen the app first.".into());
+    }
+    let dir = root.join("notes-v1");
+    if dir.is_symlink() {
+        return Err("Unexpected notebook folder".into());
+    }
+    let files = [
+        store.backup(),
+        root.join(UNDO),
+        dir.join("before-phase8c.json"),
+    ];
+    for p in &files {
+        if p.is_symlink() || p.try_exists().map_err(err)? && !p.is_file() {
+            return Err("Unexpected recovery file".into());
+        }
+    }
+    let mut next = reference.data.clone();
+    if let Some(m) = next.as_object_mut() {
+        m.remove("nativePreviousNotes");
+    }
+    if let Some(notes) = next["notes"].as_array_mut() {
+        for n in notes {
+            if let Some(m) = n.as_object_mut() {
+                m.remove("originalContent");
+            }
+        }
+    }
+    if next != reference.data {
+        let bytes = encode(&next)?;
+        checked(&bytes)?;
+        atomic(&store.path, &bytes)?;
+        reference.data = next;
+    }
+    for p in files {
+        if p.try_exists().map_err(err)? {
+            fs::remove_file(p).map_err(err)?
+        }
+    }
+    crate::platform::sync_dir(root).map_err(err)
+}
+pub fn usage(root: &Path) -> Result<(u64, usize)> {
+    fn walk(p: &Path, depth: usize) -> Result<(u64, usize)> {
+        let mut bytes = 0;
+        let mut files = 0;
+        if depth > 12 {
+            return Err("Unexpected directory depth.".into());
+        }
+        for e in fs::read_dir(p).map_err(err)? {
+            let e = e.map_err(err)?;
+            let kind = e.file_type().map_err(err)?;
+            if kind.is_file() {
+                bytes += e.metadata().map_err(err)?.len();
+                files += 1
+            } else if kind.is_dir() {
+                let (b, n) = walk(&e.path(), depth + 1)?;
+                bytes += b;
+                files += n
+            }
+        }
+        Ok((bytes, files))
+    }
+    walk(root, 0)
+}
+
+use crate::{App, Msg};
+use iced::Task;
+#[derive(Clone, Debug)]
+pub enum Action {
+    CopyLinked,
+    ReviewHistory,
+    ClearHistory,
+    Reset,
+    Export,
+    Import,
+    Undo,
+    Storage,
+    Ready(std::result::Result<Option<Arc<Prepared>>, String>),
+    Report(String),
+    Cancel,
+    Confirm,
+}
+#[derive(Default)]
+pub struct State {
+    pub reviewing_history: bool,
+    pub pending: Option<Arc<Prepared>>,
+    pub busy: bool,
+    pub status: String,
+}
+impl App {
+    pub fn undo_path(&self) -> PathBuf {
+        self.store.path.with_file_name(UNDO)
+    }
+    pub fn backup_update(&mut self, a: Action) -> Task<Msg> {
+        use Action::*;
+        let welcome = self.setup.as_ref().is_some_and(|w| w.step == 0) && !self.store.native;
+        if !welcome && (self.page != 13 || self.setup.is_some() || self.prefs.is_some()) {
+            return Task::none();
+        }
+        if self.backups.busy && !matches!(a, Ready(_) | Report(_)) {
+            return Task::none();
+        }
+        if self.backups.pending.is_some() && !matches!(a, Cancel | Confirm) {
+            return Task::none();
+        }
+        let root = self.store.path.parent().unwrap_or(Path::new("")).to_owned();
+        let report = |s| Msg::Backup(Report(s));
+        if self.backups.reviewing_history && !matches!(a, Cancel | ClearHistory) {
+            return Task::none();
+        }
+        match a {
+            CopyLinked => {
+                if !self.store.native || self.store.blocked {
+                    return Task::none();
+                }
+                self.backups.status=match copy_linked(&mut self.store,&mut self.reference,|p|crate::data::bounded(p,25*MB).map_err(err)){
+                    Ok(n)=>format!("Copied and verified {n} attachments. Originals are unchanged. Export a new full ZIP for safekeeping."),
+                    Err(e)=>format!("Copy stopped. Keep the original folder. {e}")
+                };
+            }
+            ReviewHistory if self.store.native => {
+                self.backups.reviewing_history = true;
+                self.backups.status.clear();
+            }
+            ClearHistory if self.backups.reviewing_history && self.store.native => {
+                self.backups.reviewing_history = false;
+                self.backups.status = match clear_history(&self.store, &mut self.reference) {
+                    Ok(()) => {
+                        "Cleared local recovery history. Current notes and media are unchanged."
+                            .into()
+                    }
+                    Err(e) => format!("Cleanup stopped. Some copies may remain. {e}"),
+                }
+            }
+            ReviewHistory | ClearHistory => return Task::none(),
+            Reset => {
+                if self.store.native {
+                    self.backups.pending = Some(Arc::new(Prepared {
+                        data: crate::setup::fresh(),
+                        planner: None,
+                        media: Files::new(),
+                        undo: false,
+                        reset: true,
+                        source: "Fresh native workspace".into(),
+                    }));
+                }
+            }
+            Report(s) => {
+                self.backups.busy = false;
+                self.backups.status = s;
+            }
+            Ready(r) => {
+                self.backups.busy = false;
+                self.backups.status.clear();
+                match r {
+                    Ok(p) => self.backups.pending = p,
+                    Err(e) => self.backups.status = format!("Import stopped. {e}"),
+                }
+            }
+            Cancel => {
+                self.backups = State::default();
+            }
+            Confirm => {
+                if let Some(p) = self.backups.pending.take() {
+                    match install(&self.store, &self.reference.data, &self.planner, &p) {
+                        Ok(()) => {
+                            let width = self.window_width;
+                            *self = App::default();
+                            self.window_width = width;
+                            self.page = if welcome { 0 } else { 13 };
+                            self.backups.status=if p.reset{"Workspace reset. Use Undo last import or reset to recover your records."}else if p.undo{"Previous workspace and checklist restored."}else{"Import complete. Open the Dashboard to review your data."}.into();
+                        }
+                        Err(e) => {
+                            self.backups.status = format!("Import stopped. {e}");
+                            if root.join(PENDING).exists() {
+                                self.store.blocked = true;
+                                self.store.native = false;
+                                self.path = None;
+                                self.store.notice =
+                                    "Restart to complete recovery before editing.".into();
+                            }
+                        }
+                    }
+                }
+            }
+            Storage => {
+                self.backups.busy = true;
+                self.backups.status = "Measuring storage…".into();
+                return Task::perform(
+                    async move {
+                        match usage(&root){Ok((b,n))=>format!("Native folder including recovery files    •    {:.2} MiB    •    {n} files",b as f64/MB as f64),Err(e)=>e}
+                    },
+                    report,
+                );
+            }
+            Export => {
+                if !self.store.native || self.store.blocked {
+                    return Task::none();
+                }
+                if self.path.is_none() {
+                    self.backups.status =
+                        "Resolve the locked checklist before exporting a full backup.".into();
+                    return Task::none();
+                }
+                let data = self.reference.data.clone();
+                let planner = self.planner.clone();
+                self.backups.busy = true;
+                self.backups.status = "Choose a new file for your backup…".into();
+                return Task::perform(
+                    async move {
+                        let ext = "zip";
+                        let Some(file) = rfd::AsyncFileDialog::new()
+                            .set_file_name(format!(
+                                "ESO-Native-{}.{}",
+                                chrono::Utc::now().format("%Y%m%d-%H%M%S"),
+                                ext
+                            ))
+                            .add_filter("Backup", &[ext])
+                            .save_file()
+                            .await
+                        else {
+                            return String::new();
+                        };
+                        let mut path = file.path().to_owned();
+                        if path.extension().is_none() {
+                            path.set_extension(ext);
+                        }
+                        if !path
+                            .extension()
+                            .is_some_and(|s| s.eq_ignore_ascii_case(ext))
+                        {
+                            return format!("Choose a .{ext} filename.");
+                        }
+                        if path
+                            .parent()
+                            .and_then(|d| d.canonicalize().ok())
+                            .is_some_and(|d| {
+                                d.starts_with(root.canonicalize().unwrap_or(root.clone()))
+                            })
+                        {
+                            return "Choose a location outside the native workspace.".into();
+                        }
+                        match export(&root, &path, data, Some(&planner)) {
+                            Ok(()) => format!("Saved {}", path.display()),
+                            Err(e) => format!("Backup stopped. {e}"),
+                        }
+                    },
+                    report,
+                );
+            }
+            Import | Undo => {
+                self.backups.busy = true;
+                self.backups.status = "Checking backup…".into();
+                let undo = matches!(a, Undo);
+                let previous = self.undo_path();
+                return Task::perform(
+                    async move {
+                        let p = if undo {
+                            previous
+                        } else {
+                            let Some(f) = rfd::AsyncFileDialog::new()
+                                .add_filter("Native or Tauri ZIP / JSON", &["zip", "json"])
+                                .pick_file()
+                                .await
+                            else {
+                                return Ok(None);
+                            };
+                            f.path().to_owned()
+                        };
+                        prepare(&p, undo).map(|p| Some(Arc::new(p)))
+                    },
+                    |r| Msg::Backup(Ready(r)),
+                );
+            }
+        }
+        iced::widget::scrollable::snap_to(
+            iced::widget::scrollable::Id::new("main"),
+            iced::widget::scrollable::RelativeOffset::START,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Entry, Reference};
+    struct Temp(PathBuf);
+    impl Temp {
+        fn new() -> Self {
+            let p = std::env::temp_dir().join(format!(
+                "eso14-{}-{}",
+                std::process::id(),
+                chrono::Utc::now().timestamp_nanos_opt().unwrap()
+            ));
+            fs::create_dir(&p).unwrap();
+            Self(p)
+        }
+    }
+    impl Drop for Temp {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    fn sample(root: &Path) -> Value {
+        let mut v = crate::setup::fresh();
+        let file = json!({"name":"Test.LOG","id":"att_1","nativeFile":true,"caption":"Keep"});
+        for d in ["journal-v1/files", "notes-v1/files", "notes-v1/images"] {
+            fs::create_dir_all(root.join(d)).unwrap();
+        }
+        fs::write(root.join("journal-v1/files/att_1.log"), b"damage").unwrap();
+        fs::write(root.join("notes-v1/files/att_1.log"), b"guide").unwrap();
+        fs::write(root.join("notes-v1/images/i123.png"), crate::ICON).unwrap();
+        v["playerTests"] = json!([{"id":"p","attachments":[file]}]);
+        v["companionTests"] = json!([{"id":"c","attachments":[file]}]);
+        v["notes"] = json!([{"id":"n","title":"Test","nativeDoc":[["\n",{"bold":false,"italic":false,"underline":false,"strike":false,"size":17,"color":0,"font":0,"link":""},{"image":"i123","kind":0,"align":0,"gap":0,"indent":0}]],"attachments":[file]}]);
+        v
+    }
+    fn start(p: &Path) -> (Store, Reference) {
+        let mut r = Reference {
+            data: Value::Null,
+            origin: String::new(),
+            warning: String::new(),
+        };
+        let mut s = Store::open(p.join(WORK), &mut r);
+        s.start(&mut r, crate::setup::fresh()).unwrap();
+        (s, r)
+    }
+    #[test]
+    fn tauri_archive_migration() {
+        let dir = Temp::new();
+        let path = dir.0.join("tauri.zip");
+        let mut input = Files::new();
+        let mut v = crate::setup::fresh();
+        for (key, folder) in [
+            ("notes", "notes"),
+            ("playerTests", "testing-journal"),
+            ("companionTests", "testing-journal"),
+        ] {
+            let b = key.as_bytes().to_vec();
+            v[key] = json!([{"id":key,"title":"Keep","attachments":[{"id":"old","name":"Parse.LOG","size":b.len(),"caption":"Results"}]}]);
+            input.insert(format!("attachments/{folder}/{key}/old.log"), b);
+        }
+        v["settings"]["showBottomNavigation"] = json!(true);
+        input.insert("app-data.json".into(), encode(&v).unwrap());
+        let entries = input
+            .iter()
+            .map(|(path, b)| json!({"path":path,"size":b.len(),"sha256":hash(b)}))
+            .collect::<Vec<_>>();
+        let mut manifest = json!({"format":"eso-command-center-backup","format_version":1,"data_schema_version":1,"files":entries});
+        for valid in [true, false] {
+            if !valid {
+                manifest["files"][1]["sha256"] = json!("0".repeat(64));
+            }
+            let mut z = ZipWriter::new(File::create(&path).unwrap());
+            let opts =
+                SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            z.start_file("manifest.json", opts).unwrap();
+            z.write_all(&encode(&manifest).unwrap()).unwrap();
+            for (key, b) in &input {
+                z.start_file(key, opts).unwrap();
+                z.write_all(b).unwrap()
+            }
+            z.finish().unwrap();
+            if !valid {
+                assert!(prepare(&path, false).unwrap_err().contains("integrity"));
+                break;
+            }
+            let plan = prepare(&path, false).unwrap();
+            assert!(plan.planner.is_none());
+            assert_eq!(plan.media.len(), 3);
+            let (store, r) = start(&dir.0);
+            let planner = Planner {
+                tasks: vec![Entry {
+                    title: "Keep".into(),
+                    done: false,
+                }],
+            };
+            planner.save(&dir.0.join(PLAN)).unwrap();
+            install(&store, &r.data, &planner, &plan).unwrap();
+            assert_eq!(Planner::load(&dir.0.join(PLAN)).unwrap(), planner);
+            let saved = checked(&fs::read(store.path).unwrap()).unwrap();
+            for (k, base) in [
+                ("notes", "notes-v1"),
+                ("playerTests", "journal-v1"),
+                ("companionTests", "journal-v1"),
+            ] {
+                let a = &saved[k][0]["attachments"][0];
+                assert_eq!(a["nativeFile"], true);
+                assert_eq!(a["caption"], "Results");
+                assert_eq!(
+                    fs::read_to_string(
+                        files::attachment_path(&dir.0.join(base), a, None, "").unwrap()
+                    )
+                    .unwrap(),
+                    k
+                );
+            }
+        }
+    }
+    #[test]
+    fn zip_move_and_undo_after_save() {
+        let src = Temp::new();
+        let dest = Temp::new();
+        let root = &dest.0;
+        let p = root.join("moved.zip");
+        let v = sample(&src.0);
+        let checklist = Planner {
+            tasks: vec![Entry {
+                title: "Check".into(),
+                done: true,
+            }],
+        };
+        export(&src.0, &p, v, Some(&checklist)).unwrap();
+        drop(src);
+        let pending = prepare(&p, false).unwrap();
+        assert_eq!(pending.media.len(), 3);
+        let (mut store, mut r) = start(root);
+        install(&store, &r.data, &Planner::default(), &pending).unwrap();
+        assert_eq!(Planner::load(&root.join(PLAN)).unwrap(), checklist);
+        store = Store::open(root.join(WORK), &mut r);
+        for (k, d, bytes) in [
+            ("notes", "notes-v1", "guide"),
+            ("playerTests", "journal-v1", "damage"),
+            ("companionTests", "journal-v1", "damage"),
+        ] {
+            let a = &r.data[k][0]["attachments"][0];
+            assert_eq!(
+                fs::read_to_string(files::attachment_path(&root.join(d), a, None, "").unwrap())
+                    .unwrap(),
+                bytes
+            );
+            assert_eq!(a["caption"], "Keep");
+        }
+        let img = r.data["notes"][0]["nativeDoc"][0][2]["image"]
+            .as_str()
+            .unwrap();
+        assert_eq!(
+            fs::read(root.join(format!("notes-v1/images/{img}.png"))).unwrap(),
+            crate::ICON
+        );
+        let mut edit = r.data.clone();
+        edit["settings"]["edited"] = json!(true);
+        store.commit(&mut r, edit).unwrap();
+        let undo = prepare(&root.join(UNDO), true).unwrap();
+        install(&store, &r.data, &checklist, &undo).unwrap();
+        assert!(!root.join(UNDO).exists());
+        assert_eq!(Planner::load(&root.join(PLAN)).unwrap(), Planner::default());
+        assert_eq!(
+            checked(&fs::read(root.join(WORK)).unwrap()).unwrap()["notes"],
+            json!([])
+        );
+    }
+    #[test]
+    fn json_no_media_or_overwrite() {
+        let t = Temp::new();
+        let p = t.0.join("save.json");
+        let v = sample(&t.0);
+        export(&t.0, &p, v.clone(), None).unwrap();
+        assert!(export(&t.0, &p, crate::setup::fresh(), None).is_err());
+        let x = prepare(&p, false).unwrap();
+        assert!(x.planner.is_none());
+        assert_eq!(x.data["notes"][0]["nativeDoc"][0][2]["image"], "");
+        for k in ["notes", "playerTests", "companionTests"] {
+            assert_eq!(x.data[k][0]["attachments"], json!([]));
+        }
+        assert_eq!(v["notes"][0]["attachments"][0]["id"], "att_1");
+    }
+    #[test]
+    fn imported_note_markup_stays_literal() {
+        let t = Temp::new();
+        let path = t.0.join("literal.zip");
+        let mut v = sample(&t.0);
+        let title = "<script>example</script> & quoted text";
+        v["notes"][0]["title"] = json!(title);
+        export(&t.0, &path, v, Some(&Planner::default())).unwrap();
+        let prepared = prepare(&path, false).unwrap();
+        assert_eq!(prepared.data["notes"][0]["title"], title);
+    }
+    #[test]
+    fn valid_checksums_do_not_authorize_unlinked_files() {
+        let t = Temp::new();
+        let path = t.0.join("extra.zip");
+        let mut out = collect(&t.0, crate::setup::fresh(), Some(&Planner::default())).unwrap();
+        out.remove("manifest.json");
+        out.insert(
+            format!("notes-v1/files/b{}.log", hash(b"placeholder")),
+            b"placeholder".to_vec(),
+        );
+        let sums: BTreeMap<_, _> = out.iter().map(|(k, b)| (k, hash(b))).collect();
+        let manifest = json!({"format":"eso-native-1","sha256":sums});
+        out.insert("manifest.json".into(), encode(&manifest).unwrap());
+        let mut z = ZipWriter::new(File::create(&path).unwrap());
+        for (k, b) in out {
+            z.start_file(k, SimpleFileOptions::default()).unwrap();
+            z.write_all(&b).unwrap();
+        }
+        z.finish().unwrap();
+        assert!(archive(&path).is_ok());
+        assert_eq!(
+            prepare(&path, false).unwrap_err(),
+            "Unexpected file in backup."
+        );
+        assert!(!t.0.join("notes-v1").exists());
+    }
+    #[test]
+    fn allowed_backup_entries_and_limits() {
+        let id = format!("b{}", hash(b"sample"));
+        assert!(allowed_entry(&format!("notes-v1/images/{id}.png")));
+        assert!(allowed_entry(&format!("journal-v1/files/{id}.txt")));
+        assert!(allowed_entry("attachments/notes/n_1/abc.png"));
+        for key in [
+            "unexpected.sh",
+            "notes-v1/files/random.txt",
+            "C:/temp/a.txt",
+            "attachments/notes/abc/test.exe",
+            "attachments/notes/abc/a:stream.txt",
+            "notes-v1/images/image.svg",
+            "workspace-v1.json/",
+        ] {
+            assert!(!allowed_entry(key));
+        }
+        assert!(read(&b"1234"[..], 3).is_err());
+        assert_eq!(read(&b"123"[..], 3).unwrap(), b"123");
+    }
+    #[test]
+    fn damaged_archive_and_unsafe_paths() {
+        let t = Temp::new();
+        let p = t.0.join("bad.zip");
+        for name in ["../escape", "extra", "unexpected.sh"] {
+            let mut out = collect(&t.0, crate::setup::fresh(), Some(&Planner::default())).unwrap();
+            out.insert(name.into(), vec![1]);
+            let mut z = ZipWriter::new(File::create(&p).unwrap());
+            for (k, b) in out {
+                z.start_file(k, SimpleFileOptions::default()).unwrap();
+                z.write_all(&b).unwrap()
+            }
+            z.finish().unwrap();
+            assert!(prepare(&p, false).is_err());
+        }
+        assert!(!t.0.join("escape").exists());
+    }
+    #[test]
+    fn missing_media_stops_export() {
+        let t = Temp::new();
+        let p = t.0.join("save.zip");
+        let v = sample(&t.0);
+        fs::remove_file(t.0.join("journal-v1/files/att_1.log")).unwrap();
+        assert!(export(&t.0, &p, v, Some(&Planner::default())).is_err());
+        assert!(!p.exists());
+    }
+    #[test]
+    fn interrupted_transaction() {
+        let t = Temp::new();
+        let root = &t.0;
+        let _ = start(root);
+        let path = root.join(WORK);
+        let b = fs::read(&path).unwrap();
+        for digest in ["wrong".to_string(), hash(&b)] {
+            atomic(&root.join(PENDING),&encode(&json!({"digest":digest,"before":{"workspace":crate::setup::fresh(),"planner":Planner::default()},"planner":Planner::default()})).unwrap()).unwrap();
+            resume(&path).unwrap();
+            assert!(!root.join(PENDING).exists());
+            assert_eq!(root.join(UNDO).exists(), digest == hash(&b));
+            assert_eq!(root.join(PLAN).exists(), digest == hash(&b));
+        }
+    }
+    #[test]
+    fn sparse_json_can_restore() {
+        let t = Temp::new();
+        let src = t.0.join("minimal.json");
+        fs::write(&src, br#"{"schemaVersion":1,"items":[],"characters":[]}"#).unwrap();
+        let prepared = prepare(&src, false).unwrap();
+        let (store, r) = start(&t.0);
+        install(&store, &r.data, &Planner::default(), &prepared).unwrap();
+        let v = checked(&fs::read(&store.path).unwrap()).unwrap();
+        assert!(v.get("playerTests").is_none());
+    }
+    #[test]
+    fn reset_cancel_does_not_mutate() {
+        let t = Temp::new();
+        let (store, r) = start(&t.0);
+        let mut app = App {
+            page: 13,
+            setup: None,
+            store,
+            reference: r,
+            ..App::default()
+        };
+        let before = fs::read(&app.store.path).unwrap();
+        let _ = app.update(Msg::Backup(Action::Reset));
+        assert!(app.backups.pending.is_some());
+        let _ = app.update(Msg::Backup(Action::Cancel));
+        assert!(app.backups.pending.is_none());
+        assert_eq!(fs::read(&app.store.path).unwrap(), before);
+        assert!(!app.undo_path().exists());
+    }
+    #[test]
+    fn stale_workspace_rejected() {
+        let t = Temp::new();
+        let (store, r) = start(&t.0);
+        let import = prepare(&store.path, false).unwrap();
+        let mut v = r.data.clone();
+        v["other"] = json!("changed");
+        atomic(&store.path, &encode(&v).unwrap()).unwrap();
+        assert!(install(&store, &r.data, &Planner::default(), &import).is_err());
+        assert!(!t.0.join(UNDO).exists());
+    }
+
+    #[test]
+    fn linked_copy_preserves_records_and_copies_current_files() {
+        let t = Temp::new();
+        let (mut store, mut r) = start(&t.0);
+        let mut data = sample(&t.0);
+        for (key, _, _) in SOURCES {
+            data[key][0]["attachments"][0]["nativeFile"] = json!(false);
+        }
+        store.commit(&mut r, data).unwrap();
+        assert_eq!(linked_count(&r.data), 3);
+        assert!(copy_linked(&mut store, &mut r, |_| Err("Missing file".into())).is_err());
+        assert_eq!(linked_count(&r.data), 3);
+        assert_eq!(
+            copy_linked(&mut store, &mut r, |_| Ok(b"Test log".to_vec())).unwrap(),
+            3
+        );
+        assert_eq!(linked_count(&r.data), 0);
+        for (key, folder, _) in SOURCES {
+            let a = &r.data[key][0]["attachments"][0];
+            assert_eq!(a["caption"], "Keep");
+            assert_eq!(
+                fs::read(files::attachment_path(&t.0.join(folder), a, None, "").unwrap()).unwrap(),
+                b"Test log"
+            );
+        }
+    }
+    #[test]
+    fn portable_exports_exclude_history() {
+        let t = Temp::new();
+        let mut v = sample(&t.0);
+        v["nativePreviousNotes"] = json!([{"title":"OLD-TITLE-ONLY"}]);
+        v["notes"][0]["originalContent"] = json!("OLD-BODY-ONLY");
+        for (name, planner) in [
+            ("private.zip", Some(Planner::default())),
+            ("current.json", None),
+        ] {
+            let dest = t.0.join(name);
+            export(&t.0, &dest, v.clone(), planner.as_ref()).unwrap();
+            let prepared = prepare(&dest, false).unwrap();
+            assert!(prepared.data["nativePreviousNotes"].is_null());
+            assert!(prepared.data["notes"][0]["originalContent"].is_null());
+            assert_eq!(prepared.data["notes"][0]["title"], "Test");
+            assert_eq!(v["nativePreviousNotes"][0]["title"], "OLD-TITLE-ONLY");
+        }
+    }
+    #[test]
+    fn stale_checklist_preserves_the_first_writer() {
+        let t = Temp::new();
+        let p = t.0.join(PLAN);
+        let old = Planner::default();
+        let mut first = old.clone();
+        first.tasks.push(Entry {
+            title: "First".into(),
+            done: false,
+        });
+        first.save_checked(&p, &old).unwrap();
+        assert!(old.save_checked(&p, &old).is_err());
+        assert_eq!(Planner::load(&p).unwrap(), first);
+        let (s, _) = start(&t.0);
+        let _lock = s.lock().unwrap();
+        assert!(old.save_checked(&p, &first).is_err());
+    }
+    #[test]
+    fn cleanup_only_clears_known_recovery_data() {
+        let t = Temp::new();
+        let (mut s, mut r) = start(&t.0);
+        let mut v = sample(&t.0);
+        v["nativePreviousNotes"] = json!([{"title":"Private"}]);
+        s.commit(&mut r, v).unwrap();
+        assert!(s.backup().exists());
+        let other = t.0.join("notes-v1/unsaved-1.json");
+        fs::write(&other, b"keep").unwrap();
+        clear_history(&s, &mut r).unwrap();
+        assert!(r.data["nativePreviousNotes"].is_null());
+        assert!(!s.backup().exists());
+        assert!(other.exists());
+        assert!(t.0.join("journal-v1/files/att_1.log").exists());
+        assert_eq!(r.data, checked(&fs::read(s.path).unwrap()).unwrap());
+    }
+    #[test]
+    fn save_and_backup_capacity_agree() {
+        let t = Temp::new();
+        let (mut s, mut r) = start(&t.0);
+        let mut v = r.data.clone();
+        v["items"] = Value::Array(
+            (0..5001)
+                .map(|i| json!({"id":i.to_string(),"type":"daily","title":"Test"}))
+                .collect(),
+        );
+        assert!(s.commit(&mut r, v.clone()).is_err());
+        assert!(validate(&v).is_err());
+        assert!(capacity(&r.data, limit(WORK) + 1, None).is_err());
+        v["items"].as_array_mut().unwrap().pop();
+        s.commit(&mut r, v.clone()).unwrap();
+        validate(&v).unwrap();
+    }
+    #[test]
+    fn malformed_settings_and_duplicate_build_ids_are_rejected() {
+        let mut v = crate::setup::fresh();
+        v["settings"]["nativeTaskFilters"] = json!(false);
+        assert!(validate(&v).is_err());
+        v["settings"]["nativeTaskFilters"] = json!({});
+        v["companions"][0]["builds"] = json!([{"id":"b"},{"id":"b"}]);
+        assert!(validate(&v).is_err());
+        let t = Temp::new();
+        let p = t.0.join("test");
+        fs::write(&p, b"hello").unwrap();
+        assert!(crate::data::bounded(&p, 4).is_err());
+        assert_eq!(crate::data::bounded(&p, 5).unwrap(), b"hello");
+    }
+}
