@@ -178,8 +178,7 @@ mod tests {
     }
     #[test]
     fn roundtrip() {
-        let path = std::env::temp_dir().join(format!("eso-test-{}", std::process::id()));
-        fs::create_dir(&path).unwrap();
+        let path = crate::test_support::temp_dir("eso-test");
         let p = path.join("planner.json");
         let mut a = Planner::load(&p).unwrap();
         a.tasks.push(Entry {

@@ -1,7 +1,7 @@
 use super::*;
 use iced::{Pixels, Rectangle, Renderer};
 fn fresh() -> Editor {
-    Editor::open(std::env::temp_dir().join(format!("eso8-{}", store::id())))
+    Editor::open(crate::test_support::temp_dir("eso8"))
 }
 fn send(e: &mut Editor, m: Msg) {
     let _ = e.update(m);
@@ -258,7 +258,7 @@ fn portable_files() {
     send(&mut e, New);
     send(&mut e, Insert("Frost build".into()));
     e.file(1, png).unwrap();
-    let other = std::env::temp_dir().join(format!("exports-{}", store::id()));
+    let other = crate::test_support::temp_dir("exports");
     fs::create_dir_all(&other).unwrap();
     for (k, ext) in [(2, "txt"), (3, "md"), (4, "html")] {
         let p = other.join(format!("Frost.{ext}"));
@@ -444,7 +444,7 @@ fn mouse_word_paragraph_and_shift() {
 fn workspace() -> (crate::App, PathBuf) {
     use serde_json::json;
     let mut app = crate::App::default();
-    let dir = std::env::temp_dir().join(format!("notes-integrated-{}", store::id()));
+    let dir = crate::test_support::temp_dir("notes-integrated");
     app.setup = None;
     app.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut app.reference);
     let mut v: serde_json::Value =
@@ -691,7 +691,7 @@ fn attachment_round_trip_and_recovery() {
 }
 #[test]
 fn no_phantom_first_note() {
-    let mut e = Editor::workspace(&serde_json::json!({"notes":[]}), std::env::temp_dir()).unwrap();
+    let mut e = Editor::workspace(&serde_json::json!({"notes":[]}), crate::test_support::temp_dir("notes-first")).unwrap();
     send(&mut e, New);
     send(&mut e, Insert("My first note".into()));
     send(&mut e, New);

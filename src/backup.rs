@@ -1000,12 +1000,7 @@ mod tests {
     struct Temp(PathBuf);
     impl Temp {
         fn new() -> Self {
-            let p = std::env::temp_dir().join(format!(
-                "eso14-{}-{}",
-                std::process::id(),
-                chrono::Utc::now().timestamp_nanos_opt().unwrap()
-            ));
-            fs::create_dir(&p).unwrap();
+            let p = crate::test_support::temp_dir("eso14");
             Self(p)
         }
     }

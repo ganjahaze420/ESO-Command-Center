@@ -511,19 +511,7 @@ mod tests {
     fn fresh() -> (App, PathBuf) {
         let mut a = App::default();
         a.setup = None;
-        // Reserve a unique directory atomically: parallel tests can share a clock tick.
-        static NEXT_DIR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let dir = loop {
-            let seq = NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let candidate = std::env::temp_dir().join(format!(
-                "ach-{}-{}-{}", std::process::id(), id(), seq
-            ));
-            match fs::create_dir(&candidate) {
-                Ok(()) => break candidate,
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => panic!("Cannot create achievement test directory: {}", e),
-            }
-        };
+        let dir = crate::test_support::temp_dir("ach");
         a.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut a.reference);
         let data = json!({"schemaVersion":1,"characters":[{"id":"one","name":"Test Adventurer"}],"items":[],"settings":{"timeZone":"America/New_York"},"achievements":[
  {"id":"a","title":"Complete the Frostvault set","type":"Gear Collection","scope":"character","character":"Test Adventurer","priority":"High","category":"Dungeons & Trials","current":2,"target":4,"progressMode":"linked","checklist":[{"id":"m1","title":"Ice staff","completed":true,"legacy":1},{"id":"m2","title":"Necklace","completed":false}],"extra":"keep","notes":"Check the final boss chest."},

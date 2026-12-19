@@ -406,10 +406,7 @@ mod tests {
     fn fresh() -> (App, PathBuf) {
         let mut a = App::default();
         a.setup = None;
-        let dir = std::env::temp_dir().join(format!(
-            "pref-{}",
-            chrono::Utc::now().timestamp_nanos_opt().unwrap()
-        ));
+        let dir = crate::test_support::temp_dir("pref");
         a.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut a.reference);
         let mut d: Value = serde_json::from_str(include_str!("../assets/starter.json")).unwrap();
         d["settings"]["marker"] = json!("unrelated");

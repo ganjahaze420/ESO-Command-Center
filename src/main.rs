@@ -22,6 +22,8 @@ mod platform;
 mod player;
 #[cfg(test)]
 mod render;
+#[cfg(test)]
+mod test_support;
 mod setup;
 mod sounds;
 mod store;

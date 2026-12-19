@@ -674,7 +674,7 @@ mod tests {
     fn fresh() -> (App, PathBuf) {
         let mut a = App::default();
         let dir =
-            std::env::temp_dir().join(format!("eco-{}", Utc::now().timestamp_nanos_opt().unwrap()));
+            crate::test_support::temp_dir("eco");
         a.setup = None;
         a.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut a.reference);
         a.store.start(&mut a.reference, data()).unwrap();

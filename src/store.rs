@@ -288,8 +288,7 @@ mod tests {
     }
     #[test]
     fn native_cycle() {
-        let dir = std::env::temp_dir().join(format!("eso-native-cycle-{}", std::process::id()));
-        fs::create_dir(&dir).unwrap();
+        let dir = crate::test_support::temp_dir("eso-native-cycle");
         let original = dir.join("source.json");
         let path = dir.join("native.json");
         let data = fixture();

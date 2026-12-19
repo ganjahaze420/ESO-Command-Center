@@ -649,7 +649,7 @@ mod tests {
     use std::fs;
     fn fresh() -> (App, PathBuf) {
         let mut a = App::default();
-        let dir = std::env::temp_dir().join(format!("eso-journal-{}", stamp()));
+        let dir = crate::test_support::temp_dir("eso-journal");
         a.setup = None;
         a.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut a.reference);
         let data = json!({"schemaVersion":1,"characters":[{"id":"char1","name":"Test Adventurer"}],"items":[],"playerTests":[],"companionTests":[],"companions":[{"id":"c","name":"Sharp-as-Night","builds":[{"id":"cb","name":"Frost tank","weapon":"Ice Staff","weaponQuality":"Legendary","armor":[{"slot":"Chest","weight":"Heavy","quality":"Superior"},{"slot":"Necklace","quality":"Fine"}],"skills":["Taunt","Shield"]}]},{"id":"d","name":"Mirri","builds":[]}],"playerBuilds":[{"id":"p","name":"Warden","characterId":"char1","armor":[{"slot":"Head","quality":"Epic"},{"slot":"Ring 1","quality":"Mythic"}],"weapons":[{"type":"Frost Staff","quality":"Normal"}]}]});

@@ -171,8 +171,7 @@ fn screens() {
 }
 #[test]
 fn checklist_actions() {
-    let folder = std::env::temp_dir().join(format!("command-ui-{}", std::process::id()));
-    std::fs::create_dir(&folder).unwrap();
+    let folder = crate::test_support::temp_dir("command-ui");
     let path = folder.join("local.json");
     let mut a = App {
         planner: Planner::default(),
@@ -210,8 +209,7 @@ fn checklist_actions() {
 }
 
 fn isolated(name: &str) -> (App, PathBuf) {
-    let folder = std::env::temp_dir().join(format!("eso-{name}-{}", std::process::id()));
-    std::fs::create_dir(&folder).unwrap();
+    let folder = crate::test_support::temp_dir(&format!("eso-{name}"));
     let mut app = App::default();
     app.reference = data::Reference {
         data: serde_json::from_str(include_str!("../assets/starter.json")).unwrap(),
