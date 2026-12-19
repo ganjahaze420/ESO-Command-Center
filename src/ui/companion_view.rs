@@ -10,7 +10,7 @@ fn grid(width: f32) -> (usize, f32) {
     (columns, (available + GAP) / columns as f32 - GAP)
 }
 fn btn(title: &'static str, a: Action) -> El<'static> {
-    button(text(title).size(14))
+    button(crate::typography::button_text(title).size(15))
         .padding([7, 11])
         .on_press(C(a))
         .into()
@@ -29,13 +29,13 @@ fn link(title: &'static str, a: Action) -> El<'static> {
     ) {
         return card_action(title, C(a));
     }
-    button(text(title).size(14))
+    button(crate::typography::button_text(title).size(15))
         .style(button::text)
         .on_press(C(a))
         .into()
 }
 fn danger(title: &'static str, a: Action) -> El<'static> {
-    button(text(title).size(14))
+    button(crate::typography::button_text(title).size(15))
         .style(button::danger)
         .on_press(C(a))
         .into()
@@ -92,10 +92,7 @@ fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'static> {
                 .to_uppercase(),
         )
         .size(size * 0.34)
-        .font(Font {
-            family: iced::font::Family::Serif,
-            ..Font::DEFAULT
-        })
+        .font(crate::typography::HEADING)
         .style(crate::appearance::paint(GOLD))
         .into()
     };
@@ -154,7 +151,7 @@ fn info(title: &str, v: &str) -> El<'static> {
 }
 fn actions() -> El<'static> {
     row![
-        link("Cancel", Cancel),
+        btn("Cancel", Cancel),
         horizontal_space(),
         btn("Save changes", Save)
     ]
@@ -210,7 +207,7 @@ fn profile_fields(c: &Value) -> El<'_> {
             choice(
                 c,
                 "weapon",
-                "Current weapon",
+                "Weapon without active build",
                 &[
                     "One-Handed & Shield",
                     "Dual Wield",
@@ -317,7 +314,17 @@ fn editor(b: &Value) -> El<'_> {
                     choice(b, "weaponTrait", "Weapon trait", &TRAITS),
                     choice(b, "weaponQuality", "Weapon quality", &QUALITIES)
                 ]
-                .spacing(10)
+                .spacing(10),
+                if ONE_HAND.contains(&val(b, "weapon")) {
+                    row![
+                        choice(b, "weapon2", "Weapon 2 (optional)", &ONE_HAND),
+                        choice(b, "weapon2Trait", "Weapon 2 trait", &TRAITS),
+                        choice(b, "weapon2Quality", "Weapon 2 quality", &QUALITIES)
+                    ]
+                    .spacing(10)
+                } else {
+                    row![]
+                }
             ]
             .spacing(16)
         ),
@@ -387,6 +394,17 @@ fn attributes(b: &Value) -> Vec<(String, String, Color)> {
     ] {
         fields.push((t.to_string(), show(val(b, k)).into(), INK))
     }
+    for (k, l) in [
+        ("weapon2", "Weapon 2"),
+        ("weapon2Trait", "Weapon 2 trait"),
+        ("weapon2Quality", "Weapon 2 quality"),
+    ] {
+        fields.push((
+            l.into(),
+            show(val(b, k)).into(),
+            tone(val(b, "weapon2Quality")),
+        ));
+    }
     fields
 }
 fn build_overview<'a>(b: &Value, width: f32) -> El<'a> {
@@ -395,6 +413,9 @@ fn build_overview<'a>(b: &Value, width: f32) -> El<'a> {
         let mut col = column![label(title)].width(Fill).spacing(7);
         for &i in indices {
             let (name, value, color) = &fields[i];
+            if i >= 25 && value == "—" {
+                continue;
+            }
             col = col.push(
                 column![
                     text(name.clone())
@@ -410,7 +431,7 @@ fn build_overview<'a>(b: &Value, width: f32) -> El<'a> {
         col
     };
     let armor = section("Armor", &[5, 6, 7, 8, 9, 10, 11]);
-    let other = section("Weapon & jewelry", &[2, 3, 4, 12, 13, 14]);
+    let other = section("Weapon & jewelry", &[2, 3, 4, 25, 26, 27, 12, 13, 14]);
     let skills = section("Skills", &[15, 16, 17, 18, 19, 20]);
     let mut layout = column![horizontal_rule(1)].spacing(12);
     if width >= 1140. {
@@ -428,7 +449,7 @@ fn build_overview<'a>(b: &Value, width: f32) -> El<'a> {
         .width(Fill)
         .spacing(6)
         .align_x(Alignment::Center);
-    for (title, value, _) in &fields[21..] {
+    for (title, value, _) in &fields[21..25] {
         if !value.is_empty() && value != "—" {
             notes = notes
                 .push(
@@ -445,7 +466,8 @@ fn table<'a>(a: &Value, b: Option<&Value>) -> El<'a> {
     let mut list = Column::new().spacing(8);
     let other = b.map(attributes);
     for (i, (name, v, color)) in attributes(a).into_iter().enumerate() {
-        if b.is_none() && v == "—" {
+        if v == "—" && (b.is_none() || (i >= 25 && other.as_ref().is_some_and(|o| o[i].1 == "—")))
+        {
             continue;
         }
         let mut r = row![
@@ -535,7 +557,7 @@ impl App {
                 let files: usize = tests.iter().map(|t| rows(t, "attachments").len()).sum();
                 card(column![text(format!("Delete {}?",val(b.unwrap_or(c),"name"))).size(23).style(crate::appearance::paint(GOLD)),
 text(format!("This removes {} build(s), {} linked test(s) and {files} attachment reference(s) from the native workspace.",if b.is_some(){1}else{rows(c,"builds").len()},tests.len())),
-text("The original Tauri files stay untouched. This replaces your previous recovery copy.").style(crate::appearance::paint(MUTED)),
+text("The original files stay untouched. This replaces your previous recovery copy.").style(crate::appearance::paint(MUTED)),
 row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete companion"},Confirm)].spacing(16)].spacing(16))
             }
         }
@@ -554,7 +576,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 text(format!("{} of {} companions", list.len(), cs.len()))
                     .style(crate::appearance::paint(MUTED)),
                 horizontal_space(),
-                button("Compare builds")
+                button(crate::typography::button_text("Compare builds"))
                     .padding([7, 11])
                     .style(button::primary)
                     .on_press_maybe((choices(data).len() > 1).then_some(C(Compare(None)))),
@@ -610,11 +632,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
             for &i in chunk {
                 let c = &cs[i];
                 let a = active(c);
-                let w = if val(a, "weapon").is_empty() {
-                    val(c, "weapon")
-                } else {
-                    val(a, "weapon")
-                };
+                let w = current_weapon(c);
                 let mut foot = row![
                     btn("Profile", Open(i)),
                     link(
@@ -656,7 +674,9 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                     ))
                     .style(crate::appearance::paint(MUTED))
                     .size(14),
-                    text(show(w)).size(15).style(crate::appearance::paint(SAGE))
+                    text(show(&w).to_owned())
+                        .size(15)
+                        .style(crate::appearance::paint(SAGE))
                 ]
                 .width(Fill)
                 .spacing(4);
@@ -779,7 +799,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
             .align_y(Alignment::Center)
             .spacing(18),
             row![
-                info("Current weapon", val(c, "weapon")),
+                info("Current weapon", &current_weapon(c)),
                 info("Rapport", val(c, "rapport")),
                 info("Quest progression", val(c, "questProgress")),
                 info("Keepsake", val(c, "keepsake"))
@@ -792,7 +812,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
         }
         let mut body = column![
             row![
-                link("Back to roster", Roster),
+                btn("Back to roster", Roster),
                 horizontal_space(),
                 link(
                     if c["favorite"] == true {
@@ -846,7 +866,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 .align_y(Alignment::Center)
                 .spacing(8),
                 row![
-                    text(show(val(b, "weapon")))
+                    text(show(&pair(b)).to_owned())
                         .style(crate::appearance::paint(tone(val(b, "weaponQuality")))),
                     text(show(val(b, "status"))).style(crate::appearance::paint(MUTED)),
                     text(format!(
@@ -946,7 +966,10 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 record = record.push(text(note))
             }
             if let Some(i) = tests.iter().position(|x| std::ptr::eq(t, x)) {
-                record = record.push(button("View in journal").on_press(Msg::ViewCompanionTest(i)))
+                record = record.push(
+                    button(crate::typography::button_text("View in journal"))
+                        .on_press(Msg::ViewCompanionTest(i)),
+                )
             }
             body = body.push(card(record))
         }
@@ -990,7 +1013,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
         };
         column![
             row![
-                link("Back", Cancel),
+                btn("Back", Cancel),
                 text("Compare builds")
                     .style(crate::appearance::paint(GOLD))
                     .size(22)

@@ -1089,13 +1089,14 @@ checksum = "0b5343afd4a8365a643ac588dab4cf234a190c7f6c88c9f6dd6ffe00837661b7"
 
 [[package]]
 name = "eso-command-center-native"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.7"
 dependencies = [
  "base64",
  "chrono",
  "chrono-tz",
  "dirs 6.0.0",
  "ego-tree",
+ "flate2",
  "iced",
  "iced_core",
  "iced_graphics",
@@ -1112,6 +1113,7 @@ dependencies = [
  "sha2",
  "tiny-skia",
  "unicode-segmentation",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

@@ -6,7 +6,7 @@ use std::path::Path;
 fn field<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
 }
-fn parse_doc(v: &Value) -> Result<Doc, String> {
+pub(super) fn parse_doc(v: &Value) -> Result<Doc, String> {
     if !v["nativeDoc"].is_null() {
         return serde_json::from_value(v["nativeDoc"].clone())
             .map_err(|e| format!("Invalid saved document. {e}"));
@@ -31,6 +31,7 @@ fn note(v: &Value) -> Result<Note, String> {
         return Err("Invalid note record".into());
     }
     Ok(Note {
+        folder: field(v, "folder").into(),
         attachments: v["attachments"].as_array().cloned().unwrap_or_default(),
         original: v.clone(),
         title: field(v, "title").into(),
@@ -76,6 +77,9 @@ fn encode(n: &Note) -> Result<Value, String> {
     if new {
         v = json!({"type":"General Note","createdAt":chrono::Utc::now().to_rfc3339(),"attachments":[]})
     }
+    if field(&v, "folder") != n.folder {
+        v["folder"] = json!(n.folder);
+    }
     if !n.attachments.is_empty() || v["attachments"].is_array() {
         v["attachments"] = json!(n.attachments)
     }
@@ -118,6 +122,7 @@ fn encode(n: &Note) -> Result<Value, String> {
 impl Editor {
     fn empty_page(&self) -> bool {
         self.native
+            && self.note().folder.is_empty()
             && self.note().attachments.is_empty()
             && self.book.notes.len() == 1
             && self.note().original.is_null()
@@ -137,6 +142,7 @@ impl Editor {
     pub(crate) fn workspace(v: &Value, dir: PathBuf) -> Result<Self, String> {
         let b = book(&v["notes"], field(v, "nativeActiveNote"))?;
         let mut ed = Self::build(dir, b, "Notes  ·  Autosave on".into(), false, None, true);
+        ed.load_extras(v)?;
         if ed.note().archived {
             ed.filter = "Archived".into()
         }
@@ -164,6 +170,7 @@ impl Editor {
                 .collect::<Result<Vec<_>, _>>()?
         };
         let mut next = r.data.clone();
+        self.write_extras(&mut next, &list)?;
         if next["notes"].as_array() != Some(&list) {
             next["nativePreviousNotes"] = next["notes"]
                 .as_array()
@@ -188,6 +195,7 @@ impl Editor {
         for (n, raw) in self.book.notes.iter_mut().zip(list) {
             n.original = raw
         }
+        self.extra.versions = next_versions(&r.data);
         self.dirty = false;
         self.status = "Saved in Command Center".into();
         Ok(())
@@ -205,6 +213,7 @@ impl Editor {
             )?
         }
         self.book = book(&v["nativePreviousNotes"], "")?;
+        self.extra.tabs.clear();
         self.activate();
         self.query.clear();
         self.filter = "All notes".into();
@@ -237,7 +246,9 @@ impl Editor {
                 let old = block.image.clone();
                 if !ids.contains_key(&old) {
                     let source = store::imgpath(dir, &old);
-                    if source.is_symlink() || dir.join("images").is_symlink() {
+                    if crate::platform::is_link(&source)
+                        || crate::platform::is_link(&dir.join("images"))
+                    {
                         return Err("Expected a local notebook image".into());
                     }
                     ids.insert(old.clone(), store::add_image(&self.dir, &source)?);
@@ -277,6 +288,11 @@ impl crate::App {
         true
     }
     pub(crate) fn note_action(&mut self, m: Msg) -> Task<crate::Msg> {
+        if let Msg::Extra(extra::Action::Follow(ref key)) = m {
+            if !key.starts_with("note/") {
+                return self.follow_record(key);
+            }
+        }
         let Some(e) = &mut self.editor else {
             return Task::none();
         };

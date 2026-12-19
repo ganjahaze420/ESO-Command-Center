@@ -903,10 +903,12 @@ mod tests {
     }
     #[test]
     fn screens() {
-        use iced::{Font, Pixels, Rectangle, Renderer, Size};
+        use iced::{Pixels, Rectangle, Renderer, Size};
         let (mut app, dir) = fresh();
-        let mut renderer =
-            Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+        let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+            crate::typography::test_font(),
+            Pixels(16.),
+        ));
         for (screen, actions) in [
             ("ledger", vec![]),
             ("income", vec![Start("income"), amount("3500")]),

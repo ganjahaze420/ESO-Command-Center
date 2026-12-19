@@ -8,7 +8,7 @@ use iced::widget::{column, horizontal_rule, pick_list, text_editor, Row};
 use Msg::Player as P;
 
 fn primary(t: &'static str, a: Action) -> El<'static> {
-    button(text(t).size(14))
+    button(crate::typography::button_text(t).size(15))
         .padding([8, 12])
         .on_press(P(a))
         .into()
@@ -17,7 +17,7 @@ fn link(t: &'static str, a: Action) -> El<'static> {
     if matches!(t, "Edit" | "Delete" | "Duplicate" | "Set active") {
         return card_action(t, P(a));
     }
-    button(text(t).size(14))
+    button(crate::typography::button_text(t).size(15))
         .style(button::text)
         .on_press(P(a))
         .into()
@@ -238,7 +238,7 @@ fn equipment(b: &Value, i: usize, edit: bool) -> El<'_> {
     let slot = &b[key][j];
     let q = val(slot, "quality");
     let name = if weapons {
-        format!("Weapon {}", j + 1)
+        format!("Bar {} • Main hand", j + 1)
     } else {
         SLOTS[i].into()
     };
@@ -267,15 +267,56 @@ fn equipment(b: &Value, i: usize, edit: bool) -> El<'_> {
     } else {
         body = body.push(quality)
     }
-    card(
-        body.push(f("set", "Set", &[])).push(
-            row![
-                f("trait", "Trait", &[]),
-                f("enchantment", "Enchantment", &[])
-            ]
-            .spacing(10),
-        ),
-    )
+    body = body.push(f("set", "Set", &[])).push(
+        row![
+            f("trait", "Trait", &[]),
+            f("enchantment", "Enchantment", &[])
+        ]
+        .spacing(10),
+    );
+    let first = val(slot, "type");
+    let second = val(&slot["offHand"], "type");
+    let types = &crate::companions::ONE_HAND;
+    if weapons && types.contains(&first) && (edit || types.contains(&second)) {
+        let g = |k: &str, t, opts: &[&str]| {
+            field(b, format!("/weapons/{j}/offHand/{k}"), t, opts, edit)
+        };
+        body = body
+            .push(horizontal_rule(1))
+            .push(label("Off hand (optional)"))
+            .push(
+                row![
+                    g("type", "Weapon 2", types),
+                    g("quality", "Quality", &QUALITY)
+                ]
+                .spacing(10),
+            )
+            .push(g("set", "Set", &[]))
+            .push(
+                row![
+                    g("trait", "Trait", &[]),
+                    g("enchantment", "Enchantment", &[])
+                ]
+                .spacing(10),
+            );
+        if types.contains(&second) && ![first, second].contains(&"Shield") {
+            let bonus = |w: &str| match w {
+                "Sword" => "Weapon and Spell Damage",
+                "Dagger" => "Critical Chance",
+                "Axe" => "Critical Damage",
+                _ => "Offensive Penetration",
+            };
+            body = body.push(
+                text(format!(
+                    "Twin Blade and Blunt (if learned)\n{first} · {}\n{second} · {}",
+                    bonus(first),
+                    bonus(second)
+                ))
+                .size(14),
+            );
+        }
+    }
+    card(body)
 }
 fn skills(b: &Value, bar: usize, edit: bool) -> El<'_> {
     let mut list = column![label(if bar == 0 {
@@ -393,6 +434,23 @@ impl App {
         let st = &self.player;
         let b = &st.draft;
         let v = &self.reference.data;
+        if st.leave.is_some() {
+            return card(
+                column![
+                    text("Discard unsaved build changes?").size(22),
+                    text("Leaving this editor will lose your unsaved gear, skills and notes."),
+                    row![
+                        primary("Keep editing", Keep),
+                        button(crate::typography::button_text("Discard changes"))
+                            .style(button::danger)
+                            .padding(9)
+                            .on_press(P(Discard))
+                    ]
+                    .spacing(12)
+                ]
+                .spacing(14),
+            );
+        }
         if st.page == Page::Library {
             return self.library();
         }
@@ -404,8 +462,8 @@ horizontal_rule(1),
 text(format!("Player tests to delete     {tests}\nAttachment references to remove     {files}")).style(crate::appearance::paint(iced::color!(0xf0a29a))),
 text(format!("Companion tests to keep     {kept}")).style(crate::appearance::paint(SAGE)),
 text("These companion tests keep their results. Their link to this build and its saved player build snapshot will be cleared."),
-text("Original Tauri files stay untouched. You can undo this in Settings only until the next workspace save.").size(15).style(crate::appearance::paint(MUTED)),
-row![primary("Cancel",Cancel),horizontal_space(),button("Delete build and linked tests").style(button::danger).padding(10).on_press(P(Delete(st.selected.clone())))].align_y(Alignment::Center)].spacing(16));
+text("Original files stay untouched. You can undo this in Settings only until the next workspace save.").size(15).style(crate::appearance::paint(MUTED)),
+row![primary("Cancel",Cancel),horizontal_space(),button(crate::typography::button_text("Delete build and linked tests")).style(button::danger).padding(10).on_press(P(Delete(st.selected.clone())))].align_y(Alignment::Center)].spacing(16));
         }
         let edit = st.page == Page::Editor;
         let mut body = Column::new().spacing(14);
@@ -416,7 +474,7 @@ row![primary("Cancel",Cancel),horizontal_space(),button("Delete build and linked
                         .size(22)
                         .style(crate::appearance::paint(SAGE)),
                     horizontal_space(),
-                    link("Cancel", Cancel),
+                    primary("Cancel", Cancel),
                     primary("Save build", Save)
                 ]
                 .spacing(10)
@@ -533,7 +591,7 @@ row![primary("Cancel",Cancel),horizontal_space(),button("Delete build and linked
         }
         if edit && st.tab != 0 {
             body = body.push(row![
-                link("Cancel", Cancel),
+                primary("Cancel", Cancel),
                 horizontal_space(),
                 primary("Save build", Save)
             ])

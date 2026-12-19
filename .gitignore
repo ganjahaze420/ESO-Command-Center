@@ -1,0 +1,37 @@
+/target/
+/dist/
+/build/
+*.deb
+*.rpm
+*.AppImage
+*.exe
+*.dll
+*.zip
+*.tar.gz
+*.log
+*.bak
+*.tmp
+*.part
+*.pem
+*.key
+*.pfx
+.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+# Local application data and recovery copies
+*.json
+!assets/*.json
+notes-v1/
+journal-v1/
+attachments/
+workspace.lock
+*.sqlite*
+*.db
+# Generated test screenshots and audio
+/*.png
+/*.pcm
+/*.wav

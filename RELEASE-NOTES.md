@@ -1,3 +1,68 @@
+# ESO Command Center 1.0.0-beta.6
+
+Create a backup before installing. Close the previous version and open Notes.
+
+- **Category** offers 13 defaults plus every category already used in your notes. Pick **+ New category** to create and apply your own. Custom names stay in the list while at least one note uses them.
+- In the sidebar, **All categories** and **All folders** filter the note list independently. Combine these with search and status. New notes inherit the selected category and folder. Choosing a parent folder includes its subfolders.
+- **Move…** shows the current location and destination. Choose an existing folder or type a name to create one inside the selected location. Choose **No folder** for the top level. Empty folders disappear automatically. Cancel leaves the note untouched.
+- **Export** opens one dialog with PDF, Markdown, plain text, HTML and a separate print option. Cancel returns to the editor.
+- **Full-screen writing** remembers the window size and maximized state. Exit focus, Escape and F11 request a return to the previous window. F11 also requests windowed mode outside focus.
+
+Please test focus mode once from a window you have resized and once from a maximized window. Verify the title bar comes back after each exit and that the note still contains your latest edits.
+
+# ESO Command Center 1.0.0-beta.5
+
+Create a backup before upgrading. Close the previous version before launching this one. The window title now reads **ESO Command Center** on Linux and Windows. The compass has transparent edges. The backup screen refers to ZIP backups without naming the earlier prototype. Existing backup support and workspace locations are unchanged.
+
+## Try the new Notes tools
+
+- Open **Notes → Tools**. Move a note into a folder such as Builds/Tanks. Open another note and switch tabs. Six tabs can stay open during the editing session.
+- Choose Templates for a built-in layout or save a reusable layout from a note. Templates omit pictures and attachments.
+- Choose Internal links to connect notes, builds, companions, achievements and journal entries. Ctrl-click an internal link in the visual editor to follow it.
+- Use Contents to fold sections and jump between headings. Try Indent and Outdent on numbered lists. Check off list items to update the percentage.
+- Use Find to highlight matches, move backward and forward, or open Results. Spelling uses a bundled US English word list and a personal dictionary. Shortcuts lets you remap nine Ctrl commands. Statistics includes reading time.
+- Drag files onto the editor to choose between attaching them and inserting supported pictures. Full-screen writing hides other controls. Press Escape or click Exit focus to return.
+- Version history can restore text, formatting and title. It keeps up to ten versions per note within a shared 4 MiB limit. It does not restore attachment files. Previous versions are local and excluded from portable backups. Clearing recovery history removes them.
+- Print sends a note to the system default printer. Choose a local printer for offline use. PDF export uses image-based US Letter pages, so text cannot be selected or searched. Inline pictures are included. Separate attachments are excluded. Print jobs are limited to 100 pages.
+
+Test with a spare note before relying on the new features. The Windows build is cross-compiled. Please check printing on each platform with a non-sensitive sample.
+
+# ESO Command Center 1.0.0-beta.4
+
+Buttons now use an embedded semibold (600) face with a consistent 20-pixel line height. Compact button labels use 15 pixels and standard labels use 16. Body text keeps the medium (500) weight introduced in Beta 3. The change applies across all seven themes and needs no setup or font installation.
+
+In Economy, Set starting balances and Edit starting balances use the primary button color. Reset economy tracker and the final Reset entire economy action use red with white lettering. The confirmation step and ledger calculations are unchanged.
+
+In Notes, choose Checklist or Numbered on the toolbar. Click the bracket beside an item to toggle it. Enter continues a list. Enter on a blank item ends it. A regression test covers numbering, continuing a checked line with an unchecked item, and ending a list.
+
+Create a backup before upgrading. To review the reset confirmation safely, choose Reset economy tracker and then Cancel. The Windows preview has been cross-compiled and needs a Windows runtime test.
+
+# ESO Command Center 1.0.0-beta.3
+
+This private build increases the default text weight from regular (400) to medium (500) across all seven themes. It includes local fonts for the interface, headings and Notes. Bold and italic formatting remain available. The theme colors, saved data and companion logic are unchanged.
+
+Try your most-used theme at normal display scaling. Check the sidebar, small labels, long task names, gear descriptions and checklists. Switch to Eastmarch, then back. The text should keep the same weight. In Notes, compare normal and bold text and try italic and monospace. Switching themes or restarting requires no extra setup.
+
+Create a private backup before upgrading. The Windows preview is unsigned and requires Windows testing.
+
+# ESO Command Center 1.0.0-beta.2
+
+Private test build for Linux Mint x86-64 and Windows x64. Create a private ZIP backup before updating. Close the current app before launching the new version. Keep the earlier backup if you plan to go back to Beta 1. An older editor may omit new equipment fields.
+
+## What to test
+
+1. Give one companion a Sword and Shield and another build a staff. Switch the active build. Check the roster, profile and comparison. The profile weapon is a fallback when no build is active.
+2. Add an optional second weapon to a custom companion test. Save, reopen and check the quality color. Empty secondary fields should stay out of the saved details.
+3. In Player builds, try a different main and off hand on each bar. Each off hand has its own type, quality, trait, set and enchantment. With two melee weapons the app shows Twin Blade and Blunt passive categories. These hints assume the passive is learned. They do not estimate attack damage. Switching to a two-handed weapon and saving clears incompatible off-hand details.
+4. Leave a player build mid-edit. Try Keep editing, then Discard changes. Check that saved data remains intact.
+5. Try Checklist and Numbered on the Notes toolbar. Click a checkbox twice. Close and reopen the note.
+6. Check two of three independent milestones. Nearly done begins at exactly two thirds and excludes finished trackers. The larger of the manual and milestone fractions drives independent progress. Linked mode counts checked milestones toward the numeric target.
+7. Look for Navigation in the sidebar and the new Cancel, Back and All tests buttons.
+
+## Storage
+
+This build adds stricter file handling, safer retries and lower memory use in recovery serialization. Backups and local saves are still unencrypted. Import trusted backups only. See [the review](docs/ESO-Beta-2-Audit.md).
+
 # ESO Command Center · Beta 1
 
 **1.0.0-beta.1 · Private testing · Linux x86-64 and Windows x64**

@@ -97,11 +97,11 @@ pub fn check() -> Result<(), Box<dyn std::error::Error>> {
         std::process::id(),
         chrono::Utc::now().timestamp_micros()
     ));
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     use std::os::unix::fs::DirBuilderExt;
     #[cfg(windows)]
     std::fs::create_dir(&root)?;
-    #[cfg(target_os = "linux")]
+    #[cfg(unix)]
     std::fs::DirBuilder::new().mode(0o700).create(&root)?;
     let path = root.join("workspace-v1.json");
     let data = crate::setup::fresh();

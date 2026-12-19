@@ -1,4 +1,4 @@
-// Native workspace files never point to the Tauri save.
+// Native workspace files never point to the original save.
 use crate::data::{bounded, parse, Reference, WORK_LIMIT};
 use serde_json::Value;
 use std::{
@@ -122,8 +122,7 @@ fn read(p: &Path) -> Result<Value> {
     checked(&bounded(p, WORK_LIMIT * 2).map_err(err)?)
 }
 pub(crate) fn atomic(p: &Path, bytes: &[u8]) -> Result<()> {
-    let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
-    let mut f = crate::platform::create(&tmp).map_err(err)?;
+    let (tmp, mut f) = crate::data::temporary(p).map_err(err)?;
     let result = f
         .write_all(bytes)
         .and_then(|_| f.sync_all())
@@ -189,7 +188,7 @@ impl Store {
     }
     pub fn create(&mut self, r: &mut Reference) -> Result<()> {
         if self.blocked || self.native || r.origin == "Prototype starter records" {
-            return Err("Load your Tauri save before creating a workspace.".into());
+            return Err("Load your original save before creating a workspace.".into());
         }
         let _lock = self.lock()?;
         if self.path.try_exists().map_err(err)? || self.backup().try_exists().map_err(err)? {

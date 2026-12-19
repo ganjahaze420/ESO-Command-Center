@@ -45,6 +45,8 @@ pub enum Action {
     Note(usize, text_editor::Action),
     Save,
     Cancel,
+    Keep,
+    Discard,
     Activate(String),
     Duplicate(String),
     Ask(String),
@@ -63,6 +65,7 @@ pub enum Page {
 #[derive(Default)]
 pub struct State {
     pub page: Page,
+    pub leave: Option<Box<Msg>>,
     pub tab: usize,
     pub draft: Value,
     pub selected: String,
@@ -164,6 +167,19 @@ fn prepare(mut b: Value) -> Result<Value> {
             if key == "weapons" && e["type"].is_null() {
                 e["type"] = json!(val(e, "weapon"))
             }
+            if key == "weapons" {
+                if e["offHand"].is_null() {
+                    e["offHand"] = json!({});
+                }
+                if !e["offHand"].is_object() {
+                    return Err("Invalid off-hand data".into());
+                }
+                for k in ["type", "trait", "quality", "enchantment", "set"] {
+                    if e["offHand"][k].is_null() {
+                        e["offHand"][k] = json!("");
+                    }
+                }
+            }
             for field in [
                 "set",
                 "quality",
@@ -200,9 +216,11 @@ fn prepare(mut b: Value) -> Result<Value> {
 pub fn sets(b: &Value) -> String {
     let mut unique = vec![];
     for slot in rows(b, "armor").iter().chain(rows(b, "weapons")) {
-        let set = val(slot, "set").trim();
-        if !set.is_empty() && !unique.contains(&set) {
-            unique.push(set)
+        for item in [slot, &slot["offHand"]] {
+            let set = val(item, "set").trim();
+            if !set.is_empty() && !unique.contains(&set) {
+                unique.push(set)
+            }
         }
     }
     if unique.is_empty() {
@@ -385,6 +403,15 @@ impl App {
         let msg = match a {
             Save if state.page == Page::Editor => {
                 let mut b = state.draft.clone();
+                for w in b["weapons"].as_array_mut().ok_or("Invalid weapon slots")? {
+                    if !crate::companions::ONE_HAND.contains(&val(w, "type"))
+                        || !crate::companions::ONE_HAND.contains(&val(&w["offHand"], "type"))
+                    {
+                        if let Some(m) = w.as_object_mut() {
+                            m.remove("offHand");
+                        }
+                    }
+                }
                 let name = val(&b, "name").trim().to_owned();
                 if name.is_empty() {
                     state.tab = 0;

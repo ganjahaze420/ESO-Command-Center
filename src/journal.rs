@@ -64,7 +64,12 @@ pub const CONDITIONS: &[(&str, &str)] = &[
 ];
 pub const CONFIG: &[(&str, &str)] = &[
     ("weaponType", "Weapon type"),
-    ("weaponDetails", "Weapon trait and quality"),
+    ("weaponTrait", "Weapon trait"),
+    ("weaponQuality", "Weapon quality"),
+    ("weapon2", "Weapon 2 (optional)"),
+    ("weapon2Trait", "Weapon 2 trait"),
+    ("weapon2Quality", "Weapon 2 quality"),
+    ("weaponDetails", "Earlier weapon details"),
     ("armorDetails", "Armor and jewelry"),
     ("skills", "Skills"),
     ("otherDetails", "Other details"),
@@ -289,6 +294,9 @@ impl State {
         }
         self.validate(4)?;
         let mut v = self.draft.clone();
+        if self.comp {
+            crate::companions::clean_pair(&mut v["customCompanionConfig"], "weaponType");
+        }
         if val(&v["id"]).is_empty() {
             v["id"] = json!(format!("test_{}", stamp()))
         }
@@ -689,6 +697,14 @@ mod tests {
             [
                 Step(3),
                 Set("conditions", "difficulty", "Veteran".into()),
+                Set("customCompanionConfig", "weaponType", "Sword".into()),
+                Set("customCompanionConfig", "weapon2", "Shield".into()),
+                Set("customCompanionConfig", "weapon2Trait", "Bolstered".into()),
+                Set(
+                    "customCompanionConfig",
+                    "weapon2Quality",
+                    "Legendary".into(),
+                ),
                 Step(4),
                 Save,
             ],
@@ -696,6 +712,9 @@ mod tests {
         assert_eq!(a.journal.step, 0);
         let old = a.reference.data["companionTests"][0].clone();
         assert_eq!(old["companionBuildSnapshot"]["weapon"], "Ice Staff");
+        assert_eq!(old["customCompanionConfig"]["weapon2"], "Shield");
+        assert_eq!(old["customCompanionConfig"]["weapon2Quality"], "Legendary");
+        assert_eq!(old["customCompanionConfig"]["weapon2Trait"], "Bolstered");
         assert_eq!(old["survivability"], "14200");
         assert_eq!(old["customMeasurements"][0]["unit"], "%");
         let mut v = a.reference.data.clone();
@@ -843,10 +862,12 @@ mod tests {
     }
     #[test]
     fn journal_screens() {
-        use iced::{Font, Pixels, Rectangle, Renderer, Size};
+        use iced::{Pixels, Rectangle, Renderer, Size};
         let (mut app, dir) = fresh();
-        let mut renderer =
-            Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+        let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+            crate::typography::test_font(),
+            Pixels(16.),
+        ));
         start(&mut app);
         for (screen, actions) in [
             ("measurements", vec![]),

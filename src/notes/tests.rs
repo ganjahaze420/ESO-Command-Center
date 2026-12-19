@@ -1,5 +1,5 @@
 use super::*;
-use iced::{Font, Pixels, Rectangle, Renderer};
+use iced::{Pixels, Rectangle, Renderer};
 fn fresh() -> Editor {
     Editor::open(std::env::temp_dir().join(format!("eso8-{}", store::id())))
 }
@@ -140,8 +140,10 @@ fn draft_and_delete() {
 #[test]
 fn render_editor() {
     let mut app = fresh();
-    let mut renderer =
-        Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+    let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+        crate::typography::test_font(),
+        Pixels(16.),
+    ));
     for (w, h) in [(1360, 870), (1000, 690)] {
         let size = Size::new(w as f32, h as f32);
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
@@ -222,9 +224,9 @@ fn render_editor() {
                     &[
                         Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
                         Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
-                        key("b", Modifiers::CTRL),
+                        key("b", Modifiers::COMMAND),
                         key("雪", Modifiers::empty()),
-                        key("v", Modifiers::CTRL),
+                        key("v", Modifiers::COMMAND),
                         Event::Mouse(mouse::Event::WheelScrolled {
                             delta: mouse::ScrollDelta::Lines { x: 0., y: -3. },
                         }),
@@ -379,9 +381,13 @@ fn mouse_word_paragraph_and_shift() {
     };
     let a = fresh();
     let frame = Frame::new(Doc::plain("Frost staff\nSecond row"));
-    let mut renderer =
-        Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+    let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+        crate::typography::test_font(),
+        Pixels(16.),
+    ));
     let sheet: Element<Msg> = Element::new(paper::Paper {
+        folds: &a.extra.folds,
+        keys: a.shortcuts(),
         light: false,
         find: "",
         frame: &frame,
@@ -567,20 +573,31 @@ fn import_lab_without_changing_original() {
 #[test]
 fn integrated_screens() {
     let (mut app, d) = workspace();
-    let mut renderer =
-        Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+    let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+        crate::typography::test_font(),
+        Pixels(16.),
+    ));
     for (i, (w, h)) in [
         (1440, 900),
         (900, 660),
         (1912, 1010),
         (1000, 690),
         (1300, 700),
+        (910, 660),
+        (1366, 768),
+        (930, 675),
+        (920, 660),
+        (925, 680),
+        (935, 675),
     ]
     .into_iter()
     .enumerate()
     {
         let _ = app.update(crate::Msg::WindowWidth(w as f32));
         app.editor.as_mut().unwrap().side = w >= 1000;
+        if i >= 5 {
+            act(&mut app, Tools([5, 10, 7, 6, 3, 17][i - 5]));
+        }
         if i == 0 {
             act(&mut app, Span(0, 5));
             act(&mut app, Fmt(Format::Highlight(2)));
@@ -691,4 +708,184 @@ fn uncheck_note_item_sound() {
     act(&mut app, Msg::Check(i));
     assert_eq!(crate::sounds::take(), [crate::sounds::Cue::Undo]);
     fs::remove_dir_all(dir).unwrap()
+}
+
+#[test]
+fn continue_lists_and_leave_on_empty_line() {
+    for (kind, next) in [(5, 5), (6, 6), (7, 6)] {
+        let mut f = Frame::new(Doc::plain(""));
+        f.format(Format::Kind(kind));
+        f.insert("First");
+        f.insert("\n");
+        assert_eq!(f.doc.block(f.cursor).kind, next);
+        f.insert("Second");
+        if kind == 5 {
+            let md = formats::export(&f.doc, "md");
+            assert!(md.contains("1. First") && md.contains("2. Second"), "{md}");
+        }
+        f.insert("\n");
+        f.insert("\n");
+        assert_eq!(f.doc.block(f.cursor).kind, 0);
+    }
+}
+
+#[test]
+fn notebook_features_roundtrip() {
+    use extra::Action as A;
+    let (mut a, d) = workspace();
+    act(&mut a, Extra(A::Input("Routes".into())));
+    act(&mut a, Extra(A::Move));
+    act(&mut a, Tools(6));
+    act(&mut a, Extra(A::Destination("Routes".into())));
+    act(&mut a, Extra(A::Input("Ice".into())));
+    act(&mut a, Extra(A::Move));
+    act(&mut a, Extra(A::Input("Trial".into())));
+    act(&mut a, Extra(A::Template));
+    act(&mut a, Extra(A::AddWord("Frostbrew".into())));
+    act(&mut a, Extra(A::Bind(1, "d".into())));
+    act(&mut a, Save);
+    act(&mut a, Field(0, "New title".into()));
+    act(&mut a, Tools(11));
+    assert_eq!(a.reference.data["notes"][0]["title"], "New title");
+    act(&mut a, Extra(A::Restore(0)));
+    assert_eq!(
+        a.reference.data["notes"][0]["title"],
+        "Warden · Frost build"
+    );
+    let _ = a.update(crate::Msg::Page(0));
+    let _ = a.update(crate::Msg::Page(12));
+    let e = a.editor.as_ref().unwrap();
+    assert_eq!(e.note().folder, "Routes/Ice");
+    assert_eq!(e.key(1), "d");
+    assert!(extra::command(e.shortcuts(), "s").is_none());
+    assert_eq!(a.reference.data["nativeNotebook"]["words"][0], "frostbrew");
+    act(&mut a, Extra(A::Use("custom/Trial".into())));
+    assert_eq!(a.editor.as_ref().unwrap().note().title, "Trial");
+    act(
+        &mut a,
+        Extra(A::InsertLink("note/n1".into(), "Original".into())),
+    );
+    act(&mut a, Extra(A::Follow("note/n1".into())));
+    let e = a.editor.as_ref().unwrap();
+    assert_eq!(e.book.active, 0);
+    assert_eq!(e.extra.tabs.len(), 2);
+    fs::remove_dir_all(d).unwrap();
+}
+#[test]
+fn drop_and_icon() {
+    use extra::Action as A;
+    let logo = ::image::load_from_memory(crate::ICON).unwrap().to_rgba8();
+    for (x, y) in [(0, 0), (127, 0), (0, 127), (127, 127)] {
+        assert_eq!(logo[(x, y)][3], 0)
+    }
+    assert_eq!(logo[(64, 64)][3], 255);
+    let (mut a, d) = workspace();
+    let p = d.join("icon.png");
+    fs::write(&p, crate::ICON).unwrap();
+    for _ in 0..2 {
+        act(&mut a, Extra(A::Drop(p.clone())));
+    }
+    act(&mut a, Extra(A::AttachDrop(true)));
+    let e = a.editor.as_ref().unwrap();
+    assert_eq!(
+        e.f.doc
+            .rows()
+            .into_iter()
+            .filter(|(_, b)| !b.image.is_empty())
+            .count(),
+        2
+    );
+    let before = e.f.doc.len();
+    fs::write(&p, b"invalid").unwrap();
+    act(&mut a, Extra(A::Drop(p)));
+    act(&mut a, Extra(A::AttachDrop(true)));
+    assert_eq!(a.editor.as_ref().unwrap().f.doc.len(), before);
+    fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn focus_restores_previous_window_and_does_not_toggle_back() {
+    use extra::Action as A;
+    use iced::{futures::StreamExt, window};
+    use iced_runtime::{window::Action as W, Action::Window};
+    let (mut app, d) = workspace();
+    let id = window::Id::unique();
+    let size = Size::new(1110., 710.);
+    let commands = |task: Task<crate::Msg>| {
+        iced::futures::executor::block_on(
+            iced_runtime::task::into_stream(task)
+                .unwrap()
+                .collect::<Vec<_>>(),
+        )
+    };
+    for max in [false, true] {
+        act(&mut app, Tools(5));
+        act(&mut app, Extra(A::Focus));
+        let generation = app.editor.as_ref().unwrap().extra.generation;
+        let enter = commands(app.update(crate::Msg::Notes(Extra(A::BeginFocus(
+            id, size, max, generation,
+        )))));
+        assert!(matches!(&enter[..],[Window(W::ChangeMode(i,window::Mode::Fullscreen))] if *i==id));
+        assert!(app.editor.as_ref().unwrap().focused());
+        let exit = commands(app.update(if max {
+            crate::Msg::RestoreWindow(id)
+        } else {
+            crate::Msg::Notes(Extra(A::ExitFocus))
+        }));
+        assert!(matches!(&exit[0],Window(W::ChangeMode(i,window::Mode::Windowed)) if *i==id));
+        assert!(matches!(&exit[1],Window(W::Maximize(i,b)) if *i==id && *b==max));
+        if !max {
+            assert!(matches!(&exit[2],Window(W::Resize(i,s)) if *i==id && *s==size))
+        }
+        act(&mut app, Extra(A::ExitFocus));
+        assert!(!app.editor.as_ref().unwrap().focused());
+    }
+    let fallback = commands(app.update(crate::Msg::RestoreWindow(id)));
+    assert!(matches!(
+        &fallback[0],
+        Window(W::ChangeMode(_, window::Mode::Windowed))
+    ));
+    fs::remove_dir_all(d).unwrap()
+}
+
+#[test]
+fn category_folder_filtering_and_dialog_cancel() {
+    use extra::Action as A;
+    let (mut app, d) = workspace();
+    let before = app.reference.data.clone();
+    for tool in [6, 17, 3] {
+        act(&mut app, Tools(tool));
+        act(&mut app, Extra(A::Input("ignored".into())));
+        act(&mut app, Tools(0));
+        assert_eq!(app.editor.as_ref().unwrap().tool, 0);
+        assert_eq!(before, app.reference.data);
+    }
+    act(&mut app, Tools(17));
+    act(&mut app, Extra(A::Input("Dungeon plans".into())));
+    act(&mut app, Extra(A::CreateCategory));
+    act(&mut app, Tools(6));
+    act(&mut app, Extra(A::Input("Bad/name".into())));
+    act(&mut app, Extra(A::Move));
+    assert_eq!(app.editor.as_ref().unwrap().tool, 6);
+    act(&mut app, Extra(A::Input("Trials".into())));
+    act(&mut app, Extra(A::Move));
+    act(&mut app, Save);
+    assert_eq!(app.reference.data["notes"][0]["folder"], "Trials");
+    assert_eq!(app.reference.data["notes"][0]["category"], "Dungeon plans");
+    act(&mut app, Extra(A::Category(Some("Dungeon plans".into()))));
+    let e = app.editor.as_ref().unwrap();
+    assert!(e.included(e.note()));
+    assert!(!e.included(&e.book.notes[1]));
+    act(&mut app, Extra(A::Folder(Some(String::new()))));
+    let e = app.editor.as_ref().unwrap();
+    assert!(!e.included(e.note()));
+    act(&mut app, Extra(A::Folder(Some("Trials".into()))));
+    act(&mut app, New);
+    let e = app.editor.as_ref().unwrap();
+    assert_eq!(e.note().folder, "Trials");
+    assert_eq!(e.note().category, "Dungeon plans");
+    act(&mut app, Extra(A::ResetFilters));
+    let e = app.editor.as_ref().unwrap();
+    assert!(e.book.notes.iter().all(|n| e.included(n)));
+    fs::remove_dir_all(d).unwrap()
 }

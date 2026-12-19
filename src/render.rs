@@ -1,5 +1,5 @@
 use super::*;
-use iced::{Font, Pixels, Rectangle, Renderer, Size};
+use iced::{Pixels, Rectangle, Renderer, Size};
 #[test]
 fn screens() {
     let mut app = App::default();
@@ -16,8 +16,10 @@ fn screens() {
     };
     app.planner = Planner::default();
     app.error.clear();
-    let mut renderer =
-        Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+    let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+        crate::typography::test_font(),
+        Pixels(16.),
+    ));
     for (w, h) in [(1440, 900), (900, 660), (1912, 1010), (1748, 900)] {
         app.backups = Default::default();
         let size = Size::new(w as f32, h as f32);
@@ -345,6 +347,9 @@ fn companion_lifecycle() {
         Field("/armor/9/quality".into(), "Legendary".into()),
         Field("/armor/9/trait".into(), "Vigorous".into()),
         Field("/skills/5".into(), "Frost".into()),
+        Field("weapon".into(), "Dagger".into()),
+        Field("weapon2".into(), "Mace".into()),
+        Field("weapon2Quality".into(), "Epic".into()),
         Save,
         Duplicate(0),
         Activate(1),
@@ -366,6 +371,8 @@ fn companion_lifecycle() {
     assert_ne!(b["id"], "b4");
     assert_eq!(b["status"], "Experimental");
     assert_eq!(b["skills"][5], "Frost");
+    assert_eq!(companions::current_weapon(c), "Dagger + Mace");
+    assert_eq!(b["weapon2Quality"], "Epic");
     assert_eq!(b["armor"][0]["unknown"], 42);
     assert_eq!(b["armor"][9]["quality"], "Legendary");
     assert_eq!(v["companionTests"], demo_party()["companionTests"]);
@@ -552,6 +559,26 @@ fn player_delete_warning_cancel_commit_restore() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 #[test]
+fn player_navigation_guard() {
+    use player::Action::*;
+    let (mut a, dir) = isolated("guard");
+    a.setup = None;
+    a.store.start(&mut a.reference, demo_builds()).unwrap();
+    let _ = a.update(Msg::Page(7));
+    let _ = a.update(Msg::Player(New));
+    let _ = a.update(Msg::Player(Change("/name".into(), "My draft".into())));
+    let _ = a.update(Msg::Page(0));
+    assert_eq!(a.page, 7);
+    assert!(a.player.leave.is_some());
+    let _ = a.update(Msg::Player(Keep));
+    assert_eq!(a.player.draft["name"], "My draft");
+    let _ = a.update(Msg::Page(8));
+    let _ = a.update(Msg::Player(Discard));
+    assert_eq!(a.page, 8);
+    assert!(a.player.draft.is_null());
+    let _ = std::fs::remove_dir_all(dir);
+}
+#[test]
 fn player_build_lifecycle() {
     use player::Action::*;
     let (mut a, dir) = isolated("pbuild");
@@ -573,6 +600,9 @@ fn player_build_lifecycle() {
         ("/name", "Dusk"),
         ("/characterId", "a"),
         ("/armor/9/quality", "Mythic"),
+        ("/weapons/0/type", "Axe"),
+        ("/weapons/0/offHand/type", "Dagger"),
+        ("/weapons/0/offHand/quality", "Epic"),
         ("/weapons/1/type", "Bow"),
         ("/skills/11", "Dawnbreaker"),
     ] {
@@ -581,6 +611,7 @@ fn player_build_lifecycle() {
     run(&mut a, Save);
     let key = a.player.selected.clone();
     assert_eq!(a.reference.data["characters"][0]["activeBuildId"], "heal");
+    assert_eq!(a.player.draft["weapons"][0]["offHand"]["type"], "Dagger");
     assert_eq!(a.player.draft["skills"][11], "Dawnbreaker");
     assert_eq!(a.player.draft["armor"][9]["quality"], "Mythic");
     assert_eq!(a.player.draft["weapons"][1]["type"], "Bow");
@@ -785,8 +816,10 @@ fn roster_pointer_events() {
     let before = demo_party();
     a.store.start(&mut a.reference, before.clone()).unwrap();
     let _ = a.update(Msg::Page(6));
-    let mut renderer =
-        Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+    let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+        crate::typography::test_font(),
+        Pixels(16.),
+    ));
     let mut cache = Default::default();
     let end = Point::new(820., 350.);
     for (point, event) in [

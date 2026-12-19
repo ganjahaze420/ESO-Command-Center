@@ -22,10 +22,17 @@ fn swatches(s: &'static appearance::Scheme) -> El<'static> {
     r.width(Fill).into()
 }
 fn tile(s: &'static appearance::Scheme, active: bool) -> El<'static> {
-    let mut title =
-        row![text(s.name).size(16).color(s.ink), horizontal_space()].align_y(Alignment::Center);
+    let mut title = row![
+        crate::typography::button_text(s.name).color(s.ink),
+        horizontal_space()
+    ]
+    .align_y(Alignment::Center);
     if active {
-        title = title.push(text("Selected").size(12).color(s.accent))
+        title = title.push(
+            crate::typography::button_text("Selected")
+                .size(15)
+                .color(s.accent),
+        )
     }
     button(column![title, swatches(s)].spacing(11))
         .width(Fill)
@@ -51,8 +58,10 @@ fn tile(s: &'static appearance::Scheme, active: bool) -> El<'static> {
 }
 fn buttons() -> El<'static> {
     row![
-        button("Cancel").on_press(P(Cancel)).style(button::text),
-        button("Save preferences")
+        button(crate::typography::button_text("Cancel"))
+            .on_press(P(Cancel))
+            .style(button::text),
+        button(crate::typography::button_text("Save preferences"))
             .padding([9, 13])
             .on_press(P(Save))
     ]
@@ -85,7 +94,9 @@ impl App {
                 row![
                     title("Appearance and preferences"),
                     horizontal_space(),
-                    button("Customize").padding([9, 15]).on_press(P(Edit))
+                    button(crate::typography::button_text("Customize"))
+                        .padding([9, 15])
+                        .on_press(P(Edit))
                 ]
                 .align_y(Alignment::Center),
                 row![
@@ -115,8 +126,8 @@ impl App {
                     title("Discard unsaved preferences?"),
                     text("Leaving now restores your saved appearance and settings."),
                     row![
-                        button("Keep editing").on_press(P(Keep)),
-                        button("Discard changes")
+                        button(crate::typography::button_text("Keep editing")).on_press(P(Keep)),
+                        button(crate::typography::button_text("Discard changes"))
                             .on_press(P(Discard))
                             .style(button::danger)
                     ]
@@ -148,7 +159,7 @@ impl App {
             )
             .push(text("Choose one shortcut location or leave both off. Notes uses its own navigation.").size(14).style(appearance::paint(MUTED)))
             .push(
-                button("Restore original appearance")
+                button(crate::typography::button_text("Restore original appearance"))
                     .style(button::text)
                     .on_press(P(Defaults)),
             );
@@ -206,7 +217,7 @@ impl App {
             "Fantasy effects are generated on this device."
         };
         let preview = |name: &'static str, cue| {
-            button(name)
+            button(crate::typography::button_text(name))
                 .style(button::secondary)
                 .on_press_maybe(active.then_some(P(PreviewSound(cue))))
         };

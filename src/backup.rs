@@ -6,9 +6,11 @@ use crate::{
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+#[cfg(test)]
+use std::fs::File;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs::{self, File},
+    fs,
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::Arc,
@@ -45,7 +47,7 @@ fn load(p: &Path, max: usize) -> Result<Vec<u8>> {
     if p.is_symlink() || !p.is_file() {
         return Err(format!("Missing or unsupported file — {}", p.display()));
     }
-    read(File::open(p).map_err(err)?, max)
+    crate::data::bounded(p, max).map_err(err)
 }
 fn limit(n: &str) -> usize {
     match n {
@@ -141,6 +143,7 @@ fn collect(root: &Path, mut v: Value, planner: Option<&Planner>) -> Result<Files
     // Only transport current notes. Undo remains on the originating computer.
     if let Some(map) = v.as_object_mut() {
         map.remove("nativePreviousNotes");
+        map.remove("nativeNoteVersions");
         map.remove("nativeImportToken");
     }
     if let Some(notes) = v["notes"].as_array_mut() {
@@ -160,7 +163,9 @@ fn collect(root: &Path, mut v: Value, planner: Option<&Planner>) -> Result<Files
         &mut v,
         root,
         |dir, _, ext, path| {
-            if root.join(dir).is_symlink() || root.join(dir).parent().unwrap().is_symlink() {
+            if crate::platform::is_link(&root.join(dir))
+                || crate::platform::is_link(root.join(dir).parent().unwrap())
+            {
                 return Err("Unsupported linked media folder.".into());
             }
             let data = load(&path, 25 * MB)?;
@@ -192,14 +197,23 @@ fn collect(root: &Path, mut v: Value, planner: Option<&Planner>) -> Result<Files
     }
     Ok(out)
 }
+fn outside_workspace(root: &Path, dest: &Path) -> bool {
+    let (Ok(root), Some(parent)) = (
+        root.canonicalize(),
+        dest.parent().and_then(|p| p.canonicalize().ok()),
+    ) else {
+        return false;
+    };
+    #[cfg(windows)]
+    let (root, parent) = (
+        PathBuf::from(root.to_string_lossy().to_lowercase()),
+        PathBuf::from(parent.to_string_lossy().to_lowercase()),
+    );
+    !parent.starts_with(root)
+}
 pub fn export(root: &Path, dest: &Path, v: Value, planner: Option<&Planner>) -> Result<()> {
     let out = collect(root, v, planner)?;
-    let tmp = dest.with_extension(format!(
-        "{}.{}.part",
-        std::process::id(),
-        chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default()
-    ));
-    let mut f = crate::platform::create(&tmp).map_err(err)?;
+    let (tmp, mut f) = crate::data::temporary(dest).map_err(err)?;
     let result = (|| -> Result<()> {
         if planner.is_some() {
             let mut z = ZipWriter::new(&mut f);
@@ -248,16 +262,18 @@ fn legacy(manifest: Value, mut input: Files) -> Result<Files> {
         || m.data_schema_version != 1
         || m.files.len() != input.len()
     {
-        return Err("Unsupported Tauri backup or missing files.".into());
+        return Err("Unsupported older backup or missing files.".into());
     }
     let mut seen = BTreeSet::new();
     for f in m.files {
-        let b = input.get(&f.path).ok_or("Missing file in Tauri backup.")?;
+        let b = input
+            .get(&f.path)
+            .ok_or("A file is missing from this backup.")?;
         if !seen.insert(f.path) || f.size != b.len() as u64 || f.sha256 != hash(b) {
-            return Err("Tauri backup integrity check failed.".into());
+            return Err("Backup integrity check failed.".into());
         }
     }
-    let mut v = checked(&input.remove("app-data.json").ok_or("Missing Tauri data.")?)?;
+    let mut v = checked(&input.remove("app-data.json").ok_or("Missing older data.")?)?;
     let mut output = Files::new();
     for (key, section, base) in [
         ("notes", "notes", "notes-v1"),
@@ -274,15 +290,15 @@ fn legacy(manifest: Value, mut input: Files) -> Result<Files> {
             let owner = files::id(row["id"].as_str().unwrap_or(""))?.to_owned();
             for a in row["attachments"]
                 .as_array_mut()
-                .ok_or("Invalid Tauri attachments.")?
+                .ok_or("Invalid older attachments.")?
             {
                 let id = files::id(a["id"].as_str().unwrap_or(""))?;
                 let ext = files::extension(Path::new(a["name"].as_str().unwrap_or("")))?;
                 let b = input
                     .remove(&format!("attachments/{section}/{owner}/{id}.{ext}"))
-                    .ok_or("Missing or duplicate Tauri attachment.")?;
+                    .ok_or("Missing or duplicate older attachment.")?;
                 if b.is_empty() || a["size"].as_u64() != Some(b.len() as u64) {
-                    return Err("Attachment size differs from Tauri metadata.".into());
+                    return Err("Attachment size differs from older metadata.".into());
                 }
                 let id = format!("b{}", hash(&b));
                 output.insert(format!("{base}/files/{id}.{ext}"), b);
@@ -292,7 +308,7 @@ fn legacy(manifest: Value, mut input: Files) -> Result<Files> {
         }
     }
     if !input.is_empty() {
-        return Err("Unexpected Tauri archive entries.".into());
+        return Err("Unexpected older archive entries.".into());
     }
     output.insert("app-data.json".into(), encode(&v)?);
     Ok(output)
@@ -334,7 +350,10 @@ fn archive(p: &Path) -> Result<Files> {
     if !p.is_file() || p.is_symlink() {
         return Err("Select a regular ZIP file.".into());
     }
-    let f = File::open(p).map_err(err)?;
+    let f = crate::platform::reader(p).map_err(err)?;
+    if !f.metadata().map_err(err)?.is_file() {
+        return Err("Select a regular ZIP file.".into());
+    }
     if f.metadata().map_err(err)?.len() > 530 * MB as u64 {
         return Err("Archive too large.".into());
     }
@@ -344,6 +363,7 @@ fn archive(p: &Path) -> Result<Files> {
     }
     let mut out = Files::new();
     let mut remaining = TOTAL;
+    let mut folded = BTreeSet::new();
     let mut central = z.central_directory_start();
     for i in 0..z.len() {
         let f = z.by_index(i).map_err(err)?;
@@ -357,7 +377,7 @@ fn archive(p: &Path) -> Result<Files> {
             || key.contains("..")
             || key.starts_with('/')
             || key.contains('\\')
-            || out.contains_key(&key)
+            || !folded.insert(key.to_ascii_lowercase())
         {
             return Err("Unsafe or duplicate ZIP entry.".into());
         }
@@ -387,7 +407,7 @@ fn archive(p: &Path) -> Result<Files> {
     }
     let sums: BTreeMap<_, _> = out.iter().map(|(k, b)| (k, hash(b))).collect();
     if out.contains_key("app-data.json") {
-        return Err("Unexpected Tauri entry in native archive.".into());
+        return Err("Unexpected entry in this backup.".into());
     }
     if manifest != json!({"format":"eso-native-1","sha256":sums}) {
         return Err("Backup integrity check failed.".into());
@@ -407,11 +427,13 @@ pub fn prepare(p: &Path, undo: bool) -> Result<Prepared> {
     let mut media = Files::new();
     let mut tauri = false;
     let (mut data, planner) = if undo {
-        let snapshot: Value = serde_json::from_slice(&load(p, 110 * MB)?).map_err(err)?;
-        (
-            snapshot["workspace"].clone(),
-            Some(serde_json::from_value(snapshot["planner"].clone()).map_err(err)?),
-        )
+        #[derive(serde::Deserialize)]
+        struct Recovery {
+            workspace: Value,
+            planner: Planner,
+        }
+        let snapshot: Recovery = serde_json::from_slice(&load(p, 110 * MB)?).map_err(err)?;
+        (snapshot.workspace, Some(snapshot.planner))
     } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")) {
         media = archive(p)?;
         if let Some(bytes) = media.remove("app-data.json") {
@@ -429,6 +451,7 @@ pub fn prepare(p: &Path, undo: bool) -> Result<Prepared> {
     if !undo {
         if let Some(map) = data.as_object_mut() {
             map.remove("nativePreviousNotes");
+            map.remove("nativeNoteVersions");
         }
     }
     validate(&data)?;
@@ -459,7 +482,7 @@ pub fn prepare(p: &Path, undo: bool) -> Result<Prepared> {
         undo,
         reset: false,
         source: if tauri {
-            format!("Tauri v1 ZIP  •  {}", p.display())
+            format!("ZIP backup  •  {}", p.display())
         } else {
             p.display().to_string()
         },
@@ -518,13 +541,14 @@ pub fn install(store: &Store, old: &Value, planner: &Planner, prepared: &Prepare
         if !store.blocked || checked(bytes).is_ok() {
             return Err("Workspace changed. Restart before importing.".into());
         }
-        atomic(
-            &root.join(format!(
-                "unreadable-{}.json",
-                chrono::Utc::now().timestamp_micros()
-            )),
-            bytes,
-        )?;
+        let recovery = root.join(format!("unreadable-{}.json", hash(bytes)));
+        if recovery.try_exists().map_err(err)? {
+            if load(&recovery, 100 * MB)? != *bytes {
+                return Err("Conflicting recovery copy.".into());
+            }
+        } else {
+            atomic(&recovery, bytes)?;
+        }
     }
     if Planner::load(&root.join(PLAN)).map_err(err)? != *planner {
         return Err("Checklist changed. Restart before importing.".into());
@@ -540,16 +564,47 @@ pub fn install(store: &Store, old: &Value, planner: &Planner, prepared: &Prepare
     ));
     validate(&next)?;
     let bytes = encode(&next)?;
+    #[derive(serde::Serialize)]
+    struct Snapshot<'a> {
+        workspace: &'a Value,
+        planner: &'a Planner,
+    }
+    #[derive(serde::Serialize)]
+    struct Transaction<'a> {
+        digest: String,
+        before: Option<Snapshot<'a>>,
+        planner: &'a Option<Planner>,
+    }
     let before = if !prepared.undo && store.native {
         validate(old).map_err(|e| format!("Could not create a usable undo snapshot. {e}"))?;
-        json!({"workspace":old,"planner":planner})
+        Some(Snapshot {
+            workspace: old,
+            planner,
+        })
     } else {
-        Value::Null
+        None
     };
-    if encode(&before)?.len() > 110 * MB {
+    struct Counter(usize);
+    impl Write for Counter {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0 += b.len();
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut size = Counter(0);
+    serde_json::to_writer(&mut size, &before).map_err(err)?;
+    if size.0 > 110 * MB {
         return Err("Recovery snapshot too large.".into());
     }
-    let tx = encode(&json!({"digest":hash(&bytes),"before":before,"planner":prepared.planner}))?;
+    let tx = encode(&Transaction {
+        digest: hash(&bytes),
+        before,
+        planner: &prepared.planner,
+    })?;
+    drop(next);
     if tx.len() > 180 * MB {
         return Err("Recovery data too large.".into());
     }
@@ -575,7 +630,10 @@ pub fn install(store: &Store, old: &Value, planner: &Planner, prepared: &Prepare
         atomic(&store.backup(), current.as_ref().unwrap())?
     }
     atomic(&root.join(PENDING), &tx)?;
+    drop(tx);
+    drop(current);
     atomic(&store.path, &bytes)?;
+    drop(bytes);
     finish(root)
 }
 const SOURCES: [(&str, &str, &str); 3] = [
@@ -618,13 +676,21 @@ fn copy_linked(
             for a in attachments.iter_mut().filter(|v| v["nativeFile"] != true) {
                 let source = files::attachment_path(&base, a, Some(&owner), section)?;
                 let bytes = read_source(&source)?;
-                let id = format!("att_{}", crate::notes::store::id());
+                let id = format!(
+                    "att_{}",
+                    hash(&encode(&(&owner, section, &a["id"], hash(&bytes)))?)
+                );
                 let dest = dir.join(format!("{id}.{}", files::extension(&source)?));
-                if base.is_symlink() || dir.is_symlink() || dest.try_exists().map_err(err)? {
+                if crate::platform::is_link(&base)
+                    || crate::platform::is_link(&dir)
+                    || crate::platform::is_link(&dest)
+                {
                     return Err("Unexpected destination. No records changed.".into());
                 }
                 crate::data::private_dir(&dir).map_err(err)?;
-                atomic(&dest, &bytes)?;
+                if !dest.try_exists().map_err(err)? {
+                    atomic(&dest, &bytes)?;
+                }
                 if load(&dest, 25 * MB)? != bytes {
                     return Err("File verification failed.".into());
                 }
@@ -653,7 +719,7 @@ fn clear_history(store: &Store, reference: &mut crate::Reference) -> Result<()> 
         return Err("Workspace changed. Reopen the app first.".into());
     }
     let dir = root.join("notes-v1");
-    if dir.is_symlink() {
+    if crate::platform::is_link(&dir) {
         return Err("Unexpected notebook folder".into());
     }
     let files = [
@@ -662,13 +728,14 @@ fn clear_history(store: &Store, reference: &mut crate::Reference) -> Result<()> 
         dir.join("before-phase8c.json"),
     ];
     for p in &files {
-        if p.is_symlink() || p.try_exists().map_err(err)? && !p.is_file() {
+        if crate::platform::is_link(&p) || p.try_exists().map_err(err)? && !p.is_file() {
             return Err("Unexpected recovery file".into());
         }
     }
     let mut next = reference.data.clone();
     if let Some(m) = next.as_object_mut() {
         m.remove("nativePreviousNotes");
+        m.remove("nativeNoteVersions");
     }
     if let Some(notes) = next["notes"].as_array_mut() {
         for n in notes {
@@ -882,14 +949,9 @@ impl App {
                         {
                             return format!("Choose a .{ext} filename.");
                         }
-                        if path
-                            .parent()
-                            .and_then(|d| d.canonicalize().ok())
-                            .is_some_and(|d| {
-                                d.starts_with(root.canonicalize().unwrap_or(root.clone()))
-                            })
-                        {
-                            return "Choose a location outside the native workspace.".into();
+                        if !outside_workspace(&root, &path) {
+                            return "Choose an existing folder outside the native workspace."
+                                .into();
                         }
                         match export(&root, &path, data, Some(&planner)) {
                             Ok(()) => format!("Saved {}", path.display()),
@@ -910,7 +972,7 @@ impl App {
                             previous
                         } else {
                             let Some(f) = rfd::AsyncFileDialog::new()
-                                .add_filter("Native or Tauri ZIP / JSON", &["zip", "json"])
+                                .add_filter("ZIP backup or workspace JSON", &["zip", "json"])
                                 .pick_file()
                                 .await
                             else {
@@ -1154,6 +1216,32 @@ mod tests {
         assert!(!t.0.join("notes-v1").exists());
     }
     #[test]
+    fn linked_inputs_rejected() {
+        #[cfg(unix)]
+        {
+            let t = Temp::new();
+            let real = t.0.join("document.txt");
+            let alias = t.0.join("alias.txt");
+            fs::write(&real, "example").unwrap();
+            std::os::unix::fs::symlink(&real, &alias).unwrap();
+            assert!(load(&alias, 1024).is_err());
+            assert!(crate::data::bounded(&alias, 1024).is_err());
+        }
+    }
+    #[test]
+    fn backup_boundaries() {
+        let t = Temp::new();
+        let root = t.0.join("workspace");
+        assert!(!outside_workspace(&root, &t.0.join("copy.zip")));
+        fs::create_dir(&root).unwrap();
+        assert!(outside_workspace(&root, &t.0.join("copy.zip")));
+        assert!(!outside_workspace(&root, &root.join("copy.zip")));
+        assert!(!allowed_entry("attachments/notes/a%20b/media.png"));
+        let (a, _) = crate::data::temporary(&root.join("state.json")).unwrap();
+        let (b, _) = crate::data::temporary(&root.join("state.json")).unwrap();
+        assert_ne!(a, b);
+    }
+    #[test]
     fn allowed_backup_entries_and_limits() {
         let id = format!("b{}", hash(b"sample"));
         assert!(allowed_entry(&format!("notes-v1/images/{id}.png")));
@@ -1266,13 +1354,25 @@ mod tests {
         }
         store.commit(&mut r, data).unwrap();
         assert_eq!(linked_count(&r.data), 3);
-        assert!(copy_linked(&mut store, &mut r, |_| Err("Missing file".into())).is_err());
+        let calls = std::cell::Cell::new(0);
+        assert!(copy_linked(&mut store, &mut r, |_| {
+            calls.set(calls.get() + 1);
+            if calls.get() == 1 {
+                Ok(b"Test log".to_vec())
+            } else {
+                Err("Missing file".into())
+            }
+        })
+        .is_err());
+        let count = || fs::read_dir(t.0.join("notes-v1/files")).unwrap().count();
+        let partial = count();
         assert_eq!(linked_count(&r.data), 3);
         assert_eq!(
             copy_linked(&mut store, &mut r, |_| Ok(b"Test log".to_vec())).unwrap(),
             3
         );
         assert_eq!(linked_count(&r.data), 0);
+        assert_eq!(count(), partial);
         for (key, folder, _) in SOURCES {
             let a = &r.data[key][0]["attachments"][0];
             assert_eq!(a["caption"], "Keep");

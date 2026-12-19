@@ -1,10 +1,10 @@
-ESO Command Center Native 1.0.0-beta.1 for Linux Mint, x86-64
+ESO Command Center 1.0.0-beta.7 for Linux Mint, x86-64
 
 Close other versions before opening this one. Install the DEB with the Linux
-Mint package installer. Open ESO Command Center Native from the Games menu.
+Mint package installer. Open ESO Command Center from the Games menu.
 No Rust tools, additional player, account or Internet connection are required
 on a standard Mint desktop. The operating system supplies the display, file
-picker and audio service. The app can be installed alongside the Tauri build.
+picker and audio service. Printing uses the system default printer through CUPS.
 
 The native app uses the existing workspace in
 ~/.local/share/eso-command-center-native/ or under XDG_DATA_HOME if set.
@@ -49,7 +49,7 @@ Select Murkmire or Eastmarch in Settings > Customize. Filter
 companions by keepsake status. Unset means no status has been recorded.
 
 The installer contains no personal workspace. With no native workspace,
-the app can preview a local Tauri file in Documents/ESO Command Center.
+the app can preview an earlier local save in Documents/ESO Command Center.
 Start fresh creates an empty personal workspace with generic companions.
 
 New portable backups omit previous note versions. Existing exports do not
@@ -57,7 +57,7 @@ change. Keep backups private. They include current notes and drafts and
 are not encrypted. Clear recovery history requires confirmation and cannot
 be undone. It preserves media, personal exports and unsaved rescue files.
 
-Removing the older Tauri app
+Moving older files
 Settings > Backups and recovery reports whether current note or journal
 attachments still use the old data folder. If offered, copy attachments
 to native storage before deleting the old folder. Check the files, keep

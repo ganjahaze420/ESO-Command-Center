@@ -12,8 +12,8 @@ impl App {
         if self.backups.reviewing_history {
             return card(content.push(text("Clear local recovery history?").size(19))
             .push("This permanently removes the previous workspace, the last import or reset snapshot, earlier note versions and the first notes recovery copy. You will lose those undo options.")
-            .push("Current records, attachments, unsaved rescue files, external backups and Tauri data stay on disk.")
-            .push(row![button("Cancel").on_press(B(Cancel)),button("Clear recovery history").style(button::danger).on_press(B(ClearHistory))].spacing(12)));
+            .push("Current records, attachments, unsaved rescue files, external backups and original saves stay on disk.")
+            .push(row![button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),button(crate::typography::button_text("Clear recovery history")).style(button::danger).on_press(B(ClearHistory))].spacing(12)));
         }
         if self.backups.busy {
             return card(content.push(text(&self.backups.status)));
@@ -65,11 +65,11 @@ impl App {
             content=content.push(if p.undo{"Changes since the import or reset will be lost. This consumes the undo snapshot."}else if self.store.native{"Your current workspace and checklist will become the undo snapshot, replacing any earlier one."}else{"There is no active native workspace to snapshot. This action cannot be undone."});
             return card(
                 content
-                    .push("Recovery copies, existing media and your original Tauri save may remain on disk.")
+                    .push("Recovery copies, existing media and your original save may remain on disk.")
                     .push(
                         row![
-                            button("Cancel").on_press(B(Cancel)),
-                            button(confirm).style(button::danger).on_press(B(Confirm))
+                            button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
+                            button(crate::typography::button_text(confirm)).style(button::danger).on_press(B(Confirm))
                         ]
                         .spacing(12),
                     ),
@@ -81,10 +81,10 @@ impl App {
         if self.store.native {
             let linked = crate::backup::linked_count(&self.reference.data);
             if linked > 0 {
-                content=content.push(text(format!("{linked} current attachment links still use the old Tauri folder. Copy them before deleting it. Older recovery copies may still need the originals.")).style(crate::appearance::paint(GOLD))).push(button("Copy attachments to native storage").on_press(B(CopyLinked)));
+                content=content.push(text(format!("{linked} current attachment links still use the original save folder. Copy them before deleting it. Older recovery copies may still need the originals.")).style(crate::appearance::paint(GOLD))).push(button(crate::typography::button_text("Copy attachments to native storage")).on_press(B(CopyLinked)));
             } else {
                 content = content.push(
-                    text("No current note or journal attachments point to the Tauri folder.")
+                    text("No current note or journal attachments point to an older save folder.")
                         .size(14),
                 );
             }
@@ -100,29 +100,34 @@ impl App {
             }
             content = content
                 .push("Create a ZIP with your workspace, My checklist, current notes and drafts, pictures and linked files. Previous note versions stay on this device. Keep the ZIP private because it is unencrypted.")
-                .push(button("Create Backup").on_press(B(Export)));
+                .push(button(crate::typography::button_text("Create Backup")).on_press(B(Export)));
         }
         content = content
-            .push("Import a native ZIP, a Tauri version 1 ZIP or workspace JSON. Review the contents before replacing data.")
+            .push(
+                "Import a ZIP backup or workspace JSON. Review the contents before replacing data.",
+            )
             .push(
                 row![
-                    button("Import backup").on_press(B(Import)),
-                    button("Check storage")
+                    button(crate::typography::button_text("Import backup")).on_press(B(Import)),
+                    button(crate::typography::button_text("Check storage"))
                         .style(button::secondary)
                         .on_press(B(Storage))
                 ]
                 .spacing(10),
             );
         if self.undo_path().is_file() {
-            content = content.push(button("Undo last import or reset").on_press(B(Undo)))
+            content = content.push(
+                button(crate::typography::button_text("Undo last import or reset"))
+                    .on_press(B(Undo)),
+            )
         }
         if self.store.native {
             content = content.push(iced::widget::horizontal_rule(1)).push(
                 row![
-                    button("Clear recovery history…")
+                    button(crate::typography::button_text("Clear recovery history…"))
                         .style(button::secondary)
                         .on_press(B(ReviewHistory)),
-                    button("Reset workspace…")
+                    button(crate::typography::button_text("Reset workspace…"))
                         .style(button::secondary)
                         .on_press(B(Reset))
                 ]

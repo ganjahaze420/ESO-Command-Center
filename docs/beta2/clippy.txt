@@ -1,0 +1,301 @@
+    Checking eso-command-center-native v1.0.0-beta.2 (project)
+warning: field assignment outside of initializer for an instance created with Default::default()
+   --> src/achievements.rs:513:9
+    |
+513 |         a.setup = None;
+    |         ^^^^^^^^^^^^^^^
+    |
+note: consider initializing the variable with `App { setup: None, ..Default::default() }` and removing relevant reassignments
+   --> src/achievements.rs:512:9
+    |
+512 |         let mut a = App::default();
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#field_reassign_with_default
+    = note: `#[warn(clippy::field_reassign_with_default)]` on by default
+
+warning: this `if` can be collapsed into the outer `match`
+   --> src/appearance.rs:345:17
+    |
+345 | /                 if d.options.flags[1] {
+346 | |                     crate::sounds::play(cue, d.volume)
+347 | |                 }
+    | |_________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#collapsible_match
+    = note: `#[warn(clippy::collapsible_match)]` on by default
+help: collapse nested if block
+    |
+344 ~             PreviewSound(cue)
+345 ~                 if d.options.flags[1] => {
+346 |                     crate::sounds::play(cue, d.volume)
+347 ~                 }
+    |
+
+warning: this boolean expression can be simplified
+  --> src/backup.rs:61:27
+   |
+61 |     if count(v) > 5000 && !previous.is_some_and(|(old, _)| count(v) < count(old)) {
+   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `previous.is_none_or(|(old, _)| count(v) >= count(old))`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#nonminimal_bool
+   = note: `#[warn(clippy::nonminimal_bool)]` on by default
+
+warning: this boolean expression can be simplified
+  --> src/backup.rs:64:30
+   |
+64 |     if size > limit(WORK) && !previous.is_some_and(|(_, old)| size < old) {
+   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `previous.is_none_or(|(_, old)| size >= old)`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#nonminimal_bool
+
+warning: this expression creates a reference which is immediately dereferenced by the compiler
+   --> src/backup.rs:727:37
+    |
+727 |         if crate::platform::is_link(&p) || p.try_exists().map_err(err)? && !p.is_file() {
+    |                                     ^^ help: change this to: `p`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#needless_borrow
+    = note: `#[warn(clippy::needless_borrow)]` on by default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+   --> src/appearance.rs:408:9
+    |
+408 |         a.setup = None;
+    |         ^^^^^^^^^^^^^^^
+    |
+note: consider initializing the variable with `App { setup: None, ..Default::default() }` and removing relevant reassignments
+   --> src/appearance.rs:407:9
+    |
+407 |         let mut a = App::default();
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#field_reassign_with_default
+
+warning: manual implementation of `.is_multiple_of()`
+  --> src/economy.rs:40:21
+   |
+40 |         if i > 0 && (digits.len() - i) % 3 == 0 {
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace with: `(digits.len() - i).is_multiple_of(3)`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#manual_is_multiple_of
+   = note: `#[warn(clippy::manual_is_multiple_of)]` on by default
+
+warning: very complex type used. Consider factoring parts into `type` definitions
+ --> src/journal.rs:1:19
+  |
+1 | pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
+  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#type_complexity
+  = note: `#[warn(clippy::type_complexity)]` on by default
+
+warning: unneeded late initialization
+   --> src/notes/files.rs:114:5
+    |
+114 |     let parts;
+    |     ^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#needless_late_init
+    = note: `#[warn(clippy::needless_late_init)]` on by default
+help: move the declaration `parts` here and remove the assignments from the branches
+    |
+114 ~
+115 ~     let parts = if a["nativeFile"] == true {
+116 |         dir = dir_base.to_owned();
+117 ~         vec!["files"]
+118 |     } else {
+...
+128 |             .ok_or("No original folder")?;
+129 ~         vec!["attachments", section, owner]
+130 ~     };
+    |
+
+warning: this `if` can be collapsed into the outer `match`
+  --> src/notes/formats.rs:96:21
+   |
+96 | /                     if n.prev_siblings().any(|s| s.value().is_element()) {
+97 | |                         out.extend(atoms("\t", &style, b))
+98 | |                     }
+   | |_____________________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#collapsible_match
+help: collapse nested if block
+   |
+95 ~                 "td" | "th"
+96 ~                     if n.prev_siblings().any(|s| s.value().is_element()) => {
+97 |                         out.extend(atoms("\t", &style, b))
+98 ~                     }
+   |
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+   --> src/crafting.rs:422:9
+    |
+422 |         a.setup = None;
+    |         ^^^^^^^^^^^^^^^
+    |
+note: consider initializing the variable with `App { setup: None, ..Default::default() }` and removing relevant reassignments
+   --> src/crafting.rs:421:9
+    |
+421 |         let mut a = App::default();
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#field_reassign_with_default
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+   --> src/economy.rs:839:9
+    |
+839 |         s.filter = json!({"period":"Custom dates","start":"2026-12-17","end":"2026-12-17"});
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+note: consider initializing the variable with `economy::State { filter: json!({"period":"Custom dates","start":"2026-12-17","end":"2026-12-17"}), ..Default::default() }` and removing relevant reassignments
+   --> src/economy.rs:838:9
+    |
+838 |         let mut s = State::default();
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#field_reassign_with_default
+
+warning: this `if` can be collapsed into the outer `match`
+   --> src/notes/mod.rs:357:17
+    |
+357 | /                 if self.dirty && self.when.elapsed() >= Duration::from_secs(2) {
+358 | |                     self.save();
+359 | |                 }
+    | |_________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#collapsible_match
+help: collapse nested if block
+    |
+356 ~             Tick
+357 ~                 if self.dirty && self.when.elapsed() >= Duration::from_secs(2) => {
+358 |                     self.save();
+359 ~                 }
+    |
+
+warning: this `if` can be collapsed into the outer `match`
+   --> src/notes/mod.rs:387:17
+    |
+387 | /                 if !x.is_empty() {
+388 | |                     self.remember();
+389 | |                     self.f.insert(&x)
+390 | |                 }
+    | |_________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#collapsible_match
+help: collapse nested if block
+    |
+386 ~             Paste(x)
+387 ~                 if !x.is_empty() => {
+388 |                     self.remember();
+389 |                     self.f.insert(&x)
+390 ~                 }
+    |
+
+warning: this boolean expression can be simplified
+   --> src/ui/task_view.rs:263:16
+    |
+263 |             if !economy(t) && !(goal && done) {
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: try: `!(economy(t) || goal && done)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#nonminimal_bool
+
+warning: this `map_or` can be simplified
+   --> src/ui/task_view.rs:488:29
+    |
+488 |               let collapsed = v["settings"]["nativeCollapsedTasks"]
+    |  _____________________________^
+489 | |                 .as_array()
+490 | |                 .map_or(false, |ids| {
+491 | |                     ids.iter().any(|id| id.as_str() == Some(s(t, "id")))
+492 | |                 });
+    | |__________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#unnecessary_map_or
+    = note: `#[warn(clippy::unnecessary_map_or)]` on by default
+help: use `is_some_and` instead
+    |
+490 -                 .map_or(false, |ids| {
+490 +                 .is_some_and(|ids| {
+    |
+
+warning: field assignment outside of initializer for an instance created with Default::default()
+  --> src/render.rs:6:5
+   |
+ 6 | /     app.reference = data::Reference {
+ 7 | |         data: serde_json::from_str(include_str!("../assets/starter.json")).unwrap(),
+ 8 | |         origin: "Prototype starter records".into(),
+ 9 | |         warning: String::new(),
+10 | |     };
+   | |______^
+   |
+note: consider initializing the variable with `App { reference: data::Reference {
+              data: serde_json::from_str(include_str!("../assets/starter.json")).unwrap(),
+              origin: "Prototype starter records".into(),
+              warning: String::new(),
+          }, store: store::Store {
+              path: "workspace-v1.json".into(),
+              native: false,
+              blocked: false,
+              notice: String::new(),
+          }, planner: Planner::default(), ..Default::default() }` and removing relevant reassignments
+  --> src/render.rs:5:5
+   |
+ 5 |     let mut app = App::default();
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#field_reassign_with_default
+
+warning: this `if` statement can be collapsed
+   --> src/main.rs:298:9
+    |
+298 | /         if self.backups.busy || self.backups.pending.is_some() || self.backups.reviewing_history {
+299 | |             if !matches!(m, Msg::WindowWidth(_) | Msg::Close(_)) {
+300 | |                 return Task::none();
+301 | |             }
+302 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#collapsible_if
+    = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+    |
+298 ~         if (self.backups.busy || self.backups.pending.is_some() || self.backups.reviewing_history) {
+299 ~             && !matches!(m, Msg::WindowWidth(_) | Msg::Close(_)) {
+300 |                 return Task::none();
+301 ~             }
+    |
+
+warning: this `if` statement can be collapsed
+   --> src/main.rs:725:17
+    |
+725 | /                 if i == 6 && self.store.native {
+726 | |                     if !matches!(
+727 | |                         self.companions.screen,
+728 | |                         companions::Screen::Build | companions::Screen::Identity
+...   |
+732 | |                 }
+    | |_________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+725 ~                 if i == 6 && self.store.native
+726 ~                     && !matches!(
+727 |                         self.companions.screen,
+...
+730 |                         self.companions = companions::State::load(&self.reference.data);
+731 ~                     }
+    |
+
+warning: items after a test module
+   --> src/store.rs:266:1
+    |
+266 | mod tests {
+    | ^^^^^^^^^
+...
+346 | impl Store {
+    | ^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.95.0/index.html#items_after_test_module
+    = note: `#[warn(clippy::items_after_test_module)]` on by default
+    = help: move the items to before the test module was defined
+
+warning: `eso-command-center-native` (bin "eso-command-center-native") generated 14 warnings (run `cargo clippy --fix --bin "eso-command-center-native" -p eso-command-center-native -- ` to apply 11 suggestions)
+warning: `eso-command-center-native` (bin "eso-command-center-native" test) generated 20 warnings (14 duplicates) (run `cargo clippy --fix --bin "eso-command-center-native" -p eso-command-center-native --tests -- ` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized] target(s) in 5.95s

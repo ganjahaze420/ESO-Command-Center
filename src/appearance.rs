@@ -158,7 +158,11 @@ impl Scheme {
                 text: self.ink,
                 primary: self.primary,
                 success: self.accent,
-                danger: if self.light() { iced::color!(0xb12738) } else { iced::color!(0xe88469) },
+                danger: if self.light() {
+                    iced::color!(0xb12738)
+                } else {
+                    iced::color!(0xe88469)
+                },
             },
         )
     }
@@ -611,10 +615,12 @@ mod tests {
     }
     #[test]
     fn screens() {
-        use iced::{Font, Pixels, Rectangle, Renderer, Size};
+        use iced::{Pixels, Rectangle, Renderer, Size};
         let (mut app, dir) = fresh();
-        let mut renderer =
-            Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+        let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+            crate::typography::test_font(),
+            Pixels(16.),
+        ));
         for (index, s) in SCHEMES.iter().enumerate() {
             let _ = app.update(Msg::Page(13));
             send(

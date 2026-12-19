@@ -4,7 +4,9 @@ extern "system" {
 }
 
 pub(super) fn local(samples: &[u8]) {
-    if samples.is_empty() { return; }
+    if samples.is_empty() {
+        return;
+    }
     let mut wave = Vec::with_capacity(44 + samples.len());
     let rate = super::RATE as u32;
     let n = samples.len() as u32;
@@ -23,5 +25,7 @@ pub(super) fn local(samples: &[u8]) {
     wave.extend_from_slice(samples);
     // SAFETY: PlaySoundW reads this complete WAV synchronously on the
     // existing audio worker. SND_MEMORY | SND_NODEFAULT uses no files.
-    unsafe { PlaySoundW(wave.as_ptr().cast(), std::ptr::null_mut(), 0x0004 | 0x0002); }
+    unsafe {
+        PlaySoundW(wave.as_ptr().cast(), std::ptr::null_mut(), 0x0004 | 0x0002);
+    }
 }

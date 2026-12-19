@@ -99,9 +99,13 @@ pub(crate) fn render(cue: Cue, volume: u8) -> Vec<u8> {
         .flat_map(|x| ((x as i32 * volume.min(100) as i32 / 100) as i16).to_le_bytes())
         .collect()
 }
+#[cfg(test)]
+#[path = "sounds/macos.rs"]
+mod mac_tests;
 #[cfg(not(test))]
 #[cfg_attr(windows, path = "sounds/windows.rs")]
 #[cfg_attr(target_os = "linux", path = "sounds/linux.rs")]
+#[cfg_attr(target_os = "macos", path = "sounds/macos.rs")]
 mod output;
 #[cfg(not(test))]
 fn chime(cue: Cue, volume: u8) {

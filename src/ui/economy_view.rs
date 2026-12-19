@@ -15,19 +15,45 @@ fn tint(n: i128) -> Color {
     }
 }
 fn btn(name: &'static str, action: Action) -> El<'static> {
-    button(text(name).size(15))
+    button(crate::typography::button_text(name).size(15))
         .padding([9, 14])
         .on_press(E(action))
         .into()
 }
+fn reset_button(name: &'static str, action: Action) -> El<'static> {
+    button(crate::typography::button_text(name).size(15))
+        .padding([9, 14])
+        .style(|theme, status| {
+            let mut style = button::danger(theme, status);
+            let fill = match status {
+                button::Status::Hovered => iced::color!(0xc33241),
+                button::Status::Pressed => iced::color!(0x921e2d),
+                _ => iced::color!(0xb32435),
+            };
+            style.background = Some(fill.into());
+            style.text_color = Color::WHITE;
+            style.border = Border {
+                width: 1.,
+                color: if crate::appearance::palette(theme).light() {
+                    iced::color!(0x921e2d)
+                } else {
+                    iced::color!(0xf47f88)
+                },
+                radius: 5.into(),
+            };
+            style
+        })
+        .on_press(E(action))
+        .into()
+}
 fn link(name: &'static str, action: Action) -> El<'static> {
-    button(text(name).size(15))
+    button(crate::typography::button_text(name).size(15))
         .style(button::text)
         .on_press(E(action))
         .into()
 }
 fn colored(name: &'static str, action: Action, c: Color) -> El<'static> {
-    button(text(name).size(15))
+    button(crate::typography::button_text(name).size(15))
         .padding([10, 12])
         .width(Fill)
         .style(move |theme, status| {
@@ -158,9 +184,13 @@ fn tx_line(t: &Value, date: String, i: Option<usize>) -> El<'static> {
     .align_y(Alignment::Center);
     if let Some(i) = i {
         bar = bar.push(link("Edit", Edit(i))).push(
-            button(text("Delete").size(14).style(crate::appearance::paint(RED)))
-                .style(button::text)
-                .on_press(E(Delete(i))),
+            button(
+                crate::typography::button_text("Delete")
+                    .size(15)
+                    .style(crate::appearance::paint(RED)),
+            )
+            .style(button::text)
+            .on_press(E(Delete(i))),
         )
     }
     card(x.push(bar))
@@ -177,7 +207,7 @@ impl App {
                 text(format!("Bank   {}", gold(b.bank))),
                 text(format!("Net profit   {}", gold(b.net())))
                     .style(crate::appearance::paint(tint(b.net()))),
-                button("Open ledger")
+                button(crate::typography::button_text("Open ledger"))
                     .style(button::text)
                     .on_press(Msg::Page(11))
             ]
@@ -217,7 +247,7 @@ impl App {
         }
         card(
             v.push(
-                button("View goals")
+                button(crate::typography::button_text("View goals"))
                     .style(button::text)
                     .on_press(Msg::Page(4)),
             ),
@@ -240,7 +270,9 @@ impl App {
                         text("Leaving this screen will discard the open entry."),
                         row![
                             btn("Keep editing", Back),
-                            button("Discard").style(button::danger).on_press(E(Discard))
+                            button(crate::typography::button_text("Discard"))
+                                .style(button::danger)
+                                .on_press(E(Discard))
                         ]
                         .spacing(10)
                     ]
@@ -271,7 +303,7 @@ impl App {
             };
             body = body
                 .push(
-                    row![title(heading), horizontal_space(), link("Cancel", Cancel)]
+                    row![title(heading), horizontal_space(), btn("Cancel", Cancel)]
                         .align_y(Alignment::Center),
                 )
                 .push(label("CURRENT BALANCES"))
@@ -313,19 +345,23 @@ impl App {
                 }
                 let actions = if matches!(f.mode.as_str(), "delete" | "clear" | "reset") {
                     row![
-                        link("Cancel", Cancel),
+                        btn("Cancel", Cancel),
                         horizontal_space(),
-                        button(match f.mode.as_str() {
-                            "reset" => "Reset entire economy",
-                            "clear" => "Delete all transactions",
-                            _ => "Confirm deletion",
-                        })
-                        .style(button::danger)
-                        .on_press(E(Confirm))
+                        if f.mode == "reset" {
+                            reset_button("Reset entire economy", Confirm)
+                        } else {
+                            button(crate::typography::button_text(match f.mode.as_str() {
+                                "clear" => "Delete all transactions",
+                                _ => "Confirm deletion",
+                            }))
+                            .style(button::danger)
+                            .on_press(E(Confirm))
+                            .into()
+                        }
                     ]
                 } else {
                     row![
-                        link("Back to edit", Back),
+                        btn("Back to edit", Back),
                         horizontal_space(),
                         btn("Confirm and save", Confirm)
                     ]
@@ -353,7 +389,7 @@ impl App {
             return body
                 .push(card(form))
                 .push(row![
-                    link("Cancel", Cancel),
+                    btn("Cancel", Cancel),
                     horizontal_space(),
                     btn(submit, Review)
                 ])
@@ -364,7 +400,7 @@ impl App {
                 row![
                     title("Gold balances"),
                     horizontal_space(),
-                    link(
+                    btn(
                         if b.carried.is_none() {
                             "Set starting balances"
                         } else {
@@ -392,7 +428,7 @@ impl App {
             row![
                 btn("Select all transactions", Start("clear")),
                 horizontal_space(),
-                link("Reset economy tracker", Start("reset"))
+                reset_button("Reset economy tracker", Start("reset"))
             ]
             .align_y(Alignment::Center),
         );
