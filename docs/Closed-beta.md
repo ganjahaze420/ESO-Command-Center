@@ -1,3 +1,7 @@
+# Beta 7 testing status
+
+macOS is a development preview. Verify native compilation, saving and reopening data, backup restoration, all nine sounds, printing, Command-key shortcuts and focus-mode exit before distributing a macOS build. Existing platform testing guidance follows.
+
 # Closed beta
 
 Start with two or three invited testers. Share a Linux DEB or a Windows preview ZIP directly with each tester. Keep the source repository private. Use one private feedback channel and ask for a single report per tester unless they encounter a crash or data loss.
