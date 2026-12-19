@@ -1,3 +1,7 @@
+# ESO Command Center 1.0.0-beta.7
+
+Beta 7 introduces a native macOS port in development, including platform-specific saving, sound playback, printing and Command-key shortcuts. macOS compilation, packaging and runtime validation remain pending. Linux and Windows remain the existing target platforms. Create a private backup before upgrading.
+
 # ESO Command Center 1.0.0-beta.6
 
 Create a backup before installing. Close the previous version and open Notes.
