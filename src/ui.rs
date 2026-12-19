@@ -1261,6 +1261,15 @@ column![text("Replace the native workspace with the previous saved version? Your
                     )),
                     text("Local saves    •    No ads, analytics or online services")
                         .style(appearance::paint(MUTED)),
+                    iced::widget::horizontal_rule(1),
+                    label("CREDITS"),
+                    text("Ganja Haze  ·  @ganjahaze420").style(appearance::paint(SAGE)),
+                    text("Project creator and lead. Designed the features and tested the app on Linux and Windows.")
+                        .size(15).style(appearance::paint(MUTED)),
+                    text("ChatGPT and Codex by OpenAI").style(appearance::paint(SAGE)),
+                    text("Generated the original Rust application code and automated tests under Ganja Haze’s direction.")
+                        .size(15).style(appearance::paint(MUTED)),
+                    iced::widget::horizontal_rule(1),
                     label("MY CHECKLIST"),
                     text(
                         data::location()
