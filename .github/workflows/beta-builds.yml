@@ -1,0 +1,78 @@
+name: Beta builds
+on:
+  push:
+    branches: [beta-7, main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-amd64
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-15-intel
+            platform: macos-intel
+          - os: macos-15
+            platform: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libpulse-dev libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev libdbus-1-dev cups-client
+      - name: Rust toolchain
+        run: rustup update stable && rustup default stable
+      - name: Fetch dependencies
+        run: cargo fetch --locked
+      - name: Test
+        run: cargo test --locked
+      - name: Release build
+        run: cargo build --release --locked
+      - name: Debian package
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p dist
+          version=$(awk -F'"' '/^version = /{print $2;exit}' Cargo.toml)
+          bash packaging/build-deb.sh "dist/eso-command-center-native_${version}_amd64.deb"
+          cd dist
+          sha256sum *.deb > SHA256SUMS.txt
+      - name: Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist, bundle
+          Copy-Item target/release/eso-command-center-native.exe bundle/
+          Copy-Item packaging/*.txt bundle/
+          Compress-Archive -Path bundle/* -DestinationPath dist/ESO-Command-Center-Windows-x64.zip
+          Get-FileHash dist/*.zip -Algorithm SHA256 | Format-List | Out-File dist/SHA256SUMS.txt
+      - name: macOS unsigned preview bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mkdir -p "dist" "ESO Command Center.app/Contents/MacOS" "ESO Command Center.app/Contents/Resources"
+          cp target/release/eso-command-center-native "ESO Command Center.app/Contents/MacOS/"
+          cp packaging/*.txt "ESO Command Center.app/Contents/Resources/"
+          version=$(awk -F'"' '/^version = /{print $2;exit}' Cargo.toml)
+          plist="ESO Command Center.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleIdentifier string com.esocommandcenter.native' "$plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleName string ESO Command Center' "$plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string eso-command-center-native' "$plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$plist"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${version%%-*}" "$plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 1' "$plist"
+          ditto -c -k --keepParent "ESO Command Center.app" "dist/ESO-Command-Center-${{ matrix.platform }}-unsigned.zip"
+          cd dist
+          shasum -a 256 *.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESO-Command-Center-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
