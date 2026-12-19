@@ -1,0 +1,25 @@
+name: Desktop beta
+on:
+  push:
+    branches: [beta-7, main]
+    paths: ['packaging/build-macos.sh', '.github/workflows/beta.yml', 'src/**', 'Cargo.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[build beta]')
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup target add x86_64-apple-darwin
+      - run: cargo test --locked
+      - run: bash packaging/build-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS
+          path: dist/*.dmg
+          if-no-files-found: error
