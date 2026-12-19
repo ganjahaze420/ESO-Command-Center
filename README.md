@@ -1,6 +1,6 @@
 # ESO Command Center
 
-**Closed beta · Linux and Windows**
+**Beta 7 · Linux and Windows · macOS preview**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
@@ -19,7 +19,7 @@ ESO Command Center is an offline desktop companion for The Elder Scrolls Online.
 
 ## Closed beta
 
-Read the [Beta 6 release notes](RELEASE-NOTES.md) and [testing guide](docs/Closed-beta.md). Before changing versions, use **Settings → Backups and recovery → Create Backup**. Store the ZIP privately. It contains your notes and attachments and is unencrypted.
+Read the [Beta 7 release notes](RELEASE-NOTES.md) and [testing guide](docs/Closed-beta.md). Before changing versions, use **Settings → Backups and recovery → Create Backup**. Store the ZIP privately. It contains your notes and attachments and is unencrypted.
 
 ## Build from source
 
