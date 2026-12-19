@@ -1,4 +1,4 @@
-# ESO Command Center · Beta 6
+# ESO Command Center · Beta 7
 
 This private beta uses one Rust and Iced project for Linux x86-64 and Windows x64. The same Cargo.toml and Cargo.lock build both versions. The platform is selected at compile time.
 
@@ -50,3 +50,7 @@ mkdir -p target
 x86_64-w64-mingw32-windres --preprocessor=/usr/bin/cpp -i packaging/app.rc -o target/icon.o -O coff
 cargo rustc --locked --release --target x86_64-pc-windows-gnu --bin eso-command-center-native -- -C link-arg="$PWD/target/icon.o"
 ```
+
+## macOS preview
+
+Beta 7 introduces macOS-specific save handling, sound playback, printing and Command-key shortcuts. Native compilation, installer generation and runtime testing on macOS remain to be verified. Do not treat the preview as a validated release.
