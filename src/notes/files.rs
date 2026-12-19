@@ -19,19 +19,7 @@ pub(crate) fn extension(p: &FilePath) -> Result<String, String> {
     Ok(e)
 }
 fn read(p: &FilePath) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-    let file = fs::File::open(p).map_err(|e| format!("File unavailable. {e}"))?;
-    if !file.metadata().map_err(|e| e.to_string())?.is_file() {
-        return Err("Expected a regular file".into());
-    }
-    let mut data = Vec::new();
-    file.take(25 * 1024 * 1024 + 1)
-        .read_to_end(&mut data)
-        .map_err(|e| e.to_string())?;
-    if data.len() > 25 * 1024 * 1024 {
-        return Err("File exceeds 25 MiB".into());
-    }
-    Ok(data)
+    crate::data::bounded(p, 25 << 20).map_err(|e| format!("File unavailable. {e}"))
 }
 pub(crate) fn id(x: &str) -> Result<&str, String> {
     if x.is_empty()
@@ -60,8 +48,8 @@ impl Editor {
     pub(super) fn files_view(&self) -> Element<'_, Msg> {
         let mut list = column![
             row![
-                button("Back to editor").on_press(Tools(4)),
-                button("Add file").on_press(Dialog(5))
+                button(crate::typography::button_text("Back to editor")).on_press(Tools(4)),
+                button(crate::typography::button_text("Add file")).on_press(Dialog(5))
             ]
             .spacing(10),
             text(format!(
@@ -81,8 +69,10 @@ impl Editor {
                 text_input("Optional caption", a["caption"].as_str().unwrap_or(""))
                     .on_input(move |x| Caption(i, x)),
                 row![
-                    button("Preview").on_press(Inspect(i)),
-                    button("Remove").style(button::danger).on_press(Detach(i))
+                    button(crate::typography::button_text("Preview")).on_press(Inspect(i)),
+                    button(crate::typography::button_text("Remove"))
+                        .style(button::danger)
+                        .on_press(Detach(i))
                 ]
                 .spacing(10)
             ]
@@ -106,7 +96,7 @@ pub(crate) fn copy_file(dir: &FilePath, p: &FilePath) -> Result<serde_json::Valu
     let data = read(p)?;
     let key = format!("att_{}", store::id());
     let folder = dir.join("files");
-    if folder.is_symlink() {
+    if crate::platform::is_link(&folder) || crate::platform::is_link(dir) {
         return Err("Unexpected file directory".into());
     }
     store::atomic(&folder.join(format!("{key}.{ext}")), &data)?;
@@ -140,9 +130,12 @@ pub(crate) fn attachment_path(
             .ok_or("No original folder")?;
         parts = vec!["attachments", section, owner]
     }
+    if crate::platform::is_link(&dir) {
+        return Err("Unexpected folder link".into());
+    }
     for part in parts.into_iter().chain([format!("{key}.{ext}").as_str()]) {
         dir.push(part);
-        if dir.is_symlink() {
+        if crate::platform::is_link(&dir) {
             return Err("Symbolic links are unsupported".into());
         }
     }

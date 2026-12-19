@@ -63,10 +63,15 @@ pub fn reader(p: &Path) -> io::Result<fs::File> {
     if is_link(p) {
         return Err(io::Error::other("Unexpected file link"));
     }
-    fs::File::options()
+    use std::os::windows::fs::MetadataExt;
+    let f = fs::File::options()
         .read(true)
         .custom_flags(0x00200000)
-        .open(p)
+        .open(p)?;
+    if f.metadata()?.file_attributes() & 0x400 != 0 {
+        return Err(io::Error::other("Unexpected reparse point"));
+    }
+    Ok(f)
 }
 // Windows publishes files using MoveFileExW with MOVEFILE_WRITE_THROUGH.
 // There is no ordinary directory fsync for the cleanup paths.

@@ -44,6 +44,12 @@ pub fn done(t: &Value) -> bool {
     let ms = rows(t, "checklist");
     current(t) >= target(t) || !ms.is_empty() && checked(t) == ms.len()
 }
+pub fn nearly_done(t: &Value) -> bool {
+    let n = rows(t, "checklist").len();
+    !done(t)
+        && (3 * i128::from(current(t)) >= 2 * i128::from(target(t))
+            || (!linked(t) && n > 0 && 3 * checked(t) >= 2 * n))
+}
 pub fn percent(t: &Value) -> f32 {
     if done(t) {
         return 100.;
@@ -51,9 +57,10 @@ pub fn percent(t: &Value) -> f32 {
     let count = rows(t, "checklist").len();
     let n = (100. * current(t) as f64 / target(t) as f64).round();
     if !linked(t) && count > 0 {
-        n.min((100. * checked(t) as f64 / count as f64).round()) as f32
+        n.max((100. * checked(t) as f64 / count as f64).round())
+            .min(99.) as f32
     } else {
-        n as f32
+        n.min(99.) as f32
     }
 }
 pub fn owner<'a>(t: &'a Value, d: &'a Value) -> &'a str {
@@ -171,7 +178,7 @@ impl State {
         let status = match self.filter("status") {
             "Completed" => done(t),
             "Active" => !done(t),
-            "Nearly done" => !done(t) && percent(t) >= 75.,
+            "Nearly done" => nearly_done(t),
             _ => true,
         };
         if !status {
@@ -504,7 +511,7 @@ mod tests {
     fn fresh() -> (App, PathBuf) {
         let mut a = App::default();
         a.setup = None;
-        let dir = std::env::temp_dir().join(format!("ach-{}", id()));
+        let dir = crate::test_support::temp_dir("ach");
         a.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut a.reference);
         let data = json!({"schemaVersion":1,"characters":[{"id":"one","name":"Test Adventurer"}],"items":[],"settings":{"timeZone":"America/New_York"},"achievements":[
  {"id":"a","title":"Complete the Frostvault set","type":"Gear Collection","scope":"character","character":"Test Adventurer","priority":"High","category":"Dungeons & Trials","current":2,"target":4,"progressMode":"linked","checklist":[{"id":"m1","title":"Ice staff","completed":true,"legacy":1},{"id":"m2","title":"Necklace","completed":false}],"extra":"keep","notes":"Check the final boss chest."},
@@ -523,10 +530,26 @@ mod tests {
         Set(k, x.into())
     }
     #[test]
+    fn near_boundary() {
+        let t = json!({"current":0,"target":100,"checklist":[{"completed":true},{"completed":true},{}]});
+        assert!(nearly_done(&t));
+        assert_eq!(percent(&t), 67.);
+        for (n, d, want) in [
+            (66, 100, false),
+            (2, 3, true),
+            (99, 100, true),
+            (100, 100, false),
+            (1, 2, false),
+        ] {
+            assert_eq!(nearly_done(&json!({"current":n,"target":d})), want);
+        }
+        assert_eq!(percent(&json!({"current":999,"target":1000})), 99.);
+    }
+    #[test]
     fn independent_and_linked() {
         let mut t =
             json!({"current":3,"target":4,"checklist":[{"completed":true},{"completed":false}]});
-        assert_eq!(percent(&t), 50.);
+        assert_eq!(percent(&t), 75.);
         assert!(!done(&t));
         t["progressMode"] = json!("linked");
         assert_eq!(percent(&t), 100.);
@@ -654,10 +677,12 @@ mod tests {
     }
     #[test]
     fn screens() {
-        use iced::{Font, Pixels, Rectangle, Renderer, Size};
+        use iced::{Pixels, Rectangle, Renderer, Size};
         let (mut app, dir) = fresh();
-        let mut renderer =
-            Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+        let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+            crate::typography::test_font(),
+            Pixels(16.),
+        ));
         for (screen, actions) in [
             ("active", vec![]),
             ("editor", vec![Edit(Some(0))]),

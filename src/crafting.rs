@@ -420,10 +420,7 @@ mod tests {
     fn fresh() -> (App, PathBuf) {
         let mut a = App::default();
         a.setup = None;
-        let dir = std::env::temp_dir().join(format!(
-            "craft-{}",
-            Utc::now().timestamp_nanos_opt().unwrap()
-        ));
+        let dir = crate::test_support::temp_dir("craft");
         a.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut a.reference);
         let data = json!({"schemaVersion":1,"characters":[{"id":"one","name":"Test Adventurer","server":"NA"}],"items":[],"settings":{"timeZone":"America/New_York","nativeWidgetOrder":["research"]},"research":[
  {"id":"r1","trait":"Divines","item":"Chest","craft":"Clothier","characterId":"one","started":(Utc::now()-TimeDelta::hours(2)).to_rfc3339(),"durationHours":6,"extra":"keep"},
@@ -554,10 +551,12 @@ mod tests {
     }
     #[test]
     fn screens() {
-        use iced::{Font, Pixels, Rectangle, Renderer, Size};
+        use iced::{Pixels, Rectangle, Renderer, Size};
         let (mut app, dir) = fresh();
-        let mut renderer =
-            Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+        let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+            crate::typography::test_font(),
+            Pixels(16.),
+        ));
         for (screen, actions) in [
             ("research", vec![]),
             ("form", vec![Edit(Some(0))]),

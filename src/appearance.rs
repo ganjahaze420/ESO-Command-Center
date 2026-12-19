@@ -158,7 +158,11 @@ impl Scheme {
                 text: self.ink,
                 primary: self.primary,
                 success: self.accent,
-                danger: if self.light() { iced::color!(0xb12738) } else { iced::color!(0xe88469) },
+                danger: if self.light() {
+                    iced::color!(0xb12738)
+                } else {
+                    iced::color!(0xe88469)
+                },
             },
         )
     }
@@ -402,10 +406,7 @@ mod tests {
     fn fresh() -> (App, PathBuf) {
         let mut a = App::default();
         a.setup = None;
-        let dir = std::env::temp_dir().join(format!(
-            "pref-{}",
-            chrono::Utc::now().timestamp_nanos_opt().unwrap()
-        ));
+        let dir = crate::test_support::temp_dir("pref");
         a.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut a.reference);
         let mut d: Value = serde_json::from_str(include_str!("../assets/starter.json")).unwrap();
         d["settings"]["marker"] = json!("unrelated");
@@ -611,10 +612,12 @@ mod tests {
     }
     #[test]
     fn screens() {
-        use iced::{Font, Pixels, Rectangle, Renderer, Size};
+        use iced::{Pixels, Rectangle, Renderer, Size};
         let (mut app, dir) = fresh();
-        let mut renderer =
-            Renderer::Secondary(iced_tiny_skia::Renderer::new(Font::DEFAULT, Pixels(16.)));
+        let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+            crate::typography::test_font(),
+            Pixels(16.),
+        ));
         for (index, s) in SCHEMES.iter().enumerate() {
             let _ = app.update(Msg::Page(13));
             send(

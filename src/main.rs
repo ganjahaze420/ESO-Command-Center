@@ -14,15 +14,21 @@ mod journal;
 mod notes;
 mod offline;
 #[cfg_attr(windows, path = "platform/windows.rs")]
-#[cfg_attr(target_os = "linux", path = "platform/linux.rs")]
+#[cfg_attr(
+    any(target_os = "linux", target_os = "macos"),
+    path = "platform/unix.rs"
+)]
 mod platform;
 mod player;
 #[cfg(test)]
 mod render;
+#[cfg(test)]
+mod test_support;
 mod setup;
 mod sounds;
 mod store;
 mod tasks;
+mod typography;
 mod ui;
 use data::{Entry, Planner, Reference};
 use iced::{widget::scrollable, window, Size, Task};
@@ -40,7 +46,11 @@ fn main() -> iced::Result {
     }
     let logo = image::load_from_memory(ICON).expect("compass").into_rgba8();
     let icon = window::icon::from_rgba(logo.into_raw(), 128, 128).ok();
-    iced::application("ESO Command Center  •  Native", App::update, App::view)
+    let app = iced::application("ESO Command Center", App::update, App::view);
+    typography::FACES
+        .into_iter()
+        .fold(app, |app, face| app.font(face))
+        .default_font(typography::BODY)
         .theme(|app: &App| app.scheme().theme())
         .subscription(|app: &App| {
             iced::Subscription::batch([
@@ -54,14 +64,31 @@ fn main() -> iced::Result {
                 iced::time::every(std::time::Duration::from_secs(1))
                     .map(|_| Msg::Notes(notes::Msg::Tick)),
                 iced::time::every(std::time::Duration::from_secs(30)).map(|_| Msg::Tick),
-                iced::event::listen_with(|event, _, _| match event {
+                iced::event::listen_with(|event, _, id| match event {
+                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+                        key: iced::keyboard::Key::Named(iced::keyboard::key::Named::F11),
+                        ..
+                    }) => Some(Msg::RestoreWindow(id)),
                     iced::Event::Window(
                         window::Event::Opened { size, .. } | window::Event::Resized(size),
                     ) => Some(Msg::WindowWidth(size.width)),
+                    iced::Event::Window(window::Event::FileDropped(path)) => Some(Msg::Notes(
+                        notes::Msg::Extra(notes::extra::Action::Drop(path)),
+                    )),
                     iced::Event::Window(window::Event::Focused) => Some(Msg::Tick),
                     _ => None,
                 }),
-                if app.comp_drag.is_some() {
+                if app.editor.as_ref().is_some_and(|e| e.focused()) {
+                    iced::event::listen_with(|event, _, _| match event {
+                        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
+                            key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
+                            ..
+                        }) => Some(Msg::Notes(notes::Msg::Extra(
+                            notes::extra::Action::ExitFocus,
+                        ))),
+                        _ => None,
+                    })
+                } else if app.comp_drag.is_some() {
                     iced::event::listen_with(|event, status, _| match event {
                         iced::Event::Mouse(iced::mouse::Event::ButtonReleased(
                             iced::mouse::Button::Left,
@@ -170,6 +197,7 @@ enum Msg {
     Journal(journal::Action),
     Notes(notes::Msg),
     Close(window::Id),
+    RestoreWindow(window::Id),
     Tracker(tasks::Action),
     Tick,
     Player(player::Action),
@@ -292,6 +320,12 @@ impl App {
         }
     }
     fn update(&mut self, m: Msg) -> Task<Msg> {
+        if let Msg::RestoreWindow(id) = m {
+            if self.editor.as_ref().is_some_and(|e| e.focused()) {
+                return self.note_action(notes::Msg::Extra(notes::extra::Action::ExitFocus));
+            }
+            return window::change_mode(id, window::Mode::Windowed);
+        }
         if let Msg::Backup(a) = m {
             return self.backup_update(a);
         }
@@ -337,12 +371,18 @@ impl App {
                 return self.navigate(Msg::Page(0));
             }
             Msg::ActiveBuild(id) if self.page == 0 && self.store.native => {
-                let _ = self.navigate(Msg::Page(7));
-                return self.player_update(player::Action::View(id));
+                let nav = self.update(Msg::Page(7));
+                if self.page != 7 {
+                    return nav;
+                }
+                return nav.chain(self.player_update(player::Action::View(id)));
             }
             Msg::ViewCompanionTest(i) if self.page == 6 && self.store.native => {
-                let _ = self.update(Msg::Page(8));
-                return self.journal_update(journal::Action::Open(true, i));
+                let nav = self.update(Msg::Page(8));
+                if self.page != 8 {
+                    return nav;
+                }
+                return nav.chain(self.journal_update(journal::Action::Open(true, i)));
             }
             Msg::Pref(a) => return self.preference_update(a),
             Msg::Page(i) if self.prefs.is_some() => {
@@ -354,6 +394,31 @@ impl App {
             }
             Msg::Close(id) if self.prefs.is_some() => {
                 return self.preference_update(appearance::Action::Leave(None, Some(id)))
+            }
+            Msg::Page(_)
+            | Msg::Close(_)
+            | Msg::Player(player::Action::Cancel | player::Action::List)
+                if self.page == 7 && self.player.page == player::Page::Editor =>
+            {
+                self.player.leave = Some(Box::new(m));
+                return scrollable::snap_to(
+                    scrollable::Id::new("main"),
+                    scrollable::RelativeOffset::START,
+                );
+            }
+            Msg::Player(player::Action::Discard) => {
+                if let Some(next) = self.player.leave.take() {
+                    if matches!(*next, Msg::Player(_)) {
+                        return self.player_update(player::Action::Cancel);
+                    }
+                    self.player = Default::default();
+                    return self.update(*next);
+                }
+                return Task::none();
+            }
+            Msg::Player(player::Action::Keep) => {
+                self.player.leave = None;
+                return Task::none();
             }
             Msg::Achievement(a) => return self.achievement_update(a),
             Msg::Page(i) if self.page == 10 && self.achievements.editing() => {

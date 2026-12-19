@@ -7,7 +7,7 @@ use iced::{
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
-    io::{Cursor, Read},
+    io::Cursor,
 };
 pub const SLOTS: [&str; 10] = [
     "Head",
@@ -41,6 +41,44 @@ pub const TRAITS: [&str; 9] = [
     "Soothing",
     "Vigorous",
 ];
+pub const ONE_HAND: [&str; 5] = ["Axe", "Dagger", "Mace", "Sword", "Shield"];
+pub fn pair(b: &Value) -> String {
+    let first = val(b, "weapon");
+    let second = val(b, "weapon2");
+    if ONE_HAND.contains(&first) && ONE_HAND.contains(&second) {
+        format!("{first} + {second}")
+    } else {
+        first.to_owned()
+    }
+}
+pub fn current_weapon(c: &Value) -> String {
+    let b = active(c);
+    if b.is_null() {
+        val(c, "weapon").to_owned()
+    } else {
+        pair(b)
+    }
+}
+pub fn clean_pair(b: &mut Value, key: &str) {
+    if !ONE_HAND.contains(&val(b, key)) || !ONE_HAND.contains(&val(b, "weapon2")) {
+        if let Some(m) = b.as_object_mut() {
+            for k in ["weapon2", "weapon2Trait", "weapon2Quality"] {
+                m.remove(k);
+            }
+        }
+    }
+}
+#[test]
+fn weapon_tracks_active() {
+    let mut c = json!({"weapon":"Bow","activeBuildId":"a","builds":[{"id":"a","weapon":"Sword","weapon2":"Shield"},{"id":"b","weapon":"Ice Staff"}]});
+    assert_eq!(current_weapon(&c), "Sword + Shield");
+    c["activeBuildId"] = json!("b");
+    assert_eq!(current_weapon(&c), "Ice Staff");
+    c["activeBuildId"] = json!("");
+    assert_eq!(current_weapon(&c), "Bow");
+    clean_pair(&mut c["builds"][1], "weapon");
+    assert!(c["builds"][1].get("weapon2").is_none());
+}
 pub const WEAPONS: [&str; 13] = [
     "Axe",
     "Battle Axe",
@@ -446,10 +484,7 @@ impl App {
                     else {
                         return Ok(());
                     };
-                    let mut buf = vec![];
-                    std::fs::File::open(p)
-                        .and_then(|f| f.take((25 << 20) + 1).read_to_end(&mut buf))
-                        .map_err(|e| e.to_string())?;
+                    let buf = crate::data::bounded(&p, 25 << 20).map_err(|e| e.to_string())?;
                     photo_bytes(&buf)?
                 } else {
                     String::new()
@@ -500,6 +535,7 @@ impl App {
                         }
                     }
                     Screen::Build => {
+                        clean_pair(&mut d, "weapon");
                         d["updatedAt"] = stamp();
                         let target = &mut roster[index];
                         if target["builds"].is_null() {

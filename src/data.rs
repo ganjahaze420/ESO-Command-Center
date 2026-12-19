@@ -134,8 +134,7 @@ impl Planner {
                 "Checklist exceeds the 50 MiB backup limit",
             ));
         }
-        let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
-        let mut out = crate::platform::create(&tmp)?;
+        let (tmp, mut out) = temporary(p)?;
         let result = (|| {
             out.write_all(&bytes)?;
             out.sync_all()?;
@@ -148,6 +147,25 @@ impl Planner {
         result
     }
 }
+pub(crate) fn temporary(dest: &Path) -> io::Result<(std::path::PathBuf, fs::File)> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    for _ in 0..32 {
+        let path = dest.with_extension(format!(
+            "{}.{}.{}.tmp",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        match crate::platform::create(&path) {
+            Ok(f) => return Ok((path, f)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(io::Error::other("Cannot reserve a temporary file"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -160,8 +178,7 @@ mod tests {
     }
     #[test]
     fn roundtrip() {
-        let path = std::env::temp_dir().join(format!("eso-test-{}", std::process::id()));
-        fs::create_dir(&path).unwrap();
+        let path = crate::test_support::temp_dir("eso-test");
         let p = path.join("planner.json");
         let mut a = Planner::load(&p).unwrap();
         a.tasks.push(Entry {

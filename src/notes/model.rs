@@ -349,6 +349,8 @@ impl Frame {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Note {
     #[serde(default)]
+    pub folder: String,
+    #[serde(default)]
     pub attachments: Vec<serde_json::Value>,
     #[serde(default)]
     pub archived: bool,
@@ -365,6 +367,7 @@ pub struct Note {
 impl Note {
     pub fn blank() -> Self {
         Self {
+            folder: String::new(),
             attachments: vec![],
             archived: false,
             original: serde_json::Value::Null,
@@ -558,5 +561,27 @@ impl Frame {
         }
         self.go(target, false);
         Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct Numbering {
+    levels: [usize; 9],
+}
+impl Numbering {
+    pub fn prefix(&mut self, b: &Block) -> String {
+        if b.kind != 5 {
+            self.levels = [0; 9];
+            return String::new();
+        }
+        let depth = usize::from(b.indent.min(8));
+        self.levels[depth + 1..].fill(0);
+        self.levels[depth] += 1;
+        self.levels[..=depth]
+            .iter()
+            .filter(|n| **n != 0)
+            .map(|n| format!("{n}."))
+            .collect::<String>()
+            + " "
     }
 }

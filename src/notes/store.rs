@@ -16,9 +16,11 @@ pub fn dir() -> PathBuf {
 }
 pub fn atomic(p: &Path, b: &[u8]) -> Res<()> {
     let dir = p.parent().ok_or("Missing directory")?;
+    if crate::platform::is_link(dir) {
+        return Err("Unexpected note directory".into());
+    }
     crate::data::private_dir(dir).map_err(err)?;
-    let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
-    let mut f = crate::platform::create(&tmp).map_err(err)?;
+    let (tmp, mut f) = crate::data::temporary(p).map_err(err)?;
     let res = f
         .write_all(b)
         .and_then(|_| f.sync_all())
@@ -43,7 +45,10 @@ pub fn save(dir: &Path, book: &Book) -> Res<()> {
     let p = dir.join("notes.json");
     if p.exists() {
         load(&p)?;
-        atomic(&dir.join("previous.json"), &fs::read(&p).map_err(err)?)?
+        atomic(
+            &dir.join("previous.json"),
+            &crate::data::bounded(&p, 25 << 20).map_err(err)?,
+        )?
     }
     atomic(&p, &serde_json::to_vec(book).map_err(err)?)
 }
@@ -53,7 +58,7 @@ pub fn recover(dir: &Path) -> Res<Book> {
     if p.exists() {
         atomic(
             &dir.join(format!("before-restore-{}.json", id())),
-            &fs::read(&p).map_err(err)?,
+            &crate::data::bounded(&p, 25 << 20).map_err(err)?,
         )?
     }
     atomic(&p, &serde_json::to_vec(&b).map_err(err)?)?;
@@ -139,7 +144,10 @@ pub fn import_images(
                 .is_some_and(|s| !s.is_empty() && s.bytes().all(|n| n.is_ascii_digit()))
         {
             let file = imgpath(path.parent().ok_or("Missing folder")?, &key);
-            if file.is_file() && !file.is_symlink() && !file.parent().unwrap().is_symlink() {
+            if file.is_file()
+                && !crate::platform::is_link(&file)
+                && !crate::platform::is_link(file.parent().unwrap())
+            {
                 ids.insert(key.clone(), add_image(dir, &file)?);
             }
         }

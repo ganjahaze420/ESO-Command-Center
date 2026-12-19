@@ -1,6 +1,6 @@
 [package]
 name = "eso-command-center-native"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.7"
 edition = "2021"
 publish = false
 
@@ -26,12 +26,24 @@ ego-tree="0.10"
 [profile.dev]
 debug = 0
 
+[dependencies.flate2]
+version="1"
+default-features=false
+features=["rust_backend"]
+
+[dependencies.iced_tiny_skia]
+version="0.13"
+[dependencies.iced_graphics]
+version="0.13"
+[dependencies.tiny-skia]
+version="0.11"
+
 [dev-dependencies]
 iced_runtime = "0.13"
-iced_tiny_skia = "0.13"
-iced_graphics = "0.13"
 iced_core = "0.13"
-tiny-skia = "0.11"
 
 [patch.crates-io]
 iced_glyphon = { path = "vendor/iced_glyphon" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version="=0.61.2", features=["Win32_Graphics_Gdi","Win32_Graphics_Printing","Win32_Storage_Xps"] }

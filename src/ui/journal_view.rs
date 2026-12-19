@@ -5,10 +5,16 @@ use iced::widget::column;
 use iced::widget::{pick_list, text_editor};
 use Msg::Journal as j;
 fn btn(t: &'static str, a: Action) -> El<'static> {
-    button(t).on_press(j(a)).padding([8, 14]).into()
+    button(crate::typography::button_text(t))
+        .on_press(j(a))
+        .padding([8, 14])
+        .into()
 }
 fn link(t: &'static str, a: Action) -> El<'static> {
-    button(t).on_press(j(a)).style(button::text).into()
+    button(crate::typography::button_text(t))
+        .on_press(j(a))
+        .style(button::text)
+        .into()
 }
 fn cap(s: impl Into<String>) -> iced::widget::Text<'static> {
     text(s.into())
@@ -30,6 +36,36 @@ fn entry(label: &str, x: &str, cb: impl Fn(String) -> Action + 'static) -> El<'s
     .into()
 }
 fn form(d: &Value, g: &'static str, k: &'static str, l: &str) -> El<'static> {
+    use crate::companions::{ONE_HAND, QUALITIES, TRAITS, WEAPONS};
+    let opts: &[&str] = match k {
+        "weaponType" => &WEAPONS,
+        "weapon2" => &ONE_HAND,
+        "weaponTrait" | "weapon2Trait" => &TRAITS,
+        "weaponQuality" | "weapon2Quality" => &QUALITIES,
+        _ => &[],
+    };
+    if g == "customCompanionConfig" && !opts.is_empty() {
+        let current = s(&d[g], k);
+        let mut list = vec!["—".to_owned()];
+        list.extend(opts.iter().map(|x| x.to_string()));
+        if !current.is_empty() && !opts.contains(&current) {
+            list.push(current.to_owned());
+        }
+        let selected = if current.is_empty() { "—" } else { current }.to_owned();
+        return column![
+            cap(l),
+            pick_list(list, Some(selected), move |x| j(Set(
+                g,
+                k,
+                if x == "—" { String::new() } else { x }
+            )))
+            .padding(10)
+            .width(Fill)
+        ]
+        .spacing(5)
+        .width(Fill)
+        .into();
+    }
     entry(
         l,
         &val(if g.is_empty() { &d[k] } else { &d[g][k] }),
@@ -155,6 +191,9 @@ fn search(v: &Value, q: &str) -> bool {
 }
 fn readable(k: &str) -> String {
     let mut out = String::new();
+    if let Some(rest) = k.strip_prefix("weapon2") {
+        return format!("Weapon 2 {}", readable(rest)).trim().into();
+    }
     for c in k.chars() {
         if c.is_uppercase() {
             out.push(' ')
@@ -180,7 +219,10 @@ fn snapshot(v: &Value, depth: u8) -> El<'static> {
                 }
             } else {
                 let quality = match k.as_str() {
-                    "weapon" | "weaponQuality" | "weaponTrait" => s(v, "weaponQuality"),
+                    "weapon2" | "weapon2Trait" | "weapon2Quality" => s(v, "weapon2Quality"),
+                    "weaponType" | "weapon" | "weaponQuality" | "weaponTrait" => {
+                        s(v, "weaponQuality")
+                    }
                     "quality" => s(v, "quality"),
                     _ => "",
                 };
@@ -210,7 +252,20 @@ fn snapshot(v: &Value, depth: u8) -> El<'static> {
                         &format!("{}", i + 1),
                         parts.join("   ·   "),
                         s(x, "quality"),
-                    ))
+                    ));
+                    let off = &x["offHand"];
+                    if !s(off, "type").is_empty() {
+                        body = body.push(gear_line(
+                            &format!("Bar {} off hand", i + 1),
+                            ["type", "set", "quality", "trait", "enchantment"]
+                                .iter()
+                                .map(|k| s(off, k))
+                                .filter(|v| !v.is_empty())
+                                .collect::<Vec<_>>()
+                                .join("   ·   "),
+                            s(off, "quality"),
+                        ));
+                    }
                 } else if depth < 5 {
                     body = body.push(snapshot(x, depth + 1))
                 }
@@ -245,7 +300,7 @@ impl App {
                         text(desc),
                         row![
                             btn("Keep working", Cancel),
-                            button(confirm)
+                            button(crate::typography::button_text(confirm))
                                 .on_press(j(Confirm))
                                 .style(button::danger)
                                 .padding(8)
@@ -382,7 +437,7 @@ impl App {
                 row![
                     sub(format!("{kind} test   /   {} of 4", st.step)),
                     horizontal_space(),
-                    link("Cancel", Leave(None, None))
+                    btn("Cancel", Leave(None, None))
                 ]
                 .align_y(Alignment::Center),
             );
@@ -404,10 +459,10 @@ impl App {
         } else {
             body = body.push(
                 row![
-                    link("‹ All tests", Back),
+                    btn("‹ All tests", Back),
                     horizontal_space(),
                     btn("Edit test", Edit),
-                    button("Delete test")
+                    button(crate::typography::button_text("Delete test"))
                         .on_press(j(Delete))
                         .style(button::danger)
                         .padding(8)
@@ -530,7 +585,14 @@ impl App {
                         column![
                             sub(l),
                             columns(
-                                fields.iter().map(|&(a, b)| form(d, k, a, b)).collect(),
+                                fields
+                                    .iter()
+                                    .filter(|&&(a, _)| (!a.starts_with("weapon2")
+                                        || crate::companions::ONE_HAND
+                                            .contains(&s(&d[k], "weaponType")))
+                                        && (a != "weaponDetails" || !s(&d[k], a).is_empty()))
+                                    .map(|&(a, b)| form(d, k, a, b))
+                                    .collect(),
                                 wide
                             )
                         ]

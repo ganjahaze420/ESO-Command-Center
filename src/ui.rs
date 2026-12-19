@@ -13,7 +13,7 @@ use iced::{
         button, checkbox, column, container, horizontal_space, image, row, scrollable, text,
         text_input, Column,
     },
-    Alignment, Border, Color, Element, Fill, Font, Theme,
+    Alignment, Border, Color, Element, Fill, Theme,
 };
 use serde_json::Value;
 const SIDEBAR: f32 = 242.;
@@ -62,7 +62,7 @@ fn surface(theme: &Theme, c: Color, edge: Color) -> container::Style {
 }
 // One visual language for card actions, including hover and keyboard focus.
 fn card_action(label: &'static str, msg: Msg) -> El<'static> {
-    button(text(label).size(14))
+    button(crate::typography::button_text(label).size(15))
         .padding([6, 10])
         .style(move |theme: &Theme, status| {
             let p = appearance::palette(theme);
@@ -108,17 +108,14 @@ fn card<'a>(body: impl Into<El<'a>>) -> El<'a> {
 fn heading(s: &str) -> iced::widget::Text<'_> {
     text(s)
         .size(32)
-        .font(Font {
-            family: iced::font::Family::Serif,
-            ..Font::DEFAULT
-        })
+        .font(crate::typography::HEADING)
         .style(crate::appearance::paint(INK))
 }
 fn label(s: &str) -> iced::widget::Text<'_> {
     text(s).size(13).style(crate::appearance::paint(GOLD))
 }
 fn nav(i: usize, active: bool, compact: bool) -> El<'static> {
-    button(text(PAGES[i].0).size(16))
+    button(crate::typography::button_text(PAGES[i].0).size(16))
         .width(Fill)
         .padding([if compact { 4 } else { 8 }, 14])
         .on_press(Msg::Page(i))
@@ -252,7 +249,7 @@ impl App {
                 continue;
             }
             if let Some(t) = match i {
-                0 => Some("WORKSPACE"),
+                0 => Some("NAVIGATION"),
                 2 => Some(if self.store.native {
                     "NATIVE WORKSPACE"
                 } else {
@@ -281,10 +278,10 @@ impl App {
         if self.shortcuts() && self.page != 12 {
             rail_body = rail_body.push(
                 row![
-                    button("Dashboard")
+                    button(crate::typography::button_text("Dashboard"))
                         .on_press(Msg::Page(0))
                         .style(button::secondary),
-                    button("Top")
+                    button(crate::typography::button_text("Top"))
                         .on_press(Msg::Pref(appearance::Action::Top))
                         .style(button::text)
                 ]
@@ -302,7 +299,7 @@ impl App {
         if self.page == 12 {
             if let Some(ed) = &self.editor {
                 let page = ed.themed_view(self.scheme().light()).map(Msg::Notes);
-                if self.window_width < 1300. {
+                if ed.focused() || self.window_width < 1300. {
                     return page;
                 }
                 return row![rail, page].into();
@@ -313,7 +310,7 @@ impl App {
             let warning = if self.reference.origin == "Prototype starter records" {
                 "STARTER DATA   /   READ ONLY"
             } else {
-                "TAURI DATA   /   READ ONLY"
+                "PREVIEW   /   READ ONLY"
             };
             header = header.push(horizontal_space()).push(label(warning));
         }
@@ -329,7 +326,7 @@ impl App {
             1 => self.checklist(),
             2..=4 if self.store.native => self.tracker_view(),
             5 if self.store.native => column![
-                button("Back to Settings")
+                button(crate::typography::button_text("Back to Settings"))
                     .style(button::text)
                     .on_press(Msg::Page(13)),
                 self.characters()
@@ -362,8 +359,8 @@ impl App {
         }
         let navigation = container(
             row![
-                button("Dashboard").on_press(Msg::Page(0)),
-                button("Go to top")
+                button(crate::typography::button_text("Dashboard")).on_press(Msg::Page(0)),
+                button(crate::typography::button_text("Go to top"))
                     .style(button::secondary)
                     .on_press(Msg::Pref(appearance::Action::Top))
             ]
@@ -420,9 +417,15 @@ impl App {
                 .find(|b| !id.is_empty() && b["id"] == id && b["characterId"] == c["id"])
             {
                 body = body.push(
-                    button(text(format!("Active build   ·   {}", s(build, "name"))).size(15))
-                        .style(button::secondary)
-                        .on_press(Msg::ActiveBuild(id.into())),
+                    button(
+                        crate::typography::button_text(format!(
+                            "Active build   ·   {}",
+                            s(build, "name")
+                        ))
+                        .size(15),
+                    )
+                    .style(button::secondary)
+                    .on_press(Msg::ActiveBuild(id.into())),
                 )
             } else {
                 body = body.push(
@@ -437,7 +440,7 @@ impl App {
         }
         card(
             body.push(
-                button("Manage characters")
+                button(crate::typography::button_text("Manage characters"))
                     .style(button::text)
                     .on_press(Msg::Page(5)),
             ),
@@ -464,7 +467,7 @@ impl App {
             ))
             .style(crate::appearance::paint(MUTED)),
             horizontal_space(),
-            button("Data sources")
+            button(crate::typography::button_text("Data sources"))
                 .on_press(Msg::Page(13))
                 .style(button::text)
         ]
@@ -473,11 +476,13 @@ impl App {
 
         if self.store.native {
             header = header.push(
-                button(if self.dashboard_customizing {
-                    "Done customizing"
-                } else {
-                    "Customize Dashboard"
-                })
+                button(crate::typography::button_text(
+                    if self.dashboard_customizing {
+                        "Done customizing"
+                    } else {
+                        "Customize Dashboard"
+                    },
+                ))
                 .on_press(Msg::Tracker(tasks::Action::DashboardCustomize)),
             );
         }
@@ -535,7 +540,7 @@ impl App {
                     ("−", width.saturating_sub(1), width > 1),
                     ("+", width + 1, width < 4),
                 ] {
-                    let mut control = button(caption);
+                    let mut control = button(crate::typography::button_text(caption));
                     if enabled {
                         control = control
                             .on_press(Msg::Tracker(tasks::Action::WidgetSize(key.clone(), target)));
@@ -546,7 +551,7 @@ impl App {
                 for (caption, direction, enabled) in
                     [("↑", -1, index > 0), ("↓", 1, index + 1 < order.len())]
                 {
-                    let mut control = button(caption);
+                    let mut control = button(crate::typography::button_text(caption));
                     if enabled {
                         control = control.on_press(Msg::Tracker(tasks::Action::WidgetMove(
                             key.clone(),
@@ -564,10 +569,10 @@ impl App {
                     text("Restore default widget visibility, sizes and order? Your workspace data will not be deleted.")
                         .style(crate::appearance::paint(GOLD))
                 ).push(row![
-                    button("Cancel").on_press(Msg::Tracker(
+                    button(crate::typography::button_text("Cancel")).on_press(Msg::Tracker(
                         tasks::Action::DashboardResetCancel
                     )),
-                    button("Restore defaults").on_press(
+                    button(crate::typography::button_text("Restore defaults")).on_press(
                         Msg::Tracker(
                             tasks::Action::DashboardResetConfirm
                         )
@@ -575,7 +580,7 @@ impl App {
                 ].spacing(10));
             } else {
                 panel = panel.push(
-                    button("Restore default layout")
+                    button(crate::typography::button_text("Restore default layout"))
                         .style(button::text)
                         .on_press(Msg::Tracker(tasks::Action::DashboardResetRequest)),
                 );
@@ -587,7 +592,8 @@ impl App {
                         text("Drag active: release over another widget handle.")
                             .style(crate::appearance::paint(GOLD)),
                         horizontal_space(),
-                        button("Cancel drag").on_press(Msg::DashboardDragCancel)
+                        button(crate::typography::button_text("Cancel drag"))
+                            .on_press(Msg::DashboardDragCancel)
                     ]
                     .spacing(10)
                     .align_y(Alignment::Center),
@@ -621,7 +627,7 @@ impl App {
         let mut tasks = column![row![
             text("Daily checklist").size(21),
             horizontal_space(),
-            button("View all")
+            button(crate::typography::button_text("View all"))
                 .style(button::text)
                 .on_press(Msg::Page(2))
         ]
@@ -660,7 +666,7 @@ impl App {
         for i in [5, 6, 7, 8] {
             roster = roster.push(
                 row![
-                    button(PAGES[i].0)
+                    button(crate::typography::button_text(PAGES[i].0))
                         .style(button::text)
                         .on_press(Msg::Page(i)),
                     horizontal_space(),
@@ -729,7 +735,7 @@ impl App {
                             .size(14)
                             .style(crate::appearance::paint(MUTED)),
                         iced::widget::progress_bar(0.0..=100.0, percent).height(8),
-                        button("View all")
+                        button(crate::typography::button_text("View all"))
                             .style(button::text)
                             .on_press(Msg::Page(page))
                     ]
@@ -780,7 +786,7 @@ impl App {
                     text(format!("{n} open tasks"))
                         .size(15)
                         .style(crate::appearance::paint(MUTED)),
-                    button("Open checklist").on_press(Msg::Page(1))
+                    button(crate::typography::button_text("Open checklist")).on_press(Msg::Page(1))
                 ]
                 .spacing(10),
             ),
@@ -937,7 +943,8 @@ impl App {
             }
             count += 1;
             if count > self.limit {
-                body = body.push(button("Show more").on_press(Msg::More));
+                body = body
+                    .push(button(crate::typography::button_text("Show more")).on_press(Msg::More));
                 break;
             }
             let mut info =
@@ -966,7 +973,7 @@ impl App {
                     .padding(10)
                     .on_input(Msg::Draft)
                     .on_submit(Msg::Add),
-                button("Add task")
+                button(crate::typography::button_text("Add task"))
                     .padding(10)
                     .on_press_maybe((!self.draft.trim().is_empty()).then_some(Msg::Add))
             ]
@@ -979,15 +986,17 @@ impl App {
             .align_y(Alignment::Center)
             .spacing(10);
             line = if self.remove == Some(i) {
-                line.push(button("Cancel").on_press(Msg::Remove(None)))
-                    .push(
-                        button("Delete task")
-                            .style(button::danger)
-                            .on_press(Msg::Delete),
-                    )
+                line.push(
+                    button(crate::typography::button_text("Cancel")).on_press(Msg::Remove(None)),
+                )
+                .push(
+                    button(crate::typography::button_text("Delete task"))
+                        .style(button::danger)
+                        .on_press(Msg::Delete),
+                )
             } else {
                 line.push(
-                    button("Remove")
+                    button(crate::typography::button_text("Remove"))
                         .style(button::text)
                         .on_press(Msg::Remove(Some(i))),
                 )
@@ -999,8 +1008,26 @@ impl App {
     fn characters(&self) -> El<'_> {
         use iced::widget::pick_list;
         if let Some(r) = &self.removal {
-            return card(column![text(format!("Delete {}?",r.name)).size(24).style(crate::appearance::paint(GOLD)),text("The following records will be removed from the native workspace."),text(&r.summary).style(crate::appearance::paint(INK)),text("Original Tauri files are untouched. This replaces the previous recovery copy.").style(crate::appearance::paint(MUTED)),
-row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").style(button::danger).on_press(Msg::ConfirmRemoval)].spacing(12)].spacing(16));
+            return card(
+                column![
+                    text(format!("Delete {}?", r.name))
+                        .size(24)
+                        .style(crate::appearance::paint(GOLD)),
+                    text("The following records will be removed from the native workspace."),
+                    text(&r.summary).style(crate::appearance::paint(INK)),
+                    text("Original files are untouched. This replaces the previous recovery copy.")
+                        .style(crate::appearance::paint(MUTED)),
+                    row![
+                        button(crate::typography::button_text("Cancel"))
+                            .on_press(Msg::CancelRemoval),
+                        button(crate::typography::button_text("Delete character"))
+                            .style(button::danger)
+                            .on_press(Msg::ConfirmRemoval)
+                    ]
+                    .spacing(12)
+                ]
+                .spacing(16),
+            );
         }
         if let Some(f) = &self.form {
             let input = |i: usize, p: &'static str| {
@@ -1072,10 +1099,11 @@ row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").st
                     .spacing(6),
                     row![
                         horizontal_space(),
-                        button("Cancel")
+                        button(crate::typography::button_text("Cancel"))
                             .style(button::secondary)
                             .on_press(Msg::Cancel),
-                        button("Save character").on_press(Msg::SaveCharacter)
+                        button(crate::typography::button_text("Save character"))
+                            .on_press(Msg::SaveCharacter)
                     ]
                     .spacing(12)
                 ]
@@ -1086,7 +1114,7 @@ row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").st
             text_input("Search characters…", &self.query)
                 .padding(10)
                 .on_input(Msg::Search),
-            button("Add character")
+            button(crate::typography::button_text("Add character"))
                 .padding(10)
                 .on_press(Msg::Edit(None))
         ]
@@ -1131,8 +1159,9 @@ row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").st
             body = body.push(card(
                 row![
                     details,
-                    button("Edit").on_press(Msg::Edit(Some(s(c, "id").into()))),
-                    button("Delete")
+                    button(crate::typography::button_text("Edit"))
+                        .on_press(Msg::Edit(Some(s(c, "id").into()))),
+                    button(crate::typography::button_text("Delete"))
                         .style(button::danger)
                         .on_press(Msg::RemoveCharacter(s(c, "id").into()))
                 ]
@@ -1162,7 +1191,8 @@ row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").st
                         self.reference.rows("playerBuilds").len()
                     )),
                     horizontal_space(),
-                    button("Manage characters").on_press(Msg::Page(5))
+                    button(crate::typography::button_text("Manage characters"))
+                        .on_press(Msg::Page(5))
                 ]
                 .align_y(Alignment::Center),
                 row![
@@ -1171,7 +1201,8 @@ row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").st
                         dashboard::WIDGETS.len()
                     )),
                     horizontal_space(),
-                    button("Customize Dashboard").on_press(Msg::ArrangeWidgets)
+                    button(crate::typography::button_text("Customize Dashboard"))
+                        .on_press(Msg::ArrangeWidgets)
                 ]
                 .align_y(Alignment::Center),
                 row![
@@ -1179,7 +1210,7 @@ row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").st
                         .size(14)
                         .style(appearance::paint(MUTED)),
                     horizontal_space(),
-                    button("Run setup again")
+                    button(crate::typography::button_text("Run setup again"))
                         .style(button::secondary)
                         .on_press(Msg::Setup(setup::Action::Open))
                 ]
@@ -1212,18 +1243,20 @@ row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").st
         if !self.store.native {
             panel = panel
                 .push(text(&self.reference.warning).style(crate::appearance::paint(MUTED)))
-                .push(button("Reload preview").on_press(Msg::Refresh));
+                .push(
+                    button(crate::typography::button_text("Reload preview")).on_press(Msg::Refresh),
+                );
             if !self.store.blocked && self.reference.origin != "Prototype starter records" {
-                panel=panel.push(text("Copy this save once to edit characters. The native copy stays separate. Later Tauri changes will not sync. Attachment references are retained, but files stay in Tauri.")).push(button("Create native copy").padding(10).on_press(Msg::CreateWorkspace))
+                panel=panel.push(text("Copy this save once to edit characters. The native copy stays separate. Later changes to the original will not sync. Attachment references are retained, but files stay in the original folder.")).push(button(crate::typography::button_text("Create native copy")).padding(10).on_press(Msg::CreateWorkspace))
             }
         }
         if !self.store.blocked && !self.store.native {
             panel = panel.push(
-                button(if self.store.native {
+                button(crate::typography::button_text(if self.store.native {
                     "Run setup again"
                 } else {
                     "Open setup"
-                })
+                }))
                 .style(button::secondary)
                 .on_press(Msg::Setup(setup::Action::Open)),
             )
@@ -1236,8 +1269,8 @@ row![button("Cancel").on_press(Msg::CancelRemoval),button("Delete character").st
             );
             if self.store.backup().is_file() {
                 panel=panel.push(if self.confirm_restore{
-column![text("Replace the native workspace with the previous saved version? Your separate checklist stays unchanged."),row![button("Cancel").on_press(Msg::Restore(false)),button("Restore previous").style(button::danger).on_press(Msg::ConfirmRestore)].spacing(12)].spacing(10)
-}else{column![button("Restore previous copy").style(button::secondary).on_press(Msg::Restore(true))]})
+column![text("Replace the native workspace with the previous saved version? Your separate checklist stays unchanged."),row![button(crate::typography::button_text("Cancel")).on_press(Msg::Restore(false)),button(crate::typography::button_text("Restore previous")).style(button::danger).on_press(Msg::ConfirmRestore)].spacing(12)].spacing(10)
+}else{column![button(crate::typography::button_text("Restore previous copy")).style(button::secondary).on_press(Msg::Restore(true))]})
             } else {
                 panel=panel.push(text("No previous copy available. A backup is created before each workspace change.").style(crate::appearance::paint(MUTED)))
             }
@@ -1257,7 +1290,7 @@ column![text("Replace the native workspace with the previous saved version? Your
                             env!("CARGO_PKG_VERSION"),
                             "    •    {}"
                         ),
-                        if cfg!(windows) { "Windows" } else { "Linux" }
+                        if cfg!(windows) { "Windows" } else if cfg!(target_os="macos") {"macOS"} else { "Linux" }
                     )),
                     text("Local saves    •    No ads, analytics or online services")
                         .style(appearance::paint(MUTED)),
@@ -1343,8 +1376,9 @@ impl App {
                 } else {
                     body = body.push(
                         row![
-                            button("Import backup").on_press(Msg::Backup(backup::Action::Import)),
-                            text("Native ZIP, Tauri v1 ZIP or workspace JSON")
+                            button(crate::typography::button_text("Import backup"))
+                                .on_press(Msg::Backup(backup::Action::Import)),
+                            text("ZIP backup or workspace JSON")
                         ]
                         .spacing(12)
                         .align_y(Alignment::Center),
@@ -1354,7 +1388,7 @@ impl App {
                     }
                     body = body.push(iced::widget::horizontal_rule(1));
                     if source {
-                        body=body.push(text("Use your Tauri records").size(22).style(crate::appearance::paint(SAGE))).push(text(&self.reference.origin).size(14)).push("Copy your current save once and go straight to the dashboard. Attachments stay in Tauri. Later changes do not sync.").push(button("Copy save and finish").on_press(Msg::Setup(Copy))).push(iced::widget::horizontal_rule(1))
+                        body=body.push(text("Use your existing records").size(22).style(crate::appearance::paint(SAGE))).push(text(&self.reference.origin).size(14)).push("Copy your current save once and go straight to the dashboard. Attachments stay in the original folder. Later changes do not sync.").push(button(crate::typography::button_text("Copy save and finish")).on_press(Msg::Setup(Copy))).push(iced::widget::horizontal_rule(1))
                     } else if !self.reference.warning.is_empty() {
                         body = body.push(
                             text(&self.reference.warning).style(crate::appearance::paint(MUTED)),
@@ -1444,13 +1478,16 @@ impl App {
                         ]
                         .spacing(10),
                     )
-                    .push(button("Add to list").on_press(Msg::Setup(Add)));
+                    .push(
+                        button(crate::typography::button_text("Add to list"))
+                            .on_press(Msg::Setup(Add)),
+                    );
                 for (i, f) in w.additions.iter().enumerate() {
                     body = body.push(
                         row![
                             text(format!("{}   ·   {}", f.values[0], f.values[2])),
                             horizontal_space(),
-                            button("Remove")
+                            button(crate::typography::button_text("Remove"))
                                 .style(button::text)
                                 .on_press(Msg::Setup(Remove(i)))
                         ]
@@ -1491,7 +1528,7 @@ impl App {
                 if source {
                     body = body.push(
                         text(
-                            "This starts fresh. To use the Tauri save instead, go back to Welcome.",
+                            "This starts fresh. To use the original save instead, go back to Welcome.",
                         )
                         .style(crate::appearance::paint(GOLD)),
                     )
@@ -1499,27 +1536,31 @@ impl App {
             }
         }
         let mut actions = row![
-            button(if native { "Cancel" } else { "Skip setup" })
-                .style(button::text)
-                .on_press(Msg::Setup(Close)),
+            button(crate::typography::button_text(if native {
+                "Cancel"
+            } else {
+                "Skip setup"
+            }))
+            .style(button::text)
+            .on_press(Msg::Setup(Close)),
             horizontal_space()
         ]
         .spacing(12);
         if w.step > 0 {
             actions = actions.push(
-                button("Back")
+                button(crate::typography::button_text("Back"))
                     .style(button::secondary)
                     .on_press(Msg::Setup(Back)),
             )
         }
         actions = actions.push(
-            button(if w.step == 3 {
+            button(crate::typography::button_text(if w.step == 3 {
                 "Finish setup"
             } else if w.step == 0 && !native {
                 "Start fresh"
             } else {
                 "Continue"
-            })
+            }))
             .padding([9, 16])
             .on_press(Msg::Setup(if w.step == 3 { Finish } else { Next })),
         );

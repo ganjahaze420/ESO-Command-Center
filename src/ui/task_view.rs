@@ -7,19 +7,19 @@ use crate::{
 use iced::widget::{column, horizontal_rule, pick_list, progress_bar, Row};
 use Msg::Tracker as T;
 fn btn(t: &'static str, a: Action) -> El<'static> {
-    button(text(t).size(14))
+    button(crate::typography::button_text(t).size(15))
         .padding([8, 11])
         .on_press(T(a))
         .into()
 }
 fn link(t: &'static str, a: Action) -> El<'static> {
-    button(text(t).size(14))
+    button(crate::typography::button_text(t).size(15))
         .style(button::text)
         .on_press(T(a))
         .into()
 }
 fn red(t: &'static str, a: Action) -> El<'static> {
-    button(text(t).size(14))
+    button(crate::typography::button_text(t).size(15))
         .style(button::danger)
         .on_press(T(a))
         .into()
@@ -98,7 +98,7 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
     );
     let controls = || {
         row![
-            link("Cancel", Cancel),
+            btn("Cancel", Cancel),
             horizontal_space(),
             btn("Save changes", Save)
         ]
@@ -108,7 +108,7 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
         row![
             text(heading).size(21).style(crate::appearance::paint(SAGE)),
             horizontal_space(),
-            link("Cancel", Cancel),
+            btn("Cancel", Cancel),
             btn("Save changes", Save)
         ]
         .spacing(10)
@@ -263,13 +263,17 @@ fn task_card<'a>(
             if !economy(t) && !(goal && done) {
                 progress = progress
                     .push(
-                        button(text(format!("-{}", increment(t))).size(14))
-                            .style(button::secondary)
-                            .on_press(T(Adjust(id.clone(), -1))),
+                        button(
+                            crate::typography::button_text(format!("-{}", increment(t))).size(15),
+                        )
+                        .style(button::secondary)
+                        .on_press(T(Adjust(id.clone(), -1))),
                     )
                     .push(
-                        button(text(format!("+{}", increment(t))).size(14))
-                            .on_press(T(Adjust(id.clone(), 1))),
+                        button(
+                            crate::typography::button_text(format!("+{}", increment(t))).size(15),
+                        )
+                        .on_press(T(Adjust(id.clone(), 1))),
                     )
             }
         }
@@ -279,13 +283,13 @@ fn task_card<'a>(
         let checked = subs.iter().filter(|sub| sub["completed"] == true).count();
         body = body.push(
             button(
-                text(format!(
+                crate::typography::button_text(format!(
                     "{} steps ({}/{})",
                     if collapsed { "▸" } else { "▾" },
                     checked,
                     subs.len()
                 ))
-                .size(14),
+                .size(15),
             )
             .style(button::text)
             .on_press(T(ToggleSteps(id.clone()))),
@@ -549,14 +553,13 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         } else {
             "Hide subtasks"
         };
-        let mut list =
-            column![
-                button(text(format!("{action}  ({count}/{})", steps.len())).size(14))
-                    .padding([3, 7])
-                    .style(button::secondary)
-                    .on_press(T(ToggleDashboardSteps(id.into())))
-            ]
-            .spacing(7);
+        let mut list = column![button(
+            crate::typography::button_text(format!("{action}  ({count}/{})", steps.len())).size(15)
+        )
+        .padding([3, 7])
+        .style(button::secondary)
+        .on_press(T(ToggleDashboardSteps(id.into())))]
+        .spacing(7);
         if !hidden {
             for (index, step) in steps.iter().enumerate() {
                 list = list.push(
@@ -588,12 +591,12 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
             row![
                 text(title).style(crate::appearance::paint(SAGE)),
                 horizontal_space(),
-                button("View all")
+                button(crate::typography::button_text("View all"))
                     .style(button::text)
                     .on_press(Msg::Page(page))
             ],
             row![
-                button(text("Open").size(14))
+                button(crate::typography::button_text("Open").size(15))
                     .padding([3, 9])
                     .style(if done {
                         button::secondary
@@ -601,7 +604,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                         button::primary
                     })
                     .on_press(Msg::PinnedView(page - 2, false)),
-                button(text("Completed").size(14))
+                button(crate::typography::button_text("Completed").size(15))
                     .padding([3, 9])
                     .style(if done {
                         button::primary

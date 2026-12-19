@@ -180,19 +180,24 @@ pub fn export_from(doc: &Doc, ext: &str, dir: &std::path::Path) -> String {
     let html = ext == "html";
     let mut out = Vec::new();
     let mut table = false;
-    let mut count = 0;
+    let mut count = Numbering::default();
     for (row, b) in doc.rows() {
-        if b.kind == 5 {
-            count += 1
-        } else {
-            count = 0
-        }
+        let number = count.prefix(b);
         let prefix = match b.kind {
             1 => "# ".into(),
             2 => "## ".into(),
             3 => "### ".into(),
             4 => "- ".into(),
-            5 => format!("{count}. "),
+            5 if !html => format!(
+                "{}{}. ",
+                "    ".repeat(b.indent as usize),
+                number
+                    .trim_end_matches([' ', '.'])
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or("1")
+            ),
+            5 => number,
             6 => "- [ ] ".into(),
             7 => "- [x] ".into(),
             8 => "---".into(),

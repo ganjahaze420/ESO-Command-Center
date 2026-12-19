@@ -8,13 +8,13 @@ use chrono::Utc;
 use iced::widget::{column, pick_list, progress_bar};
 use Msg::Craft as C;
 fn btn(x: &'static str, a: Action) -> El<'static> {
-    button(text(x).size(15))
+    button(crate::typography::button_text(x).size(15))
         .padding([8, 12])
         .on_press(C(a))
         .into()
 }
 fn link(x: &'static str, a: Action) -> El<'static> {
-    button(text(x).size(15))
+    button(crate::typography::button_text(x).size(15))
         .style(button::text)
         .on_press(C(a))
         .into()
@@ -182,7 +182,9 @@ impl App {
                         text("Your unsaved edits will be lost."),
                         row![
                             btn("Keep editing", Keep),
-                            button("Discard").style(button::danger).on_press(C(Discard))
+                            button(crate::typography::button_text("Discard"))
+                                .style(button::danger)
+                                .on_press(C(Discard))
                         ]
                         .spacing(12)
                     ]
@@ -205,7 +207,9 @@ impl App {
                         small("This removes the tracker entry from the native workspace."),
                         row![
                             btn("Cancel", Cancel),
-                            button("Remove").style(button::danger).on_press(C(Confirm))
+                            button(crate::typography::button_text("Remove"))
+                                .style(button::danger)
+                                .on_press(C(Confirm))
                         ]
                         .spacing(12)
                     ]
@@ -257,7 +261,7 @@ impl App {
             }
             return body
                 .push(card(f.push(row![
-                    link("Cancel", Cancel),
+                    btn("Cancel", Cancel),
                     horizontal_space(),
                     btn("Save research", Save)
                 ])))

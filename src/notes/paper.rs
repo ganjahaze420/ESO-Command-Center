@@ -14,6 +14,8 @@ use iced::{
 };
 type P = <Renderer as text::Renderer>::Paragraph;
 pub struct Paper<'a> {
+    pub folds: &'a std::collections::BTreeSet<usize>,
+    pub keys: &'a std::collections::BTreeMap<usize, String>,
     pub light: bool,
     pub refocus: u64,
     pub dir: &'a std::path::Path,
@@ -36,6 +38,7 @@ struct Part {
     check: bool,
     grid: bool,
     marks: Vec<(Rectangle, Color)>,
+    print_breaks: Vec<f32>,
 }
 #[derive(Default)]
 struct State {
@@ -46,6 +49,7 @@ struct State {
     caret: Rectangle,
     drag: bool,
     shift: bool,
+    command: bool,
     click: Option<mouse::Click>,
     drag_span: Option<(usize, usize, bool)>,
     preferred_x: Option<f32>,
@@ -80,15 +84,15 @@ fn line(x: f32, y: f32, w: f32, h: f32) -> Rectangle {
 fn font(s: &Style, heading: bool) -> Font {
     Font {
         family: match s.font {
-            1 => iced::font::Family::Serif,
-            2 => iced::font::Family::Monospace,
-            _ if heading => iced::font::Family::Serif,
-            _ => iced::font::Family::SansSerif,
+            1 => crate::typography::HEADING.family,
+            2 => crate::typography::MONO.family,
+            _ if heading => crate::typography::HEADING.family,
+            _ => crate::typography::BODY.family,
         },
         weight: if s.bold || heading {
             iced::font::Weight::Bold
         } else {
-            iced::font::Weight::Normal
+            crate::typography::BODY.weight
         },
         style: if s.italic {
             iced::font::Style::Italic
@@ -127,18 +131,25 @@ impl State {
         self.width = size.width;
         let mut y = 16.;
         let mut index = 0;
-        let mut number = 0;
+        let mut number = Numbering::default();
+        let mut hidden = 0;
         for (row, b) in f.doc.rows() {
             let grid = b.kind == 9;
             let head = (1..=3).contains(&b.kind);
-            if b.kind == 5 {
-                number += 1
-            } else {
-                number = 0
+            let numbered = number.prefix(b);
+            if hidden > 0 && (!head || b.kind > hidden) {
+                index += row.len() + 1;
+                continue;
+            }
+            hidden = 0;
+            let folded = head && editor.folds.contains(&index);
+            if folded {
+                hidden = b.kind
             }
             let prefix = match b.kind {
                 4 => "•  ".into(),
-                5 => format!("{number}.  "),
+                5 => numbered,
+                _ if folded => "▸  ".into(),
                 6 => "[ ]  ".into(),
                 7 => "[x]  ".into(),
                 _ => String::new(),
@@ -150,7 +161,10 @@ impl State {
                 if !self.cached.contains_key(&path) {
                     // Iced was built without image codecs. Decode with our own bounded reader.
                     let decoded = cached.remove(&path).or_else(|| {
-                        let mut reader = ::image::ImageReader::open(&path).ok()?;
+                        let data = crate::data::bounded(&path, 25 << 20).ok()?;
+                        let mut reader = ::image::ImageReader::new(std::io::Cursor::new(data))
+                            .with_guessed_format()
+                            .ok()?;
                         let mut lim = ::image::Limits::default();
                         lim.max_image_width = Some(8192);
                         lim.max_image_height = Some(8192);
@@ -230,14 +244,17 @@ impl State {
                     } else {
                         rgb(HEX[s.color as usize])
                     };
-                    let color = if editor.light && !selected && !hits[index + i] && s.highlight == 0 {
+                    let color = if editor.light && !selected && !hits[index + i] && s.highlight == 0
+                    {
                         if !s.link.is_empty() {
                             rgb(0x005c99)
                         } else if head && s.color == 0 {
                             rgb(0x154d86)
                         } else {
-                            rgb([0x102942, 0x805300, 0x166239, 0x105791, 0xa12135,
-                                0x66339a, 0x00645e, 0x9c4100, 0x425e75, 0x354250][s.color as usize])
+                            rgb([
+                                0x102942, 0x805300, 0x166239, 0x105791, 0xa12135, 0x66339a,
+                                0x00645e, 0x9c4100, 0x425e75, 0x354250,
+                            ][s.color as usize])
                         }
                     } else {
                         color
@@ -274,7 +291,7 @@ impl State {
                     bounds: Size::new((w - 12.).max(1.), f32::INFINITY),
                     size: default.into(),
                     line_height: text::LineHeight::Relative(1.35),
-                    font: Font::DEFAULT,
+                    font: crate::typography::BODY,
                     horizontal_alignment: alignment::Horizontal::Left,
                     vertical_alignment: alignment::Vertical::Top,
                     shaping: text::Shaping::Advanced,
@@ -288,10 +305,14 @@ impl State {
                     _ => 0.,
                 };
                 let mut marks = vec![];
+                let mut print_breaks = Vec::new();
                 for (n, (sel, under, strike, cur, color)) in attrs.iter().enumerate() {
                     let rects = p.span_bounds(n);
                     for r in &rects {
                         let r = *r + Vector::new(x, y);
+                        if h > 960. && print_breaks.last() != Some(&r.y) {
+                            print_breaks.push(r.y);
+                        }
                         if let Some(bg) = sel {
                             marks.push((r, *bg))
                         }
@@ -337,6 +358,7 @@ impl State {
                     check: matches!(b.kind, 6 | 7),
                     grid,
                     marks,
+                    print_breaks,
                 });
                 index += cell.len() + 1;
                 max_h = max_h.max(h)
@@ -375,7 +397,10 @@ impl State {
                 p.p.hit_test(Point::new((x - p.x).max(0.), (y - p.y).clamp(0., p.h - 1.)))
                     .map_or(0, |h| h.cursor());
             let pos = p.bytes.partition_point(|b| *b <= at).saturating_sub(1);
-            result = ((p.first + pos).min(p.last), p.check && x - p.x < p.prefix)
+            result = (
+                (p.first + pos).min(p.last),
+                p.check && dy == 0. && x >= p.x && x - p.x < p.prefix,
+            )
         }
         result
     }
@@ -411,7 +436,15 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
         let delta = Vector::new(b.x, b.y - st.scroll);
         r.with_layer(b, |r| {
             let colors = crate::appearance::palette(theme);
-            quad(r, b, if colors.light() { colors.panel } else { colors.rail });
+            quad(
+                r,
+                b,
+                if colors.light() {
+                    colors.panel
+                } else {
+                    colors.rail
+                },
+            );
             for (img, rect) in &st.pictures {
                 r.draw_image(image::Image::new(img.clone()), *rect + delta)
             }
@@ -492,6 +525,7 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
             }
             Event::Keyboard(keyboard::Event::ModifiersChanged(m)) => {
                 st.shift = m.shift();
+                st.command = m.command();
                 return ignored;
             }
             Event::Mouse(ME::ButtonPressed(mouse::Button::Left)) => {
@@ -502,6 +536,17 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                     return ignored;
                 };
                 let (i, check) = st.hit(p.x, p.y + st.scroll);
+                if st.command && !self.preview {
+                    if let Some(key) = f
+                        .doc
+                        .0
+                        .get(i)
+                        .and_then(|a| a.style.link.strip_prefix("ecc:"))
+                    {
+                        shell.publish(Extra(super::extra::Action::Follow(key.to_string())));
+                        return captured;
+                    }
+                }
                 st.drag = !check;
                 if check && !self.preview {
                     Check(i)
@@ -563,6 +608,15 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                 let i = f.cursor;
                 if let Key::Character(k) = key.as_ref() {
                     if jump {
+                        if !shift {
+                            if let Some(a) = super::extra::command(self.keys, &k.to_lowercase()) {
+                                if matches!(a, Tools(_)) {
+                                    st.focus = false
+                                }
+                                shell.publish(a);
+                                return captured;
+                            }
+                        }
                         let action = match k.to_lowercase().as_str() {
                             "a" => All,
                             "c" | "x" => {
@@ -585,24 +639,10 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                                     return captured;
                                 }
                             }
-                            "s" => Save,
-                            "n" => New,
-                            "k" => {
-                                st.focus = false;
-                                Tools(2)
-                            }
                             "b" if shift => ClearStyle,
                             "+" | "=" => Zoom(5),
                             "-" => Zoom(-5),
-                            "b" => Fmt(Format::Bold),
-                            "i" => Fmt(Format::Italic),
-                            "u" => Fmt(Format::Underline),
-                            "z" if !shift => Undo,
-                            "z" | "y" => Redo,
-                            "f" => {
-                                st.focus = false;
-                                Tools(1)
-                            }
+                            "z" if shift => Redo,
                             _ => return ignored,
                         };
                         shell.publish(action);
@@ -689,4 +729,133 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
         shell.publish(m);
         captured
     }
+}
+
+// Use the same layout engine for the light paper preview, PDF and system print.
+pub(super) fn pages(
+    doc: Doc,
+    dir: &std::path::Path,
+    mut consume: impl FnMut(tiny_skia::Pixmap) -> Result<(), String>,
+) -> Result<(), String> {
+    let frame = Frame::new(doc);
+    if frame.doc.len() > 100_000 || frame.doc.rows().count() > 5000 {
+        return Err(
+            "Print shorter sections of this note (100,000 characters or 5,000 lines per job)."
+                .into(),
+        );
+    }
+    let paper = Paper {
+        frame: &frame,
+        dir,
+        folds: &Default::default(),
+        keys: &Default::default(),
+        find: "",
+        light: true,
+        preview: true,
+        revision: 0,
+        refocus: 0,
+        zoom: 1.,
+    };
+    let mut st = State::default();
+    let size = Size::new(816., 1056.);
+    let body = Size::new(740., 960.);
+    let mut images = std::collections::HashSet::new();
+    let mut pixels = 0u64;
+    for (_, b) in frame.doc.rows() {
+        if !b.image.is_empty() && images.insert(&b.image) {
+            let path = store::imgpath(dir, &b.image);
+            let bytes = crate::data::bounded(&path, 25 << 20)
+                .map_err(|e| format!("Inline picture unavailable. {e}"))?;
+            let (w, h) = ::image::ImageReader::new(std::io::Cursor::new(bytes))
+                .with_guessed_format()
+                .map_err(|e| e.to_string())?
+                .into_dimensions()
+                .map_err(|e| e.to_string())?;
+            pixels += w.min(2048) as u64 * h.min(2048) as u64;
+            if pixels > 24_000_000 {
+                return Err("Too many pictures for one print job.".into());
+            }
+        }
+    }
+    st.build(&paper, body);
+    if st.cached.len() != images.len() {
+        return Err("An inline picture could not be printed.".into());
+    }
+    let mut page_top = 0.;
+    let mut pages = 0;
+    let viewport = iced_graphics::Viewport::with_physical_size(Size::new(1632, 2112), 2.);
+    while page_top < st.height - 20. {
+        pages += 1;
+        if pages > 100 {
+            return Err("Print limit is 100 pages per job.".into());
+        }
+        let mut bottom = page_top + body.height;
+        for (y, h) in st
+            .parts
+            .iter()
+            .map(|p| (p.y, p.h))
+            .chain(st.pictures.iter().map(|(_, r)| (r.y, r.height)))
+        {
+            if y > page_top + 1. && y < bottom && y + h > bottom {
+                bottom = y - 0.5
+            }
+        }
+        // Split a long paragraph at a line boundary.
+        for p in &st.parts {
+            if p.y <= page_top + 1. && p.y + p.h > bottom {
+                if let Some(y) = p
+                    .print_breaks
+                    .iter()
+                    .copied()
+                    .filter(|y| *y > page_top + 1. && *y <= bottom)
+                    .max_by(f32::total_cmp)
+                {
+                    bottom = y;
+                }
+            }
+        }
+        let clip = line(38., 48., body.width, bottom - page_top);
+        let delta = Vector::new(38., 48. - page_top);
+        let mut r = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+            crate::typography::BODY,
+            iced::Pixels(16.),
+        ));
+        r.with_layer(clip, |r| {
+            for (img, rect) in &st.pictures {
+                if rect.y + rect.height > page_top && rect.y < bottom {
+                    r.draw_image(image::Image::new(img.clone()), *rect + delta)
+                }
+            }
+            for p in &st.parts {
+                if p.y + p.h <= page_top || p.y >= bottom {
+                    continue;
+                }
+                if p.grid {
+                    quad(
+                        r,
+                        line(p.x - 3., p.y - 2., p.w - 2., p.h + 4.) + delta,
+                        rgb(0xeaf1f6),
+                    )
+                }
+                for (rect, col) in &p.marks {
+                    quad(r, *rect + delta, *col)
+                }
+                r.fill_paragraph(&p.p, Point::new(p.x, p.y) + delta, Color::BLACK, clip);
+            }
+        });
+        let mut pm = tiny_skia::Pixmap::new(1632, 2112).ok_or("Page allocation failed")?;
+        if let Renderer::Secondary(r) = &mut r {
+            r.draw::<String>(
+                &mut pm.as_mut(),
+                &mut tiny_skia::Mask::new(1632, 2112).ok_or("Page mask failed")?,
+                &viewport,
+                &[Rectangle::with_size(size)],
+                Color::WHITE,
+                &[],
+            );
+        }
+        consume(pm)?;
+        page_top = bottom;
+    }
+    Ok(())
 }

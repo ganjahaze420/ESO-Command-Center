@@ -1,4 +1,9 @@
+mod organize;
+use organize::{Browse, Choice};
 mod bridge;
+pub(crate) mod extra;
+mod print;
+use extra::next_versions;
 pub(crate) mod files;
 mod formats;
 mod model;
@@ -37,6 +42,7 @@ fn theme() -> Theme {
 }
 #[derive(Debug, Clone)]
 pub(crate) enum Msg {
+    Extra(extra::Action),
     Picked(u128, u8, Option<PathBuf>),
     Caption(usize, String),
     Inspect(usize),
@@ -87,6 +93,7 @@ pub(crate) enum Msg {
 }
 use Msg::*;
 pub(crate) struct Editor {
+    extra: extra::State,
     session: u128,
     inspection: Option<(usize, files::Preview)>,
     detach: usize,
@@ -168,6 +175,7 @@ impl Editor {
         native: bool,
     ) -> Self {
         let mut app = Self {
+            extra: Default::default(),
             session: 0,
             inspection: None,
             detach: 0,
@@ -210,6 +218,8 @@ impl Editor {
     }
     fn activate(&mut self) {
         self.session = store::id();
+        self.open_tab();
+        self.extra.folds.clear();
         self.inspection = None;
         self.find.clear();
         self.source = self.note().source.is_some();
@@ -263,6 +273,7 @@ impl Editor {
         self.dirty = true;
         self.when = Instant::now();
         self.rev += 1;
+        self.extra.folds.clear();
         self.status = "Unsaved changes".into()
     }
     fn group(&mut self, kind: u8) {
@@ -353,6 +364,7 @@ impl Editor {
             self.refocus += 1;
         }
         match msg {
+            Extra(a) => return self.extra_action(a),
             Tick => {
                 if self.dirty && self.when.elapsed() >= Duration::from_secs(2) {
                     self.save();
@@ -362,6 +374,9 @@ impl Editor {
                 self.save();
             }
             Go(n, e) => {
+                if e {
+                    self.extra.folds.clear();
+                }
                 self.f.go(n, e);
                 self.rev += 1
             }
@@ -469,7 +484,11 @@ impl Editor {
                     self.change()
                 }
             }
+            Tools(_) if self.focused() => {
+                self.refocus += 1;
+            }
             Tools(n) => {
+                self.open_tool(n);
                 self.rev += 1;
                 self.tool = if n == self.tool { 0 } else { n };
                 if self.tool == 2 {
@@ -487,7 +506,10 @@ impl Editor {
             Field(k, x) => {
                 match k {
                     0 => self.note_mut().title = x,
-                    1 => self.note_mut().category = x,
+                    1 => {
+                        self.choose_category(x);
+                        return Task::none();
+                    }
                     2 => self.note_mut().tags = x,
                     3 => self.query = x,
                     4 => {
@@ -524,9 +546,21 @@ impl Editor {
                     n.archived = false;
                     n.pinned = false
                 }
+                if matches!(msg, New) {
+                    if let Some(folder) = &self.extra.folder {
+                        n.folder = folder.clone()
+                    }
+                    if let Some(category) = &self.extra.category {
+                        n.category = category.clone()
+                    }
+                } else if !self.included(&n) {
+                    self.extra.folder = None;
+                    self.extra.category = None;
+                }
                 self.drop_placeholder();
                 self.book.notes.push(n);
                 self.book.active = self.book.notes.len() - 1;
+
                 self.filter = "Active".into();
                 self.query.clear();
                 self.activate();
@@ -554,6 +588,7 @@ impl Editor {
                 self.ask = 0;
                 match a {
                     1 => {
+                        self.extra.remove_tab(self.book.active);
                         self.book.notes.remove(self.book.active);
                         if self.book.notes.is_empty() {
                             self.book.notes.push(Note::blank())
@@ -616,6 +651,7 @@ impl Editor {
                 }
             }
             Previous => {
+                self.extra.folds.clear();
                 let hits = self.f.matches(&self.find);
                 if let Some(r) = hits
                     .iter()
@@ -631,6 +667,7 @@ impl Editor {
                 self.rev += 1;
             }
             Find => {
+                self.extra.folds.clear();
                 if !self.f.find(&self.find) {
                     self.status = "No match".into()
                 }
@@ -696,6 +733,9 @@ impl Editor {
             }
             Picked(s, k, p) if s == self.session => return self.update(Path(k, p)),
             Dialog(k) => {
+                if self.tool == 3 {
+                    self.tool = 0;
+                }
                 let session = self.session;
                 let name = self.note().title.replace(['/', '\\'], "-");
                 return Task::perform(
@@ -713,6 +753,12 @@ impl Editor {
                             1 => {
                                 d.add_filter("Pictures", &["png", "jpg", "jpeg", "webp"])
                                     .pick_file()
+                                    .await
+                            }
+                            6 => {
+                                d.add_filter("PDF", &["pdf"])
+                                    .set_file_name(format!("{name}.pdf"))
+                                    .save_file()
                                     .await
                             }
                             5 => d.add_filter("Note files", files::EXT).pick_file().await,
@@ -737,6 +783,7 @@ impl Editor {
     }
     fn file(&mut self, k: u8, path: PathBuf) -> store::Res<()> {
         match k {
+            6 => return self.export_pdf(&path),
             5 => return self.attach(&path),
             0 => {
                 if path.extension().is_some_and(|e| e == "json") {
@@ -785,11 +832,17 @@ impl Editor {
                 self.filter = "Active".into();
                 self.query.clear();
                 self.change();
+                self.extra.folder = None;
+                self.extra.category = None;
                 self.status = "Imported a new copy. Check formatting and images.".into()
             }
             1 => {
                 let id = store::add_image(&self.dir, &path)?;
                 self.remember();
+                if !self.f.doc.block(self.f.cursor).image.is_empty() {
+                    self.f.go(self.f.doc.end(self.f.cursor), false);
+                    self.f.insert("\n");
+                }
                 self.f.format(Format::Image(id))
             }
             _ => {
@@ -883,12 +936,24 @@ impl Editor {
                 Replace(true) => "Replace all matches",
                 Grid(model::Grid::Column) => "Insert a column on the right",
                 Grid(model::Grid::Row) => "Insert a row below · Ctrl+Enter",
-                Grid(model::Grid::RemoveRow) => "Delete this row · Ctrl+Z to undo",
-                Grid(model::Grid::RemoveColumn) => "Delete this column · Ctrl+Z to undo",
+                Grid(model::Grid::RemoveRow) => "Delete this row",
+                Grid(model::Grid::RemoveColumn) => "Delete this column",
                 Source => "Edit a Markdown draft",
                 _ => name,
             };
-            let b = button(text(name).size(14))
+            let tip = if let Some((label, key)) = tip.split_once(" · Ctrl+") {
+                if let Some(i) = extra::COMMANDS
+                    .iter()
+                    .position(|(_, d)| key.eq_ignore_ascii_case(d))
+                {
+                    format!("{label} · Ctrl+{}", self.key(i).to_uppercase())
+                } else {
+                    tip.to_string()
+                }
+            } else {
+                tip.to_string()
+            };
+            let b = button(crate::typography::button_text(name).size(15))
                 .on_press(m)
                 .style(if on {
                     button::primary
@@ -896,11 +961,20 @@ impl Editor {
                     button::secondary
                 })
                 .padding([7, 9]);
-            tooltip(b, text(tip).size(14), tooltip::Position::Bottom)
-                .style(container::rounded_box)
-                .gap(4)
-                .padding(7)
-                .snap_within_viewport(true)
+            tooltip(
+                b,
+                text(if cfg!(target_os = "macos") {
+                    tip.replace("Ctrl+", "Cmd+")
+                } else {
+                    tip
+                })
+                .size(14),
+                tooltip::Position::Bottom,
+            )
+            .style(container::rounded_box)
+            .gap(4)
+            .padding(7)
+            .snap_within_viewport(true)
         };
         let btn = |name, m| control(name, m, false);
         let active = control;
@@ -912,7 +986,7 @@ impl Editor {
                 .on_input(move |x| Field(k, x))
         };
         let mut top = column![row![
-            button(text("Dashboard").size(15))
+            button(crate::typography::button_text("Dashboard").size(15))
                 .padding([8, 15])
                 .style(button::primary)
                 .on_press(Home),
@@ -925,11 +999,14 @@ impl Editor {
                 ToggleSide
             ),
             horizontal_space(),
+            btn("Tools", Tools(5)),
             btn("Files", Tools(4)),
             btn("Import", Dialog(0)),
             btn("Export", Tools(3)),
             btn("Recovery", Ask(2)),
-            button("Save").on_press(Save).padding([6, 18])
+            button(crate::typography::button_text("Save"))
+                .on_press(Save)
+                .padding([6, 18])
         ]
         .align_y(Alignment::Center)
         .spacing(8)]
@@ -948,8 +1025,10 @@ impl Editor {
                     tag("ESO NOTES"),
                     text(question).size(23),
                     row![
-                        button("Cancel").on_press(Ask(0)),
-                        button("Confirm").on_press(Confirm).style(button::danger)
+                        button(crate::typography::button_text("Cancel")).on_press(Ask(0)),
+                        button(crate::typography::button_text("Confirm"))
+                            .on_press(Confirm)
+                            .style(button::danger)
                     ]
                     .spacing(14)
                 ]
@@ -959,12 +1038,52 @@ impl Editor {
             .center(Fill)
             .into();
         }
+        if matches!(self.tool, 3 | 6 | 17) {
+            return self.organize_dialog();
+        }
+        if self.tool >= 5 {
+            return self.extra_view();
+        }
+        if self.extra.focus {
+            let sheet: Element<'_, Msg> = Element::new(paper::Paper {
+                folds: &self.extra.folds,
+                keys: self.shortcuts(),
+                light,
+                find: "",
+                frame: &self.f,
+                zoom: self.zoom as f32 / 100.,
+                revision: self.rev,
+                refocus: self.refocus,
+                dir: &self.dir,
+                preview: false,
+            });
+            return column![
+                row![
+                    text(n.title.clone()).size(19),
+                    horizontal_space(),
+                    btn("Save", Save),
+                    btn("Exit focus", Extra(extra::Action::ExitFocus))
+                ]
+                .align_y(Alignment::Center)
+                .spacing(10),
+                sheet,
+                text(&self.status).size(14)
+            ]
+            .padding(18)
+            .spacing(12)
+            .height(Fill)
+            .into();
+        }
+        if self.extra.tabs.len() > 1 {
+            top = top.push(self.tab_bar())
+        }
         if self.tool == 4 {
             return top.push(self.files_view()).padding(14).height(Fill).into();
         }
         let mut content = row![].spacing(16);
         if self.side {
             let mut list = column![].spacing(6);
+            let mut any = false;
             let mut notes = self.book.notes.iter().enumerate().collect::<Vec<_>>();
             match self.sort.as_str() {
                 "Title" => notes.sort_by_key(|(_, n)| n.title.to_lowercase()),
@@ -979,6 +1098,9 @@ impl Editor {
             notes.sort_by_key(|(_, n)| !n.pinned);
             let q = self.query.to_lowercase();
             for (i, item) in notes {
+                if !self.included(item) {
+                    continue;
+                }
                 if match self.filter.as_str() {
                     "Archived" => !item.archived,
                     "Pinned" => !item.pinned || item.archived,
@@ -1004,19 +1126,20 @@ impl Editor {
                 {
                     continue;
                 }
+                any = true;
                 let line = column![
-                    text(if item.title.is_empty() {
+                    crate::typography::button_text(if item.title.is_empty() {
                         "Untitled"
                     } else {
                         &item.title
                     })
                     .size(16),
-                    text(format!(
+                    crate::typography::button_text(format!(
                         "{}{}",
                         if item.pinned { "Pinned  ·  " } else { "" },
                         item.category
                     ))
-                    .size(13)
+                    .size(15)
                 ]
                 .spacing(4);
                 list = list.push(
@@ -1031,14 +1154,44 @@ impl Editor {
                         .padding(10),
                 )
             }
+            if !any {
+                list = list
+                    .push(text("No matching notes"))
+                    .push(btn("Clear filters", Extra(extra::Action::ResetFilters)))
+            }
+            let mut cats = self.categories();
+            cats.insert(0, Choice::AllCategories);
+            let mut locations = vec![Browse(None)];
+            locations.extend(self.locations().into_iter().map(|x| Browse(Some(x.0))));
             let side = column![
                 row![
                     tag("NOTEBOOK"),
                     horizontal_space(),
-                    button("+ New").on_press(New)
+                    button(crate::typography::button_text("+ New")).on_press(New)
                 ]
                 .align_y(Alignment::Center),
                 input("Search notes and tags", &self.query, 3),
+                pick_list(
+                    cats,
+                    Some(
+                        self.extra
+                            .category
+                            .clone()
+                            .map(Choice::Name)
+                            .unwrap_or(Choice::AllCategories)
+                    ),
+                    |c| Extra(extra::Action::Category(match c {
+                        Choice::Name(x) => Some(x),
+                        _ => None,
+                    }))
+                )
+                .width(Fill)
+                .padding(7),
+                pick_list(locations, Some(Browse(self.extra.folder.clone())), |b| {
+                    Extra(extra::Action::Folder(b.0))
+                })
+                .width(Fill)
+                .padding(7),
                 pick_list(
                     ["Active", "Pinned", "Archived", "All notes"].map(String::from),
                     Some(self.filter.clone()),
@@ -1065,6 +1218,8 @@ impl Editor {
                     .style(|theme| container::background(crate::appearance::palette(theme).panel)),
             )
         }
+        let mut categories = self.categories();
+        categories.push(Choice::Create);
         let mut page = column![
             row![
                 text_input("Untitled", &n.title)
@@ -1080,10 +1235,22 @@ impl Editor {
             .spacing(8)
             .align_y(Alignment::Center),
             row![
-                input("Category", &n.category, 1),
+                tag("Category"),
+                pick_list(
+                    categories,
+                    Some(Choice::Name(n.category.clone())),
+                    |c| match c {
+                        Choice::Name(x) => Field(1, x),
+                        _ => Tools(17),
+                    }
+                )
+                .padding(8)
+                .width(185),
+                btn("Move…", Tools(6)),
                 input("Tags, separated by commas", &n.tags, 2)
             ]
             .spacing(9)
+            .align_y(Alignment::Center)
         ]
         .spacing(10);
         if self.source {
@@ -1142,6 +1309,20 @@ impl Editor {
                 .push(
                     row![
                         picker(&MARKS, style.highlight, 4),
+                        active(
+                            "Checklist",
+                            Fmt(Format::Kind(if matches!(block.kind, 6 | 7) {
+                                0
+                            } else {
+                                6
+                            })),
+                            matches!(block.kind, 6 | 7)
+                        ),
+                        active(
+                            "Numbered",
+                            Fmt(Format::Kind(if block.kind == 5 { 0 } else { 5 })),
+                            block.kind == 5
+                        ),
                         btn("Outdent", Fmt(Format::Indent(-1))),
                         btn("Indent", Fmt(Format::Indent(1))),
                         btn("Spacing", Fmt(Format::Gap)),
@@ -1214,19 +1395,22 @@ impl Editor {
                         })
                         .size(14)
                         .style(crate::appearance::paint(GOLD)),
+                        btn("Results", Tools(14)),
                         btn("Prev", Previous),
                         btn("Next", Find),
                         btn("Replace", Replace(false)),
                         btn("All", Replace(true)),
                         btn("Close", Tools(1))
                     ]
-                    .spacing(6),
+                    .spacing(6)
+                    .wrap(),
                 )
             }
             2 => {
                 page = page.push(
                     row![
                         input("https://…", &self.url, 6),
+                        btn("Internal", Tools(8)),
                         btn("Apply link", Link),
                         btn("Copy link", Visit),
                         btn("Close", Tools(2))
@@ -1234,22 +1418,11 @@ impl Editor {
                     .spacing(6),
                 )
             }
-            3 => {
-                page = page.push(
-                    row![
-                        tag("EXPORT COPY"),
-                        btn("Text", Dialog(2)),
-                        btn("Markdown", Dialog(3)),
-                        btn("HTML", Dialog(4)),
-                        btn("Close", Tools(3))
-                    ]
-                    .spacing(8)
-                    .align_y(Alignment::Center),
-                )
-            }
             _ => {}
         }
         let sheet: Element<'_, Msg> = Element::new(paper::Paper {
+            folds: &self.extra.folds,
+            keys: self.shortcuts(),
             light,
             find: if self.tool == 1 { &self.find } else { "" },
             frame: self.preview.as_ref().unwrap_or(&self.f),
@@ -1259,11 +1432,21 @@ impl Editor {
             dir: &self.dir,
             preview: self.preview.is_some(),
         });
-        let stats = format!(
+        let mut stats = format!(
             "{} words   ·   {} characters",
             self.f.doc.text().split_whitespace().count(),
             self.f.doc.len()
         );
+        let (done, total) = extra::progress(&self.f.doc);
+        if total > 0 {
+            stats.push_str(&format!(
+                "   ·   {done}/{total} checked ({}%)",
+                done * 100 / total
+            ))
+        }
+        if !self.extra.folds.is_empty() {
+            page = page.push(btn("Expand folded sections", Extra(extra::Action::Expand)))
+        }
         page = page.push(sheet).push(
             row![
                 text(stats).size(13).style(crate::appearance::paint(MUTED)),
@@ -1300,5 +1483,6 @@ impl Editor {
 mod tests;
 
 pub(crate) fn validate_backup(v: &serde_json::Value) -> Result<(), String> {
+    extra::validate(v)?;
     bridge::book(&v["notes"], "").map(|_| ())
 }

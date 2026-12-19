@@ -1,4 +1,4 @@
-# ESO Command Center · Beta 1
+# ESO Command Center · Beta 7
 
 This private beta uses one Rust and Iced project for Linux x86-64 and Windows x64. The same Cargo.toml and Cargo.lock build both versions. The platform is selected at compile time.
 
@@ -21,7 +21,7 @@ To build the Debian package on x86-64 Linux with cached dependencies, run the fo
 bash packaging/build-deb.sh
 ```
 
-The Windows preview is a portable EXE. Include packaging/ThirdParty.txt and packaging/Windows-notices.txt when preparing a test bundle. Review dependency licenses and asset rights before distribution.
+The Windows preview is a portable EXE. Include packaging/ThirdParty.txt, packaging/Font-Licenses.txt, packaging/Dictionary-notices.txt and packaging/Windows-notices.txt when preparing a test bundle. Review dependency licenses and asset rights before distribution.
 
 ## Where to make changes
 
@@ -36,3 +36,21 @@ The Windows preview is a portable EXE. Include packaging/ThirdParty.txt and pack
 Linux saves under ~/.local/share/eso-command-center-native by default. Windows uses %LOCALAPPDATA%\\eso-command-center-native. Create a full ZIP from Settings → Backups and recovery before testing an update. Backups include private content. Keep them outside the repository.
 
 See [the closed beta guide](docs/Closed-beta.md) for a short test plan. The files in docs about earlier releases describe those versions only.
+
+The three local font families are embedded at compile time from assets/fonts. Their upstream notices and SIL Open Font License texts are in packaging/Font-Licenses.txt. No font installation or download is needed.
+
+## Beta 6 packaging
+
+The Linux package uses cups-client for printing to the default print queue. The bundled US English dictionary is derived from the en_US Hunspell SCOWL word list with extra game terms. See packaging/Dictionary-notices.txt. The prebuilt dictionary is included in assets and requires no installation.
+
+For the Windows GNU cross-build with MinGW installed, embed the Explorer icon using the following commands from the project root. The application also loads the transparent PNG as its window icon on both platforms.
+
+```sh
+mkdir -p target
+x86_64-w64-mingw32-windres --preprocessor=/usr/bin/cpp -i packaging/app.rc -o target/icon.o -O coff
+cargo rustc --locked --release --target x86_64-pc-windows-gnu --bin eso-command-center-native -- -C link-arg="$PWD/target/icon.o"
+```
+
+## macOS preview
+
+Beta 7 introduces macOS-specific save handling, sound playback, printing and Command-key shortcuts. Native compilation, installer generation and runtime testing on macOS remain to be verified. Do not treat the preview as a validated release.

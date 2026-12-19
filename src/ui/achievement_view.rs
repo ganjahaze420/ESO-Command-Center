@@ -6,13 +6,13 @@ use crate::{
 use iced::widget::{column, pick_list, progress_bar, text_editor};
 use Msg::Achievement as A;
 fn btn<'b>(x: &'static str, a: Action) -> El<'b> {
-    button(text(x).size(15))
+    button(crate::typography::button_text(x).size(15))
         .padding([8, 12])
         .on_press(A(a))
         .into()
 }
 fn link<'b>(x: &'static str, a: Action) -> El<'b> {
-    button(text(x).size(14))
+    button(crate::typography::button_text(x).size(15))
         .style(button::text)
         .on_press(A(a))
         .into()
@@ -124,7 +124,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
                 "New tracker"
             }),
             horizontal_space(),
-            link("Cancel", Cancel),
+            btn("Cancel", Cancel),
             btn("Save tracker", Save)
         ]
         .align_y(Alignment::Center),
@@ -273,7 +273,9 @@ impl App {
                         head("Discard unsaved tracker changes?"),
                         row![
                             btn("Keep editing", Keep),
-                            button("Discard").style(button::danger).on_press(A(Discard))
+                            button(crate::typography::button_text("Discard"))
+                                .style(button::danger)
+                                .on_press(A(Discard))
                         ]
                         .spacing(12)
                     ]
@@ -294,7 +296,7 @@ impl App {
                         )),
                         row![
                             btn("Cancel", Cancel),
-                            button("Delete tracker")
+                            button(crate::typography::button_text("Delete tracker"))
                                 .on_press(A(Confirm))
                                 .style(button::danger)
                         ]
@@ -309,7 +311,7 @@ impl App {
         }
         let total = all.len();
         let complete = all.iter().filter(|t| done(t)).count();
-        let near = all.iter().filter(|t| !done(t) && percent(t) >= 75.).count();
+        let near = all.iter().filter(|t| nearly_done(t)).count();
         let avg = all.iter().map(percent).sum::<f32>() / total.max(1) as f32;
         let stats = iced::widget::stack![row![
             indicator("ACTIVE", (total - complete).to_string(), INK),
@@ -319,7 +321,9 @@ impl App {
         ]
         .spacing(10)];
 
-        body = body.push(stats);
+        body = body.push(stats).push(small(
+            "Nearly done includes unfinished trackers at least two-thirds complete.",
+        ));
         let mut bar = iced::widget::Row::new()
             .spacing(6)
             .align_y(Alignment::Center);
@@ -328,7 +332,11 @@ impl App {
             bar = bar.push(if st.filter("status") == name {
                 btn(name, action)
             } else {
-                link(name, action)
+                button(crate::typography::button_text(name).size(15))
+                    .style(button::secondary)
+                    .padding([8, 12])
+                    .on_press(A(action))
+                    .into()
             })
         }
         body = body
@@ -436,11 +444,11 @@ impl App {
                 text("Manual")
                     .size(14)
                     .style(crate::appearance::paint(MUTED)),
-                button("-1")
+                button(crate::typography::button_text("-1"))
                     .style(button::secondary)
                     .on_press_maybe((manual(t) > 0).then_some(A(Adjust(i, -1)))),
                 text(manual(t).to_string()),
-                button("+1")
+                button(crate::typography::button_text("+1"))
                     .style(button::secondary)
                     .on_press(A(Adjust(i, 1))),
                 horizontal_space()
@@ -456,8 +464,8 @@ impl App {
             item = item.push(
                 controls.push(link("Edit", Edit(Some(i)))).push(
                     button(
-                        text("Delete")
-                            .size(14)
+                        crate::typography::button_text("Delete")
+                            .size(15)
                             .style(crate::appearance::paint(iced::color!(0xf09d96))),
                     )
                     .style(button::text)

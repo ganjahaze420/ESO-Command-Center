@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=ESO Command Center Native
+Name=ESO Command Center
 GenericName=Offline game companion
 Comment=Manage tasks, characters, builds, crafting, notes and gold locally
 Exec=/usr/bin/eso-command-center-native
