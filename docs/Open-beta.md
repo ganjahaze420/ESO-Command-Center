@@ -21,6 +21,16 @@ Before upgrading, use **Settings → Backups and recovery → Create Backup**. S
 
 Use a disposable workspace for restore tests. A restore replaces current records. Never test on the only copy of your data.
 
+## Updating an earlier Beta 7 installation
+
+The December 21 refresh keeps the same version number. Download a fresh copy and extract it into a new folder. On Linux, if the installer reports that Beta 7 is already installed, open a terminal in the extracted folder and run `sudo apt install --reinstall ./eso-command-center-native_1.0.0-beta.7_amd64.deb`. On Windows, launch the new EXE. On macOS, replace the older app in Applications. You can recognize the refresh by the absence of the **Native Workspace** heading in the sidebar.
+
+## Check the December 21 changes
+
+- Edit a daily task and try to switch sections. Choose **Keep editing** and check that your changes remain. Try the same with a weekly subtask and the window close button. Choose **Discard changes** only with a throwaway edit.
+- In Economy, open **Reset economy tracker** and choose **Cancel**. Confirm that balances and history are unchanged. Confirming the reset would clear all transactions, starting balances and trade history. Use an individual entry’s delete button if you only want to remove one transaction.
+- Check the compass on the extracted EXE in Windows Explorer or on the app in Finder. The ZIP itself uses your system’s archive icon.
+
 ## Try a short session
 
 1. Choose a theme, resize the window and check that the buttons are readable.

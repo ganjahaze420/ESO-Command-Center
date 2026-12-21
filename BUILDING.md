@@ -59,7 +59,11 @@ cargo rustc --locked --release --target x86_64-pc-windows-gnu --bin eso-command-
 
 ## Automated builds
 
-[Beta builds](.github/workflows/beta-builds.yml) runs tests and release builds for Ubuntu, Windows, Intel Mac and Apple silicon Mac. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 7 downloads retain that outer ZIP. See the [successful run](https://github.com/ganjahaze420/ESO-Command-Center/actions/runs/50531956428).
+[Beta builds](.github/workflows/beta-builds.yml) runs tests and release builds for Ubuntu, Windows, Intel Mac and Apple silicon Mac. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 7 downloads retain that outer ZIP.
+
+For the December 21 refresh, use the source commit linked in the [release description](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.7). GitHub’s automatic source archives follow the original Beta 7 tag.
+
+The Windows MSVC job compiles `packaging/app.rc` with the Windows SDK resource compiler and passes the resulting resource to the linker. A plain Cargo build omits the Explorer resource. The macOS jobs use `packaging/macos-icon.sh` to create Compass.icns and set CFBundleIconFile in Info.plist. Both platforms run `packaging/check-icon.py` on the finished application ZIP. The Apple silicon job uses macOS 26.
 
 ## macOS preview
 

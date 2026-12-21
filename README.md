@@ -10,7 +10,9 @@ Anyone can download and test Beta 7. No invitation or GitHub account is needed t
 
 **[Download Beta 7](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.7)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
 
-Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Windows users should extract the portable app. Mac users should choose Apple silicon or Intel. The Mac builds are unsigned previews.
+**Beta 7 refresh · December 21, 2026** — Download again if you installed the original Beta 7. This update protects unsaved daily and weekly edits, simplifies Economy and the sidebar, and adds the compass icon to Windows and Mac packages. The version number stays the same.
+
+Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Extract both ZIP layers on Windows and macOS. Mac users should choose Apple silicon or Intel. The Mac builds are unsigned previews.
 
 **Upgrading?** Choose **Settings → Backups and recovery → Create Backup** before installing. Keep the ZIP private. It contains unencrypted notes and attachments. Close the older version before starting the new one.
 

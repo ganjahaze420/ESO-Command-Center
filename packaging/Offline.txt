@@ -1,4 +1,10 @@
-ESO Command Center 1.0.0-beta.7 for Linux Mint, x86-64
+ESO Command Center 1.0.0-beta.7 · Open beta · 21 December 2026
+
+Dailies and Weeklies now ask before discarding changed tasks or subtasks.
+Choose Keep editing to return to your draft or Discard changes to leave.
+The left navigation no longer has a Native Workspace heading.
+
+Linux Mint, x86-64
 
 Close other versions before opening this one. Install the DEB with the Linux
 Mint package installer. Open ESO Command Center from the Games menu.
@@ -33,9 +39,12 @@ Completed traits remain available through the Completed status filter.
 
 Reconcile uses the actual carried amount after repairs. Only enter repairs
 that have already been paid and have no entry in this ledger. Review the
-calculated income or additional expense before confirming. Select all
-includes transactions hidden by filters. Reset also removes opening
-balances and trade history. Neither action deletes long-term goals.
+calculated income or additional expense before confirming.
+
+Reset economy tracker clears all transactions, including hidden entries,
+starting balances and trade history. Goals remain and progress recalculates.
+Choose Cancel to leave everything unchanged. To remove just one transaction,
+use that entry’s delete action.
 
 All nine effects are synthesized locally by the Rust code. No sampled
 sound pack is bundled. See copyright for third-party software notices.

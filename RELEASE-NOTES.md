@@ -2,13 +2,22 @@
 
 [Download Beta 7](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.7) · [Installation and testing guide](docs/Open-beta.md) · [Feedback](https://github.com/ganjahaze420/ESO-Command-Center/issues)
 
-Beta 7 is open to everyone. This change opens testing to the public and keeps the same version, release tag and downloads. If you already installed Beta 7, you do not need to reinstall it.
+## December 21, 2026 refresh
+
+Download the updated ZIP even if you already have Beta 7. The app version and file names are unchanged. Follow the [upgrade steps](docs/Open-beta.md#updating-an-earlier-beta-7-installation).
+
+- Dailies and Weeklies ask before discarding unsaved task or subtask changes when you cancel, switch sections or close the window. Choose **Keep editing** to return to the draft.
+- Economy removes **Select all transactions**. You can still delete individual entries. **Reset economy tracker** clears all transactions, including hidden ones, starting balances and trade history. Goals stay saved and their progress recalculates.
+- The left navigation no longer shows the **Native Workspace** heading. The dashboard layout is unchanged.
+- Windows Explorer and macOS Finder now have the compass icon embedded in the EXE and app bundles.
+
+## Original Beta 7
 
 - Apple silicon and Intel Macs now have separate preview builds with local saves, synthesized audio, printing and Command shortcuts.
 - Automated tests now use separate temporary workspaces to prevent simultaneous tests from competing for a save lock.
 - [Automated tests and packaging passed](https://github.com/ganjahaze420/ESO-Command-Center/actions/runs/50531956428) for Linux AMD64, Windows x64, macOS Intel and macOS ARM64. Linux has also been tested manually. Windows and Mac desktop testing is still welcome, especially for audio, printing and full-screen mode.
 
-The macOS previews are unsigned. Create a private backup before upgrading. The ZIP contains unencrypted user data.
+The macOS previews are unsigned. Create a private backup before upgrading. Your personal backup ZIP contains unencrypted user data. Keep it private.
 
 # ESO Command Center 1.0.0-beta.6
 
