@@ -9,8 +9,8 @@ jobs:
   republish:
     if: >-
       github.repository == 'ganjahaze420/ESO-Command-Center' &&
-      github.event.before == '203015eeadbe6d811fe4645c3a386936774be02a' &&
-      github.event.head_commit.message == 'Check Beta 8 archives against the signed snapshot and report the requested ref'
+      github.event.before == 'b7fbc8dd46fac6bbbadf1dd32c4fcb4c4614e0a2' &&
+      github.event.head_commit.message == 'Publish from the verified Beta 8 release branch and retire it after validation'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

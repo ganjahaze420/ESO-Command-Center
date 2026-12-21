@@ -52,6 +52,7 @@ def main():
     require(api("/git/ref/tags/" + tag)["object"]["sha"] == source, "Tag changed")
     require({x["name"]: x["digest"] for x in old["assets"]} == expected, "Assets changed")
     sha = "fdf662269b2010dc1a1838f8b714822e97603d23"
+    require(api("/git/ref/heads/release/beta8-signed")["object"]["sha"] == sha, "Release branch changed")
     signed = api("/git/commits/" + sha)
     require(signed["verification"]["verified"] and signed["tree"] == api("/git/commits/" + source)["tree"], "Signature or content mismatch")
     check_sources(sha)
@@ -76,6 +77,8 @@ def main():
         raise
     require({a["name"]: a["digest"] for a in release["assets"]} == expected, "Assets changed")
     print(release["html_url"])
+    if api("/git/ref/heads/release/beta8-signed")["object"]["sha"] == sha:
+        api("/git/refs/heads/release/beta8-signed", "DELETE")
 
 
 if __name__ == "__main__":
