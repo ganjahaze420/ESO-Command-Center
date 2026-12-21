@@ -10,8 +10,7 @@ trap 'rm -rf "$stage"' EXIT
 app="$stage/volume/$name.app"
 bin="$app/Contents/MacOS/$exe"
 resources="$app/Contents/Resources"
-icons="$stage/Compass.iconset"
-mkdir -p "$app/Contents/MacOS" "$resources" "$icons" dist
+mkdir -p "$app/Contents/MacOS" "$resources" dist
 export MACOSX_DEPLOYMENT_TARGET=12.0
 for arch in aarch64 x86_64; do
   cargo build --locked --release --target "$arch-apple-darwin"
@@ -20,11 +19,7 @@ target=${CARGO_TARGET_DIR:-target}
 lipo -create "$target/aarch64-apple-darwin/release/$exe" "$target/x86_64-apple-darwin/release/$exe" -output "$bin"
 lipo -verify_arch arm64 x86_64 "$bin"
 chmod 755 "$bin"
-for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" assets/compass.png --out "$icons/icon_${size}x${size}.png" >/dev/null
-  sips -z "$((size*2))" "$((size*2))" assets/compass.png --out "$icons/icon_${size}x${size}@2x.png" >/dev/null
-done
-iconutil -c icns "$icons" -o "$resources/Compass.icns"
+bash packaging/macos-icon.sh "$resources/Compass.icns"
 cp packaging/{ThirdParty,Dictionary-notices,Font-Licenses}.txt CREDITS.md RELEASE-NOTES.md "$resources/"
 cat >"$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

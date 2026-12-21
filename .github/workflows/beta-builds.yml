@@ -34,7 +34,22 @@ jobs:
       - name: Test
         run: cargo test --locked
       - name: Release build
+        if: runner.os != 'Windows'
         run: cargo build --release --locked
+      - name: Link the compass into the Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'
+          $rc = Get-ChildItem "$sdk/10.*/x64/rc.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          if (!$rc) { throw 'Windows SDK resource compiler not found' }
+          New-Item -ItemType Directory -Force target | Out-Null
+          $res = Join-Path $PWD 'target/compass.res'
+          & $rc.FullName /nologo /fo $res packaging/app.rc
+          if ($LASTEXITCODE -ne 0) { throw 'Compass resource compilation failed' }
+          cargo rustc --release --locked --bin eso-command-center-native -- -C "link-arg=$res"
       - name: Debian package
         if: runner.os == 'Linux'
         shell: bash
@@ -52,6 +67,8 @@ jobs:
           Copy-Item target/release/eso-command-center-native.exe bundle/
           Copy-Item packaging/*.txt bundle/
           Compress-Archive -Path bundle/* -DestinationPath dist/ESO-Command-Center-Windows-x64.zip
+          python packaging/check-icon.py dist/ESO-Command-Center-Windows-x64.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Windows icon check failed' }
           Get-FileHash dist/*.zip -Algorithm SHA256 | Format-List | Out-File dist/SHA256SUMS.txt
       - name: macOS unsigned preview bundle
         if: runner.os == 'macOS'
@@ -68,7 +85,10 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$plist"
           /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${version%%-*}" "$plist"
           /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 1' "$plist"
+          bash packaging/macos-icon.sh "ESO Command Center.app/Contents/Resources/Compass.icns"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleIconFile string Compass.icns' "$plist"
           ditto -c -k --keepParent "ESO Command Center.app" "dist/ESO-Command-Center-${{ matrix.platform }}-unsigned.zip"
+          python3 packaging/check-icon.py "dist/ESO-Command-Center-${{ matrix.platform }}-unsigned.zip" "ESO Command Center.app/Contents/Resources/Compass.icns"
           cd dist
           shasum -a 256 *.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
