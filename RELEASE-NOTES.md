@@ -1,6 +1,14 @@
-# ESO Command Center 1.0.0-beta.7
+# ESO Command Center 1.0.0-beta.7 · Open beta
 
-Beta 7 introduces a native macOS port in development, including platform-specific saving, sound playback, printing and Command-key shortcuts. macOS compilation, packaging and runtime validation remain pending. Linux and Windows remain the existing target platforms. Create a private backup before upgrading.
+[Download Beta 7](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.7) · [Installation and testing guide](docs/Open-beta.md) · [Feedback](https://github.com/ganjahaze420/ESO-Command-Center/issues)
+
+Beta 7 is open to everyone. This change opens testing to the public and keeps the same version, release tag and downloads. If you already installed Beta 7, you do not need to reinstall it.
+
+- Apple silicon and Intel Macs now have separate preview builds with local saves, synthesized audio, printing and Command shortcuts.
+- Automated tests now use separate temporary workspaces to prevent simultaneous tests from competing for a save lock.
+- [Automated tests and packaging passed](https://github.com/ganjahaze420/ESO-Command-Center/actions/runs/50531956428) for Linux AMD64, Windows x64, macOS Intel and macOS ARM64. Linux has also been tested manually. Windows and Mac desktop testing is still welcome, especially for audio, printing and full-screen mode.
+
+The macOS previews are unsigned. Create a private backup before upgrading. The ZIP contains unencrypted user data.
 
 # ESO Command Center 1.0.0-beta.6
 

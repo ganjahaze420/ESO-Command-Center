@@ -1,14 +1,18 @@
 # ESO Command Center
 
-**Beta 7 · Linux and Windows · macOS preview**
+**Open beta · Beta 7 · Linux, Windows and macOS**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
-## Credits
+## Join the open beta
 
-[Ganja Haze](https://github.com/ganjahaze420) created and led the project, chose the features, directed the interface design and tested the app on Linux Mint and Windows.
+Anyone can download and test Beta 7. No invitation or GitHub account is needed to download the app.
 
-**ChatGPT and Codex by OpenAI** generated the original application code and automated tests under Ganja Haze’s direction. The app uses Rust, Iced and other third-party components. See [full credits](CREDITS.md).
+**[Download Beta 7](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.7)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
+
+Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Windows users should extract the portable app. Mac users should choose Apple silicon or Intel. The Mac builds are unsigned previews.
+
+**Upgrading?** Choose **Settings → Backups and recovery → Create Backup** before installing. Keep the ZIP private. It contains unencrypted notes and attachments. Close the older version before starting the new one.
 
 ## What you can do
 
@@ -17,10 +21,18 @@ ESO Command Center is an offline desktop companion for The Elder Scrolls Online.
 - Track trait research, achievements and gold. Reconcile repairs you have already paid for without deducting them twice.
 - Write and format notes in the native editor. Customize the interface with seven themes.
 
-## Closed beta
+## Feedback
 
-Read the [Beta 7 release notes](RELEASE-NOTES.md) and [testing guide](docs/Closed-beta.md). Before changing versions, use **Settings → Backups and recovery → Create Backup**. Store the ZIP privately. It contains your notes and attachments and is unencrypted.
+[Search existing issues](https://github.com/ganjahaze420/ESO-Command-Center/issues) before opening a report. Include your operating system, app version and steps to reproduce the problem. Reports are public. Leave out save files, backup ZIPs and personal information.
 
-## Build from source
+## Build and license
 
-See [BUILDING.md](BUILDING.md) for the shared Cargo project, platform-specific code and build instructions.
+See the [release notes](RELEASE-NOTES.md), [build instructions](BUILDING.md) and [GNU General Public License v3.0](LICENSE).
+
+## Credits
+
+[Ganja Haze](https://github.com/ganjahaze420) created and led the project, chose the features, directed the interface design and tested the app on Linux Mint and Windows.
+
+**ChatGPT and Codex by OpenAI** generated the original application code and automated tests under Ganja Haze’s direction. The app uses Rust, Iced and other third-party components. See [full credits](CREDITS.md).
+
+ESO Command Center is an unofficial companion app. It is not affiliated with or endorsed by ZeniMax Online Studios or Bethesda Softworks.

@@ -1,10 +1,10 @@
-# ESO Command Center · Beta 7
+# ESO Command Center · Open beta 7
 
-This private beta uses one Rust and Iced project for Linux x86-64 and Windows x64. The same Cargo.toml and Cargo.lock build both versions. The platform is selected at compile time.
+The open beta uses one Rust and Iced project for Linux x86-64, Windows x64 and both Mac architectures. The platform is selected at compile time. For ready-to-run downloads, see the [open beta guide](docs/Open-beta.md).
 
 ## Run locally
 
-Use a current stable Rust toolchain (tested with 1.95.0). On Linux Mint install the build tools, pkg-config and the PulseAudio client library including libpulse-simple.so.0. On Windows use the Rust MSVC toolchain and Visual Studio C++ Build Tools with the Windows SDK.
+Use a current stable Rust toolchain (tested with 1.95.0). On Linux Mint install the build tools, pkg-config and the PulseAudio client library including libpulse-simple.so.0. On Windows use the Rust MSVC toolchain and Visual Studio C++ Build Tools with the Windows SDK. On macOS install Xcode Command Line Tools and Rust for your processor.
 
 Run these commands in the directory containing Cargo.toml.
 
@@ -27,23 +27,29 @@ The Windows preview is a portable EXE. Include packaging/ThirdParty.txt, packagi
 
 - Shared features live in src, including src/ui, src/notes and src/tasks.rs.
 - src/platform contains file permissions, locking and atomic save operations for each system.
-- src/sounds/instruments.rs synthesizes the same sounds on both systems. Linux uses PulseAudio and Windows uses WinMM.
-- src/offline.rs includes the Linux IPv4 and IPv6 socket filter. Windows does not enforce this filter.
+- src/sounds/instruments.rs synthesizes the same sounds on all platforms. Linux uses PulseAudio, Windows uses WinMM and macOS uses the system audio player.
+- src/offline.rs includes the Linux IPv4 and IPv6 socket filter. Windows and macOS do not use this Linux filter.
 - vendor/iced_glyphon includes the local Cargo dependency override and its license files.
 
 ## Local data
 
-Linux saves under ~/.local/share/eso-command-center-native by default. Windows uses %LOCALAPPDATA%\\eso-command-center-native. Create a full ZIP from Settings → Backups and recovery before testing an update. Backups include private content. Keep them outside the repository.
+| Platform | Default workspace folder |
+| --- | --- |
+| Linux | `~/.local/share/eso-command-center-native/` or `$XDG_DATA_HOME/eso-command-center-native/` |
+| Windows | `%LOCALAPPDATA%\eso-command-center-native\` |
+| macOS | `~/Library/Application Support/eso-command-center-native/` |
 
-See [the closed beta guide](docs/Closed-beta.md) for a short test plan. The files in docs about earlier releases describe those versions only.
+Create a full ZIP from Settings → Backups and recovery before testing an update. Keep backups and workspaces out of Git.
+
+See [the open beta guide](docs/Open-beta.md) for a short test plan. The files in docs about earlier releases describe those versions only.
 
 The three local font families are embedded at compile time from assets/fonts. Their upstream notices and SIL Open Font License texts are in packaging/Font-Licenses.txt. No font installation or download is needed.
 
-## Beta 6 packaging
+## Beta 7 packaging
 
 The Linux package uses cups-client for printing to the default print queue. The bundled US English dictionary is derived from the en_US Hunspell SCOWL word list with extra game terms. See packaging/Dictionary-notices.txt. The prebuilt dictionary is included in assets and requires no installation.
 
-For the Windows GNU cross-build with MinGW installed, embed the Explorer icon using the following commands from the project root. The application also loads the transparent PNG as its window icon on both platforms.
+For the Windows GNU cross-build with MinGW installed, embed the Explorer icon using the following commands from the project root. The application also loads the transparent PNG as its window icon when it opens.
 
 ```sh
 mkdir -p target
@@ -51,6 +57,18 @@ x86_64-w64-mingw32-windres --preprocessor=/usr/bin/cpp -i packaging/app.rc -o ta
 cargo rustc --locked --release --target x86_64-pc-windows-gnu --bin eso-command-center-native -- -C link-arg="$PWD/target/icon.o"
 ```
 
+## Automated builds
+
+[Beta builds](.github/workflows/beta-builds.yml) runs tests and release builds for Ubuntu, Windows, Intel Mac and Apple silicon Mac. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 7 downloads retain that outer ZIP. See the [successful run](https://github.com/ganjahaze420/ESO-Command-Center/actions/runs/50531956428).
+
 ## macOS preview
 
-Beta 7 introduces macOS-specific save handling, sound playback, printing and Command-key shortcuts. Native compilation, installer generation and runtime testing on macOS remain to be verified. Do not treat the preview as a validated release.
+The published Mac artifacts are separate unsigned application ZIPs. To build a universal disk image on a Mac with both Rust targets installed, use the separate [Desktop beta workflow](.github/workflows/beta.yml) or run the following from the project root.
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cargo test --locked
+bash packaging/build-macos.sh
+```
+
+The script combines both binaries, applies an ad hoc signature, runs the offline diagnostic and verifies the disk image under `dist/`. This optional DMG is separate from the published ZIPs. Test launch, printing, playback, backups, shortcuts and full-screen exit on actual Mac desktops.

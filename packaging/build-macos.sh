@@ -46,7 +46,7 @@ codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 "$bin" --offline-check
 ln -s /Applications "$stage/volume/Applications"
-cp docs/Closed-beta.md "$stage/volume/Read me.txt"
+cp docs/Open-beta.md "$stage/volume/Read me.txt"
 out="dist/ESO-Command-Center-$version-macOS-Universal.dmg"
 hdiutil create -volname "$name" -srcfolder "$stage/volume" -format UDZO -ov "$out"
 hdiutil verify "$out"

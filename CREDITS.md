@@ -19,3 +19,5 @@ The application uses Rust and the Iced GUI library. The credits above cover the 
 - [Vendored iced_glyphon source and licenses](vendor/iced_glyphon/)
 
 ESO Command Center is an independent fan project. These acknowledgments describe how the app was made and do not imply sponsorship or endorsement.
+- [Font licenses](packaging/Font-Licenses.txt)
+- [US English dictionary notices](packaging/Dictionary-notices.txt)
