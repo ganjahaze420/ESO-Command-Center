@@ -17,7 +17,7 @@ for arch in aarch64 x86_64; do
 done
 target=${CARGO_TARGET_DIR:-target}
 lipo -create "$target/aarch64-apple-darwin/release/$exe" "$target/x86_64-apple-darwin/release/$exe" -output "$bin"
-lipo -verify_arch arm64 x86_64 "$bin"
+lipo "$bin" -verify_arch arm64 x86_64
 chmod 755 "$bin"
 bash packaging/macos-icon.sh "$resources/Compass.icns"
 cp packaging/{ThirdParty,Dictionary-notices,Font-Licenses}.txt CREDITS.md RELEASE-NOTES.md "$resources/"
@@ -31,7 +31,7 @@ cat >"$app/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Compass</string>
 <key>CFBundleShortVersionString</key><string>${version%%-*}</string>
-<key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER:-7}</string>
+<key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER:-8}</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

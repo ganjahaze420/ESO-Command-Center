@@ -1,4 +1,4 @@
-ESO Command Center 1.0.0-beta.7 · Open beta · 21 December 2026
+ESO Command Center 1.0.0-beta.8 · Open beta · 21 December 2026
 
 Dailies and Weeklies now ask before discarding changed tasks or subtasks.
 Choose Keep editing to return to your draft or Discard changes to leave.

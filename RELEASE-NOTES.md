@@ -1,10 +1,40 @@
+# ESO Command Center 1.0.0-beta.8 · Open beta
+
+**Open beta · December 21, 2026**
+
+Beta 8 gives the December 21 Beta 7 refresh its own version and matching source archives. If you already installed that refresh, the app features are the same. Linux users can now upgrade from Beta 7 without forcing a reinstall.
+
+**Before upgrading**, choose **Settings → Backups and recovery → Create Backup**, keep the backup private and close the old app.
+
+## Downloads
+
+| Platform | Download | Installation |
+| --- | --- | --- |
+| Linux Mint or Ubuntu (AMD64) | [Linux](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.8/ESO-Command-Center-linux-amd64.zip) | Extract the ZIP and install the DEB. |
+| Windows x64 | [Windows](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.8/ESO-Command-Center-windows-x64.zip) | Extract both ZIPs and run `eso-command-center-native.exe`. |
+| Mac with an Apple M-series chip | [Apple silicon](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.8/ESO-Command-Center-macos-arm64.zip) | Extract both ZIPs and move the app to Applications. |
+| Mac with an Intel processor | [Intel Mac](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.8/ESO-Command-Center-macos-intel.zip) | Extract both ZIPs and move the app to Applications. |
+
+Both macOS builds are unsigned previews. The Apple silicon binary is cross-compiled on an Intel Mac and checked for ARM64 architecture. Native Apple silicon testing is still needed.
+
+## Changes since the original Beta 7
+
+- Dailies and Weeklies ask before discarding unsaved task or subtask changes when you cancel, switch sections or close the window. Choose **Keep editing** to return to the draft.
+- Economy removes **Select all transactions**. You can still delete individual entries. **Reset economy tracker** clears all transactions, including hidden ones, starting balances and trade history. Goals stay saved and their progress recalculates.
+- The left navigation no longer shows the **Native Workspace** heading. The dashboard layout is unchanged.
+- Windows Explorer and macOS Finder now have the compass icon embedded in the EXE and app bundles.
+
+[Installation and testing guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.8/docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml) · [Matching source](https://github.com/ganjahaze420/ESO-Command-Center/tree/v1.0.0-beta.8)
+
+ESO Command Center is a free, offline, GPLv3 desktop companion for The Elder Scrolls Online. Saves stay local. No ads, accounts or analytics. Created by Ganja Haze with AI-assisted development. Unofficial and unaffiliated with ZeniMax Online Studios or Bethesda Softworks.
+
 # ESO Command Center 1.0.0-beta.7 · Open beta
 
 [Download Beta 7](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.7) · [Installation and testing guide](docs/Open-beta.md) · [Feedback](https://github.com/ganjahaze420/ESO-Command-Center/issues)
 
 ## December 21, 2026 refresh
 
-Download the updated ZIP even if you already have Beta 7. The app version and file names are unchanged. Follow the [upgrade steps](docs/Open-beta.md#updating-an-earlier-beta-7-installation).
+The December 21 refresh retained the original Beta 7 tag. For matching source archives and a normal Linux upgrade, use Beta 8.
 
 - Dailies and Weeklies ask before discarding unsaved task or subtask changes when you cancel, switch sections or close the window. Choose **Keep editing** to return to the draft.
 - Economy removes **Select all transactions**. You can still delete individual entries. **Reset economy tracker** clears all transactions, including hidden ones, starting balances and trade history. Goals stay saved and their progress recalculates.

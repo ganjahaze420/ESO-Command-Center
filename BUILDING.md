@@ -1,4 +1,4 @@
-# ESO Command Center · Open beta 7
+# ESO Command Center · Open beta 8
 
 The open beta uses one Rust and Iced project for Linux x86-64, Windows x64 and both Mac architectures. The platform is selected at compile time. For ready-to-run downloads, see the [open beta guide](docs/Open-beta.md).
 
@@ -45,7 +45,7 @@ See [the open beta guide](docs/Open-beta.md) for a short test plan. The files in
 
 The three local font families are embedded at compile time from assets/fonts. Their upstream notices and SIL Open Font License texts are in packaging/Font-Licenses.txt. No font installation or download is needed.
 
-## Beta 7 packaging
+## Beta 8 packaging
 
 The Linux package uses cups-client for printing to the default print queue. The bundled US English dictionary is derived from the en_US Hunspell SCOWL word list with extra game terms. See packaging/Dictionary-notices.txt. The prebuilt dictionary is included in assets and requires no installation.
 
@@ -59,11 +59,11 @@ cargo rustc --locked --release --target x86_64-pc-windows-gnu --bin eso-command-
 
 ## Automated builds
 
-[Beta builds](.github/workflows/beta-builds.yml) runs tests and release builds for Ubuntu, Windows, Intel Mac and Apple silicon Mac. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 7 downloads retain that outer ZIP.
+[Beta builds](.github/workflows/beta-builds.yml) tests on Ubuntu, Windows and Intel Mac and builds four release packages. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 8 downloads retain that outer ZIP.
 
-For the December 21 refresh, use the source commit linked in the [release description](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.7). GitHub’s automatic source archives follow the original Beta 7 tag.
+To reproduce Beta 8, check out `v1.0.0-beta.8` or extract one of its GitHub source archives. The four release packages come from that commit. Keep published tags fixed and issue a new version for future updates.
 
-The Windows MSVC job compiles `packaging/app.rc` with the Windows SDK resource compiler and passes the resulting resource to the linker. A plain Cargo build omits the Explorer resource. The macOS jobs use `packaging/macos-icon.sh` to create Compass.icns and set CFBundleIconFile in Info.plist. Both platforms run `packaging/check-icon.py` on the finished application ZIP. The Apple silicon job uses macOS 26.
+The Windows MSVC job compiles `packaging/app.rc` with the Windows SDK resource compiler and passes the resulting resource to the linker. A plain Cargo build omits the Explorer resource. The macOS jobs use `packaging/macos-icon.sh` to create Compass.icns and set CFBundleIconFile in Info.plist. Both platforms run `packaging/check-icon.py` on the finished application ZIP. The Apple silicon job cross-compiles on Intel macOS with the `aarch64-apple-darwin` Rust target and verifies the architecture with `lipo`. Run the native tests separately on Apple silicon.
 
 ## macOS preview
 
