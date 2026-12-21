@@ -42,7 +42,7 @@ def check_sources(tag):
                 files = {x.name.split("/", 1)[1]: digest(t.extractfile(x).read())
                          for x in t if x.isfile()}
         require(files == expected, kind + " source mismatch")
-        print(kind, len(files), "files verified against", sha, flush=True)
+        print(kind, len(files), "files verified against", tag, flush=True)
 
 
 
@@ -51,7 +51,9 @@ def main():
     require(old["tag_name"] == tag and not old["immutable"] and not old["draft"], "Release changed")
     require(api("/git/ref/tags/" + tag)["object"]["sha"] == source, "Tag changed")
     require({x["name"]: x["digest"] for x in old["assets"]} == expected, "Assets changed")
-    sha = signed_snapshot(source, tag)
+    sha = "fdf662269b2010dc1a1838f8b714822e97603d23"
+    signed = api("/git/commits/" + sha)
+    require(signed["verification"]["verified"] and signed["tree"] == api("/git/commits/" + source)["tree"], "Signature or content mismatch")
     check_sources(sha)
     for asset in old["assets"]:
         data = gh("api", repo + "/releases/assets/" + str(asset["id"]), "-H", "Accept: application/octet-stream")

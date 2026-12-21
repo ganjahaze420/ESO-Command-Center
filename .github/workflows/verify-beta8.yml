@@ -9,8 +9,8 @@ jobs:
   republish:
     if: >-
       github.repository == 'ganjahaze420/ESO-Command-Center' &&
-      github.event.before == 'a38a066a3d24a386973998f4b75ec518b24f37d8' &&
-      github.event.head_commit.message == 'Require GitHub-verified beta commits and republish Beta 8 with unchanged files'
+      github.event.before == '203015eeadbe6d811fe4645c3a386936774be02a' &&
+      github.event.head_commit.message == 'Check Beta 8 archives against the signed snapshot and report the requested ref'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
