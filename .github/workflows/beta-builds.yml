@@ -30,7 +30,7 @@ jobs:
             platform: macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libpulse-dev libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev libdbus-1-dev cups-client
@@ -123,7 +123,7 @@ jobs:
           python3 packaging/check-icon.py "dist/ESO-Command-Center-${{ matrix.platform }}-unsigned.zip" "ESO Command Center.app/Contents/Resources/Compass.icns"
           cd dist
           shasum -a 256 *.zip > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ESO-Command-Center-${{ matrix.platform }}
           path: dist/
@@ -142,7 +142,7 @@ jobs:
       actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Sign, verify both source archives and publish the tested beta
