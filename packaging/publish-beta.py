@@ -1,4 +1,6 @@
-"""One-time Beta 8 publication. Never move a tag or replace an existing asset."""
+"""Publish a new beta without overwriting a tag or existing release."""
+from release_signing import signed_snapshot
+import re
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -9,11 +11,12 @@ import tarfile
 import tomllib
 from zipfile import ZipFile
 
-tag = "v1.0.0-beta.8"
+version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+tag = "v" + version
 sha = os.environ["GITHUB_SHA"]
 repo = "repos/" + os.environ["GITHUB_REPOSITORY"]
 run = os.environ["GITHUB_RUN_ID"]
-title = "ESO Command Center — Beta 8 · Open beta"
+title = "ESO Command Center — Beta " + version.split(".")[-1] + " · Open beta"
 
 
 def gh(*args):
@@ -53,8 +56,9 @@ def check_sources():
 def main():
     require(subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip() == sha,
             "Wrong checkout")
-    require("v" + tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"] == tag,
-            "Wrong package version")
+    require(re.fullmatch(r"v\d+\.\d+\.\d+-beta\.\d+", tag), "Expected a beta version")
+    notes = Path("RELEASE-NOTES.md").read_text().split("\n# ESO Command Center ")[0]
+    require(notes.startswith("# ESO Command Center " + version + " "), "Missing current release notes")
     names = {"ESO-Command-Center-" + p for p in
              ("linux-amd64", "windows-x64", "macos-intel", "macos-arm64")}
     artifacts = api("/actions/runs/" + run + "/artifacts")["artifacts"]
@@ -72,21 +76,21 @@ def main():
         packages[a["name"] + ".zip"] = data
 
     require(api("/branches/main")["commit"]["sha"] == sha, "main changed")
-    api("/git/refs", "-f", "ref=refs/tags/" + tag, "-f", "sha=" + sha)
-    require(api("/git/ref/tags/" + tag)["object"]["sha"] == sha, "Tag mismatch")
+    signed = signed_snapshot(sha, tag)
+    api("/git/refs", "-f", "ref=refs/tags/" + tag, "-f", "sha=" + signed)
+    require(api("/git/ref/tags/" + tag)["object"]["sha"] == signed, "Tag mismatch")
     check_sources()
     for name, data in packages.items():
         Path(name).write_bytes(data)
-    notes = Path("RELEASE-NOTES.md").read_text().split("\n# ESO Command Center 1.0.0-beta.7")[0]
-    Path("beta8-notes.md").write_text(notes.split("\n", 1)[1].strip() + "\n")
+    Path("beta-notes.md").write_text(notes.split("\n", 1)[1].strip() + "\n")
     gh("release", "create", tag, "--draft", "--prerelease", "--verify-tag",
-       "--title", title, "--notes-file", "beta8-notes.md", *packages)
+       "--title", title, "--notes-file", "beta-notes.md", *packages)
     staged, = [r for r in api("/releases?per_page=100") if r["tag_name"] == tag]
     path = "/releases/" + str(staged["id"])
     require(staged["draft"] and staged["tag_name"] == tag, "Unexpected draft")
     require({a["name"]: a["digest"] for a in staged["assets"]} ==
             {name: digest(data) for name, data in packages.items()}, "Release digest mismatch")
-    require(api("/git/ref/tags/" + tag)["object"]["sha"] == sha, "Tag changed")
+    require(api("/git/ref/tags/" + tag)["object"]["sha"] == signed, "Tag changed")
     published = api(path, "--method", "PATCH", "-F", "draft=false", "-F", "prerelease=true")
     require(not published["draft"] and published["prerelease"], "Release status mismatch")
     print(published["html_url"])

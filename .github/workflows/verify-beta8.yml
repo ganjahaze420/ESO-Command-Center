@@ -1,0 +1,28 @@
+name: Verify and republish Beta 8
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-beta8.yml']
+permissions:
+  contents: write
+jobs:
+  republish:
+    if: >-
+      github.repository == 'ganjahaze420/ESO-Command-Center' &&
+      github.event.before == 'a38a066a3d24a386973998f4b75ec518b24f37d8' &&
+      github.event.head_commit.message == 'Require GitHub-verified beta commits and republish Beta 8 with unchanged files'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a38a066a3d24a386973998f4b75ec518b24f37d8
+          path: original
+          persist-credentials: false
+      - name: Verify identical signed tree and all four assets before republishing
+        working-directory: original
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ../packaging/verify-beta8.py

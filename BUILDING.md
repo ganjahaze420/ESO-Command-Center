@@ -76,3 +76,9 @@ bash packaging/build-macos.sh
 ```
 
 The script combines both binaries, applies an ad hoc signature, runs the offline diagnostic and verifies the disk image under `dist/`. This optional DMG is separate from the published ZIPs. Test launch, printing, playback, backups, shortcuts and full-screen exit on actual Mac desktops.
+
+## Publishing a signed beta
+
+Update Cargo.toml, Cargo.lock, platform build numbers, bundled help, release notes and download links for a new version. On main, run **Actions → Beta builds → Run workflow** with the publication option checked. Ordinary pushes and pull requests only build and test.
+
+Publication requires all four builds. If the build commit is unsigned, GitHub Actions creates a signed child commit with the identical Git tree. The release tag points to the verified commit. The publisher checks the signature, source archives and package checksums before publishing. Existing tags cannot be overwritten. The signature identifies the release commit. It does not sign the EXE or notarize a Mac app.
