@@ -211,22 +211,45 @@ fn outside_workspace(root: &Path, dest: &Path) -> bool {
     );
     !parent.starts_with(root)
 }
+mod protected;
+fn write_zip(w: impl Write + std::io::Seek, out: Files) -> Result<()> {
+    let mut z = ZipWriter::new(w);
+    for (k, b) in out {
+        z.start_file(
+            k,
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated),
+        )
+        .map_err(err)?;
+        z.write_all(&b).map_err(err)?;
+    }
+    z.finish().map_err(err)?;
+    Ok(())
+}
+#[cfg(test)]
 pub fn export(root: &Path, dest: &Path, v: Value, planner: Option<&Planner>) -> Result<()> {
+    export_full(root, dest, v, planner, None)
+}
+fn export_full(
+    root: &Path,
+    dest: &Path,
+    v: Value,
+    planner: Option<&Planner>,
+    password: Option<&str>,
+) -> Result<()> {
+    if password.is_some() && planner.is_none() {
+        return Err("Encryption requires a full backup.".into());
+    }
     let out = collect(root, v, planner)?;
     let (tmp, mut f) = crate::data::temporary(dest).map_err(err)?;
     let result = (|| -> Result<()> {
         if planner.is_some() {
-            let mut z = ZipWriter::new(&mut f);
-            for (k, b) in out {
-                z.start_file(
-                    k,
-                    SimpleFileOptions::default()
-                        .compression_method(zip::CompressionMethod::Deflated),
-                )
-                .map_err(err)?;
-                z.write_all(&b).map_err(err)?;
+            if let Some(password) = password {
+                let mut zip = std::io::Cursor::new(Vec::new());
+                write_zip(&mut zip, out)?;
+                protected::write(&mut f, password, zip.into_inner())?;
+            } else {
+                write_zip(&mut f, out)?;
             }
-            z.finish().map_err(err)?;
         } else {
             f.write_all(&out[WORK]).map_err(err)?
         }
@@ -357,6 +380,9 @@ fn archive(p: &Path) -> Result<Files> {
     if f.metadata().map_err(err)?.len() > 530 * MB as u64 {
         return Err("Archive too large.".into());
     }
+    parse_archive(f)
+}
+fn parse_archive(f: impl Read + std::io::Seek) -> Result<Files> {
     let mut z = ZipArchive::new(f).map_err(err)?;
     if z.len() > 10000 || z.offset() != 0 {
         return Err("Unsupported archive.".into());
@@ -424,6 +450,9 @@ pub struct Prepared {
     pub source: String,
 }
 pub fn prepare(p: &Path, undo: bool) -> Result<Prepared> {
+    prepare_inner(p, undo, None)
+}
+fn prepare_inner(p: &Path, undo: bool, password: Option<&str>) -> Result<Prepared> {
     let mut media = Files::new();
     let mut tauri = false;
     let (mut data, planner) = if undo {
@@ -434,8 +463,13 @@ pub fn prepare(p: &Path, undo: bool) -> Result<Prepared> {
         }
         let snapshot: Recovery = serde_json::from_slice(&load(p, 110 * MB)?).map_err(err)?;
         (snapshot.workspace, Some(snapshot.planner))
-    } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")) {
-        media = archive(p)?;
+    } else if password.is_some() || p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")) {
+        media = if let Some(pass) = password {
+            let zip = protected::open(load(p, protected::FILE_LIMIT)?, pass)?;
+            parse_archive(std::io::Cursor::new(zip.as_slice()))?
+        } else {
+            archive(p)?
+        };
         if let Some(bytes) = media.remove("app-data.json") {
             tauri = true;
             (checked(&bytes)?, None)
@@ -785,6 +819,10 @@ use crate::{App, Msg};
 use iced::Task;
 #[derive(Clone, Debug)]
 pub enum Action {
+    Protect,
+    Unlock(std::path::PathBuf),
+    Enter(bool, Secret),
+    Submit,
     CopyLinked,
     ReviewHistory,
     ClearHistory,
@@ -798,8 +836,22 @@ pub enum Action {
     Cancel,
     Confirm,
 }
+#[derive(Clone, Default)]
+pub struct Secret(pub zeroize::Zeroizing<String>);
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[private]")
+    }
+}
+pub enum Prompt {
+    Create,
+    Open(std::path::PathBuf),
+}
 #[derive(Default)]
 pub struct State {
+    pub prompt: Option<Prompt>,
+    pub password: Secret,
+    pub repeat: Secret,
     pub reviewing_history: bool,
     pub pending: Option<Arc<Prepared>>,
     pub busy: bool,
@@ -815,7 +867,7 @@ impl App {
         if !welcome && (self.page != 13 || self.setup.is_some() || self.prefs.is_some()) {
             return Task::none();
         }
-        if self.backups.busy && !matches!(a, Ready(_) | Report(_)) {
+        if self.backups.busy && !matches!(a, Ready(_) | Report(_) | Unlock(_)) {
             return Task::none();
         }
         if self.backups.pending.is_some() && !matches!(a, Cancel | Confirm) {
@@ -826,7 +878,67 @@ impl App {
         if self.backups.reviewing_history && !matches!(a, Cancel | ClearHistory) {
             return Task::none();
         }
+        let mut protected_password = None;
+        let a = if self.backups.prompt.is_some() {
+            match a {
+                Enter(repeat, secret) => {
+                    if repeat {
+                        self.backups.repeat = secret
+                    } else {
+                        self.backups.password = secret
+                    }
+                    self.backups.status.clear();
+                    return Task::none();
+                }
+                Cancel => Cancel,
+                Submit => {
+                    let pass = &self.backups.password.0;
+                    let creating = matches!(self.backups.prompt, Some(Prompt::Create));
+                    if pass.len() > 1024
+                        || pass.is_empty()
+                        || (creating && pass.trim().chars().count() < 12)
+                    {
+                        self.backups.status =
+                            "Use at least 12 characters and at most 1,024 bytes.".into();
+                        return Task::none();
+                    }
+                    if creating && pass != &self.backups.repeat.0 {
+                        self.backups.status = "Passwords do not match.".into();
+                        return Task::none();
+                    }
+                    self.backups.repeat = Secret::default();
+                    let pass = std::mem::take(&mut self.backups.password);
+                    if let Some(Prompt::Open(path)) = self.backups.prompt.take() {
+                        self.backups.busy = true;
+                        self.backups.status = "Unlocking and checking backup…".into();
+                        return Task::perform(
+                            async move {
+                                prepare_inner(&path, false, Some(pass.0.as_str()))
+                                    .map(|v| Some(Arc::new(v)))
+                            },
+                            |r| Msg::Backup(Ready(r)),
+                        );
+                    }
+                    protected_password = Some(pass);
+                    Export
+                }
+                _ => return Task::none(),
+            }
+        } else {
+            a
+        };
         match a {
+            Enter(..) | Submit => return Task::none(),
+            Protect if self.store.native && !self.store.blocked => {
+                self.backups.prompt = Some(Prompt::Create);
+                self.backups.status.clear();
+            }
+            Protect => return Task::none(),
+            Unlock(p) => {
+                self.backups.busy = false;
+                self.backups.status.clear();
+                self.backups.prompt = Some(Prompt::Open(p));
+            }
             CopyLinked => {
                 if !self.store.native || self.store.blocked {
                     return Task::none();
@@ -926,7 +1038,11 @@ impl App {
                 self.backups.status = "Choose a new file for your backup…".into();
                 return Task::perform(
                     async move {
-                        let ext = "zip";
+                        let ext = if protected_password.is_some() {
+                            "eccbackup"
+                        } else {
+                            "zip"
+                        };
                         let Some(file) = rfd::AsyncFileDialog::new()
                             .set_file_name(format!(
                                 "ESO-Native-{}.{}",
@@ -953,7 +1069,13 @@ impl App {
                             return "Choose an existing folder outside the native workspace."
                                 .into();
                         }
-                        match export(&root, &path, data, Some(&planner)) {
+                        match export_full(
+                            &root,
+                            &path,
+                            data,
+                            Some(&planner),
+                            protected_password.as_ref().map(|p| p.0.as_str()),
+                        ) {
                             Ok(()) => format!("Saved {}", path.display()),
                             Err(e) => format!("Backup stopped. {e}"),
                         }
@@ -972,17 +1094,26 @@ impl App {
                             previous
                         } else {
                             let Some(f) = rfd::AsyncFileDialog::new()
-                                .add_filter("ZIP backup or workspace JSON", &["zip", "json"])
+                                .add_filter(
+                                    "Backup or workspace JSON",
+                                    &["zip", "eccbackup", "json"],
+                                )
                                 .pick_file()
                                 .await
                             else {
-                                return Ok(None);
+                                return Ready(Ok(None));
                             };
                             f.path().to_owned()
                         };
-                        prepare(&p, undo).map(|p| Some(Arc::new(p)))
+                        if !undo
+                            && p.extension()
+                                .is_some_and(|s| s.eq_ignore_ascii_case("eccbackup"))
+                        {
+                            return Unlock(p);
+                        }
+                        Ready(prepare(&p, undo).map(|p| Some(Arc::new(p))))
                     },
-                    |r| Msg::Backup(Ready(r)),
+                    Msg::Backup,
                 );
             }
         }
@@ -1460,5 +1591,91 @@ mod tests {
         fs::write(&p, b"hello").unwrap();
         assert!(crate::data::bounded(&p, 4).is_err());
         assert_eq!(crate::data::bounded(&p, 5).unwrap(), b"hello");
+    }
+    #[test]
+    fn protected_round_trip_and_rejections() {
+        let src = Temp::new();
+        let dst = Temp::new();
+        let path = dst.0.join("save.eccbackup");
+        let phrase = "a very long passphrase ✨";
+        let checklist = Planner {
+            tasks: vec![Entry {
+                title: "personal entry".into(),
+                done: false,
+            }],
+        };
+        export_full(
+            &src.0,
+            &path,
+            sample(&src.0),
+            Some(&checklist),
+            Some(phrase),
+        )
+        .unwrap();
+        let raw = fs::read(&path).unwrap();
+        assert!(raw.starts_with(b"ECCBAK01"));
+        assert!(prepare_inner(&path, false, Some("incorrect passphrase")).is_err());
+        let mut damaged = raw.clone();
+        damaged[40] ^= 1;
+        assert!(protected::open(damaged, phrase).is_err());
+        assert!(protected::open(raw[..35].to_vec(), phrase).is_err());
+        let pending = prepare_inner(&path, false, Some(phrase)).unwrap();
+        assert_eq!(pending.media.len(), 3);
+        assert_eq!(pending.planner.as_ref(), Some(&checklist));
+        assert_eq!(fs::read_dir(&dst.0).unwrap().count(), 1);
+        let (store, r) = start(&dst.0);
+        install(&store, &r.data, &Planner::default(), &pending).unwrap();
+        assert_eq!(Planner::load(&dst.0.join(PLAN)).unwrap(), checklist);
+    }
+    #[test]
+    fn password_prompt_cancel_and_mismatch() {
+        let mut a = App::default();
+        a.page = 13;
+        a.setup = None;
+        a.store.native = true;
+        a.store.blocked = false;
+        use Action::*;
+        let secret = Secret("a very long passphrase".to_string().into());
+        assert!(!format!("{secret:?}").contains("passphrase"));
+        for m in [Protect, Enter(false, secret), Submit] {
+            let _ = a.backup_update(m);
+        }
+        assert!(a.backups.status.contains("match"));
+        assert!(!a.backups.busy);
+        let _ = a.backup_update(Cancel);
+        assert!(a.backups.prompt.is_none() && a.backups.password.0.is_empty());
+    }
+    #[test]
+    fn rejected_imports_preserve_workspace_and_recovery() {
+        let t = Temp::new();
+        let root = &t.0;
+        let _ = start(root);
+        let original = collect(root, sample(root), Some(&Planner::default())).unwrap();
+        let path = root.join("invalid.zip");
+        let before = fs::read(root.join(WORK)).unwrap();
+        fs::write(root.join(UNDO), b"prior recovery").unwrap();
+        for (name, bytes) in [
+            ("manifest.json", b"{".to_vec()),
+            ("manifest.json", vec![0; limit("manifest.json") + 1]),
+            (WORK, b"{}".to_vec()),
+            ("Manifest.json", vec![]),
+        ] {
+            let mut files = original.clone();
+            files.insert(name.into(), bytes);
+            write_zip(File::create(&path).unwrap(), files).unwrap();
+            assert!(!prepare(&path, false).unwrap_err().is_empty());
+        }
+        let mut z = ZipWriter::new(File::create(&path).unwrap());
+        z.add_symlink(WORK, "manifest.json", SimpleFileOptions::default())
+            .unwrap();
+        drop(z.finish().unwrap());
+        assert!(prepare(&path, false).is_err());
+        assert_eq!(fs::read(root.join(WORK)).unwrap(), before);
+        assert_eq!(fs::read(root.join(UNDO)).unwrap(), b"prior recovery");
+        assert_eq!(
+            fs::read(root.join("notes-v1/files/att_1.log")).unwrap(),
+            b"guide"
+        );
+        assert!(!root.join(PENDING).exists());
     }
 }

@@ -35,6 +35,7 @@ pub(crate) enum Action {
     Review(usize),
     Restore(usize),
     Print,
+    PrintSelection,
     Printed(String),
 }
 use Action::*;
@@ -606,9 +607,9 @@ impl Editor {
                     }
                 }
             }
-            Print => {
+            Print | PrintSelection => {
                 self.tool = 0;
-                return self.print_task();
+                return self.print_task(matches!(a, PrintSelection));
             }
             Printed(t) => self.status = t,
             _ => {}
@@ -1000,7 +1001,12 @@ impl Editor {
                 }
             }
             15 => {
-                list=list.push("Print the complete note, including folded sections and inline images. Attachments are excluded. Check your system’s default printer before continuing.").push(action("Print with system default",Extra(Print))).push(action("Save PDF instead",Dialog(6)).style(button::secondary));
+                list=list.push("Full notes include folded sections and inline pictures. Attachments are excluded. Check the default printer. Each job allows 100 pages, 100,000 characters and 5,000 lines. Select text to print in sections.").push(action("Print with system default",Extra(Print))).push(action("Save PDF instead",Dialog(6)).style(button::secondary));
+                if !self.f.range().is_empty() {
+                    list = list
+                        .push(action("Print selected text", Extra(PrintSelection)))
+                        .push(action("Save selection as PDF", Dialog(7)));
+                }
             }
             16 => {
                 for p in &self.extra.dropped {

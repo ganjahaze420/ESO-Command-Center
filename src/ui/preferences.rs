@@ -146,8 +146,9 @@ impl App {
             appearance = appearance.push(r)
         }
         appearance = appearance
-            .push(
-                checkbox("Compact sidebar and page margins", d.compact)
+.push(checkbox("Use hardware acceleration when available", d.acceleration).on_toggle(|x| P(Acceleration(x))))
+.push(text("Turn off to draw with the CPU. Save preferences and restart the app to apply.").size(14))
+.push(checkbox("Compact sidebar and page margins", d.compact)
                     .on_toggle(|x| P(Compact(x))),
             )
             .push(

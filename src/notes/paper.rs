@@ -732,10 +732,17 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
 }
 
 // Use the same layout engine for the light paper preview, PDF and system print.
+pub(super) struct PrintLine {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub text: String,
+}
 pub(super) fn pages(
     doc: Doc,
     dir: &std::path::Path,
-    mut consume: impl FnMut(tiny_skia::Pixmap) -> Result<(), String>,
+    mut consume: impl FnMut(tiny_skia::Pixmap, Vec<PrintLine>) -> Result<(), String>,
 ) -> Result<(), String> {
     let frame = Frame::new(doc);
     if frame.doc.len() > 100_000 || frame.doc.rows().count() > 5000 {
@@ -854,7 +861,32 @@ pub(super) fn pages(
                 &[],
             );
         }
-        consume(pm)?;
+        let mut lines = Vec::new();
+        for part in &st.parts {
+            if part.y + part.h <= page_top || part.y >= bottom {
+                continue;
+            }
+            for run in part.p.buffer().layout_runs() {
+                let y = part.y + run.line_y;
+                if y < page_top || y >= bottom {
+                    continue;
+                }
+                let Some(start) = run.glyphs.iter().map(|g| g.start).min() else {
+                    continue;
+                };
+                let end = run.glyphs.iter().map(|g| g.end).max().unwrap();
+                if let Some(s) = run.text.get(start..end) {
+                    lines.push(PrintLine {
+                        x: part.x + delta.x,
+                        y: y + delta.y,
+                        width: run.line_w,
+                        height: run.line_height,
+                        text: s.into(),
+                    });
+                }
+            }
+        }
+        consume(pm, lines)?;
         page_top = bottom;
     }
     Ok(())

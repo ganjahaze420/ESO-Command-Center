@@ -9,6 +9,54 @@ impl App {
             .size(22)
             .style(crate::appearance::paint(SAGE))]
         .spacing(12);
+        if let Some(prompt) = &self.backups.prompt {
+            use crate::backup::{Prompt, Secret};
+            let creating = matches!(prompt, Prompt::Create);
+            let field = |label: &'static str, value: &Secret, repeat: bool| {
+                text_input(label, value.0.as_str())
+                    .secure(true)
+                    .padding(10)
+                    .on_input(move |v| B(Enter(repeat, Secret(v.into()))))
+            };
+            content = content.push(
+                text(if creating {
+                    "Protect this backup"
+                } else {
+                    "Unlock backup"
+                })
+                .size(20),
+            );
+            if let Prompt::Open(path) = prompt {
+                content = content.push(text(
+                    path.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                ));
+            }
+            content = content
+                .push("The password is never saved. A forgotten password cannot be recovered.")
+                .push(field("Password", &self.backups.password, false));
+            if creating {
+                content=content.push(field("Confirm password",&self.backups.repeat,true)).push("Use at least 12 characters. Only this .eccbackup file is encrypted. Local saves and earlier backups stay unchanged.");
+            }
+            return card(
+                content
+                    .push(text(&self.backups.status).style(crate::appearance::paint(GOLD)))
+                    .push(
+                        row![
+                            button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
+                            button(crate::typography::button_text(if creating {
+                                "Choose where to save"
+                            } else {
+                                "Unlock and review"
+                            }))
+                            .on_press(B(Submit))
+                        ]
+                        .spacing(12),
+                    ),
+            );
+        }
         if self.backups.reviewing_history {
             return card(content.push(text("Clear local recovery history?").size(19))
             .push("This permanently removes the previous workspace, the last import or reset snapshot, earlier note versions and the first notes recovery copy. You will lose those undo options.")
@@ -99,12 +147,12 @@ impl App {
                 content=content.push(text(format!("Near the backup limit — {count} of 5,000 tasks, {:.1} of 50 MiB. Copy the entire data folder before reducing an oversized workspace.",size as f64/1048576.)).style(crate::appearance::paint(GOLD)))
             }
             content = content
-                .push("Create a ZIP with your workspace, My checklist, current notes and drafts, pictures and linked files. Previous note versions stay on this device. Keep the ZIP private because it is unencrypted.")
-                .push(button(crate::typography::button_text("Create Backup")).on_press(B(Export)));
+                .push("Back up your workspace, My checklist, current notes and drafts, pictures and linked files. Previous note versions stay on this device. Keep the ZIP private because it is unencrypted.")
+                .push(button(crate::typography::button_text("Create Backup")).on_press(B(Export))).push(button(crate::typography::button_text("Create password-protected backup…")).on_press(B(Protect)));
         }
         content = content
             .push(
-                "Import a ZIP backup or workspace JSON. Review the contents before replacing data.",
+                "Import a protected backup, ZIP or workspace JSON. Review the contents before replacing data.",
             )
             .push(
                 row![

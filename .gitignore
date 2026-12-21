@@ -35,3 +35,6 @@ workspace.lock
 /*.png
 /*.pcm
 /*.wav
+
+# Password-protected backups
+*.eccbackup

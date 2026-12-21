@@ -1,4 +1,13 @@
-ESO Command Center 1.0.0-beta.8 · Open beta · 21 December 2026
+ESO Command Center 1.0.0-beta.9 · Open beta · 21 December 2026
+
+For a private backup, choose Create password-protected backup in Settings.
+Keep the password safe. It cannot be recovered. Only the .eccbackup file is
+encrypted. Ordinary ZIP backups, recovery files and local saves remain readable.
+Choose Import backup, enter the password and review before replacing data.
+
+To try CPU rendering, turn off hardware acceleration in Preferences, save and
+restart. Select part of a note before opening Print to print a shorter section.
+PDFs include a searchable text layer and inline images. Attachments stay separate.
 
 Dailies and Weeklies now ask before discarding changed tasks or subtasks.
 Choose Keep editing to return to your draft or Discard changes to leave.

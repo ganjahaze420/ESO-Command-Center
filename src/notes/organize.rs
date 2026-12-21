@@ -114,7 +114,7 @@ impl Editor {
         if self.tool == 3 {
             body = body.push("Choose a format, then choose where to save the file.");
             for (name, info, k) in [
-                ("PDF", "Fixed layout with pictures · image-based pages", 6),
+                ("PDF", "Searchable text and inline pictures", 6),
                 ("Markdown", "Formatted text for other editors", 3),
                 ("Plain text", "Simple text without styling", 2),
                 ("HTML", "A page you can open in a browser", 4),
@@ -132,6 +132,10 @@ impl Editor {
                     .style(button::secondary)
                     .on_press(Dialog(k)),
                 );
+            }
+            body=body.push("PDF includes inline pictures. Separate attachments are excluded. Each job allows up to 100 pages, 100,000 characters and 5,000 lines.");
+            if !self.f.range().is_empty() {
+                body = body.push(action("Save selection as PDF", Dialog(7)));
             }
             body = body.push(row![
                 action("Print…", Tools(15)),

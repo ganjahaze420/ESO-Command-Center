@@ -21,6 +21,7 @@ install -Dm644 packaging/Offline.txt "$doc/README"
 install -Dm644 packaging/ThirdParty.txt "$doc/copyright"
 install -Dm644 packaging/Font-Licenses.txt "$doc/Font-Licenses.txt"
 install -Dm644 packaging/Dictionary-notices.txt "$doc/Dictionary-notices.txt"
+install -Dm644 packaging/Beta9-notices.txt "$doc/Beta9-notices.txt"
 mkdir "$stage/DEBIAN"
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: $name
@@ -30,7 +31,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: ESO Command Center <local@localhost.invalid>
 Installed-Size: $(du -sk "$stage/usr" |cut -f1)
-Depends: cups-client, libc6 (>= 2.39), libgcc-s1, libpulse0
+Depends: cups-client, libc6 (>= 2.39), libgcc-s1, libpulse0, libdbus-1-3
 Description: Offline ESO Command Center for Linux
  Manage tasks, builds, companions, notes and economy records locally.
  Includes embedded reference data and nine synthesized fantasy sounds.

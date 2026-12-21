@@ -22,12 +22,12 @@ mod platform;
 mod player;
 #[cfg(test)]
 mod render;
-#[cfg(test)]
-mod test_support;
 mod setup;
 mod sounds;
 mod store;
 mod tasks;
+#[cfg(test)]
+mod test_support;
 mod typography;
 mod ui;
 use data::{Entry, Planner, Reference};
@@ -43,6 +43,10 @@ fn main() -> iced::Result {
     {
         offline::check().expect("Offline self-test failed");
         return Ok(());
+    }
+    let initial = App::default();
+    if initial.reference.data["settings"]["hardwareAcceleration"] == false {
+        std::env::set_var("ICED_BACKEND", "tiny-skia");
     }
     let logo = image::load_from_memory(ICON).expect("compass").into_rgba8();
     let icon = window::icon::from_rgba(logo.into_raw(), 128, 128).ok();
@@ -135,8 +139,8 @@ fn main() -> iced::Result {
             icon,
             ..Default::default()
         })
-        .run_with(|| {
-            let mut app = App::default();
+        .run_with(move || {
+            let mut app = initial;
             app.monitor(false);
             (app, Task::none())
         })
@@ -331,7 +335,11 @@ impl App {
         if let Msg::Backup(a) = m {
             return self.backup_update(a);
         }
-        if self.backups.busy || self.backups.pending.is_some() || self.backups.reviewing_history {
+        if self.backups.prompt.is_some()
+            || self.backups.busy
+            || self.backups.pending.is_some()
+            || self.backups.reviewing_history
+        {
             if !matches!(m, Msg::WindowWidth(_) | Msg::Close(_)) {
                 return Task::none();
             }

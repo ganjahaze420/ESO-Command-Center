@@ -95,6 +95,7 @@ use Msg::*;
 pub(crate) struct Editor {
     extra: extra::State,
     session: u128,
+    picking: bool,
     inspection: Option<(usize, files::Preview)>,
     detach: usize,
     native: bool,
@@ -177,6 +178,7 @@ impl Editor {
         let mut app = Self {
             extra: Default::default(),
             session: 0,
+            picking: false,
             inspection: None,
             detach: 0,
             native,
@@ -218,6 +220,7 @@ impl Editor {
     }
     fn activate(&mut self) {
         self.session = store::id();
+        self.picking = false;
         self.open_tab();
         self.extra.folds.clear();
         self.inspection = None;
@@ -731,8 +734,15 @@ impl Editor {
                 self.detach = i;
                 self.ask = 6
             }
-            Picked(s, k, p) if s == self.session => return self.update(Path(k, p)),
+            Picked(s, k, p) if s == self.session => {
+                self.picking = false;
+                return self.update(Path(k, p));
+            }
             Dialog(k) => {
+                if self.picking {
+                    return Task::none();
+                }
+                self.picking = true;
                 if self.tool == 3 {
                     self.tool = 0;
                 }
@@ -755,7 +765,7 @@ impl Editor {
                                     .pick_file()
                                     .await
                             }
-                            6 => {
+                            6 | 7 => {
                                 d.add_filter("PDF", &["pdf"])
                                     .set_file_name(format!("{name}.pdf"))
                                     .save_file()
@@ -783,7 +793,7 @@ impl Editor {
     }
     fn file(&mut self, k: u8, path: PathBuf) -> store::Res<()> {
         match k {
-            6 => return self.export_pdf(&path),
+            6 | 7 => return self.export_pdf(&path, k == 7),
             5 => return self.attach(&path),
             0 => {
                 if path.extension().is_some_and(|e| e == "json") {

@@ -167,6 +167,7 @@ pub struct State {
     pub expanded: Vec<&'static str>,
     pub error: String,
     session: u128,
+    picking: bool,
 }
 fn stamp() -> u128 {
     std::time::SystemTime::now()
@@ -188,6 +189,7 @@ impl State {
     fn load(&mut self, v: Value, comp: bool, index: Option<usize>, step: u8) {
         self.reset_detail();
         self.session = stamp();
+        self.picking = false;
         self.comp = comp;
         self.index = index;
         self.step = step;
@@ -386,7 +388,11 @@ impl State {
             )
         };
         if let Picked(s, _) = &a {
-            if *s != self.session || !self.editing() || self.ask.is_some() {
+            if *s != self.session {
+                return Ok(Task::none());
+            }
+            self.picking = false;
+            if !self.editing() || self.ask.is_some() {
                 return Ok(Task::none());
             }
         }
@@ -426,6 +432,7 @@ impl State {
                     }
                 }
                 self.session = stamp();
+                self.picking = false;
                 self.preview = None;
                 self.step = 1;
                 return Ok(top());
@@ -570,6 +577,10 @@ impl State {
                 return Ok(top());
             }
             Pick => {
+                if self.picking || !self.editing() || self.ask.is_some() {
+                    return Ok(Task::none());
+                }
+                self.picking = true;
                 let session = self.session;
                 return Ok(Task::perform(
                     async {
@@ -767,6 +778,14 @@ mod tests {
             ],
         );
         let session = a.journal.session;
+        send(
+            &mut a,
+            [Pick, Pick, Picked(session.wrapping_sub(1), vec![])],
+        );
+        assert!(a.journal.picking);
+        send(&mut a, [Picked(session, vec![])]);
+        assert!(!a.journal.picking);
+        send(&mut a, [Pick]);
         send(
             &mut a,
             [

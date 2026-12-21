@@ -1,4 +1,4 @@
-# ESO Command Center · Open beta 8
+# ESO Command Center · Open beta 9
 
 The open beta uses one Rust and Iced project for Linux x86-64, Windows x64 and both Mac architectures. The platform is selected at compile time. For ready-to-run downloads, see the [open beta guide](docs/Open-beta.md).
 
@@ -45,7 +45,7 @@ See [the open beta guide](docs/Open-beta.md) for a short test plan. The files in
 
 The three local font families are embedded at compile time from assets/fonts. Their upstream notices and SIL Open Font License texts are in packaging/Font-Licenses.txt. No font installation or download is needed.
 
-## Beta 8 packaging
+## Beta 9 packaging
 
 The Linux package uses cups-client for printing to the default print queue. The bundled US English dictionary is derived from the en_US Hunspell SCOWL word list with extra game terms. See packaging/Dictionary-notices.txt. The prebuilt dictionary is included in assets and requires no installation.
 
@@ -59,9 +59,9 @@ cargo rustc --locked --release --target x86_64-pc-windows-gnu --bin eso-command-
 
 ## Automated builds
 
-[Beta builds](.github/workflows/beta-builds.yml) tests on Ubuntu, Windows and Intel Mac and builds four release packages. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 8 downloads retain that outer ZIP.
+[Beta builds](.github/workflows/beta-builds.yml) tests on Ubuntu, Windows and Intel Mac and builds four release packages. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 9 downloads retain that outer ZIP.
 
-To reproduce Beta 8, check out `v1.0.0-beta.8` or extract one of its GitHub source archives. The four release packages come from that commit. Keep published tags fixed and issue a new version for future updates.
+To reproduce Beta 9, check out `v1.0.0-beta.9` or extract one of its GitHub source archives. The four release packages come from that commit. Keep published tags fixed and issue a new version for future updates.
 
 The Windows MSVC job compiles `packaging/app.rc` with the Windows SDK resource compiler and passes the resulting resource to the linker. A plain Cargo build omits the Explorer resource. The macOS jobs use `packaging/macos-icon.sh` to create Compass.icns and set CFBundleIconFile in Info.plist. Both platforms run `packaging/check-icon.py` on the finished application ZIP. The Apple silicon job cross-compiles on Intel macOS with the `aarch64-apple-darwin` Rust target and verifies the architecture with `lipo`. Run the native tests separately on Apple silicon.
 
@@ -79,6 +79,6 @@ The script combines both binaries, applies an ad hoc signature, runs the offline
 
 ## Publishing a signed beta
 
-Update Cargo.toml, Cargo.lock, platform build numbers, bundled help, release notes and download links for a new version. On main, run **Actions → Beta builds → Run workflow** with the publication option checked. Ordinary pushes and pull requests only build and test.
+Update Cargo.toml, Cargo.lock, platform build numbers, bundled help, release notes and download links for a new version. On main, run **Actions → Beta builds → Run workflow** with the publication option checked. The Beta 9 release push has a one-time publication condition tied to its parent and exact message. Other pushes and pull requests only build and test.
 
-Publication requires all four builds. If the build commit is unsigned, GitHub Actions creates a signed child commit with the identical Git tree. The release tag points to the verified commit. The publisher checks the signature, source archives and package checksums before publishing. Existing tags cannot be overwritten. The signature identifies the release commit. It does not sign the EXE or notarize a Mac app.
+Publication requires all four builds, Clippy correctness checks and the [dependency policy](docs/Beta-9.md). If the build commit is unsigned, GitHub Actions creates a signed child commit with the identical Git tree. The release tag points to the verified commit. The publisher checks the signature, source archives and package checksums before publishing. Existing tags cannot be overwritten. The signature identifies the release commit. It does not sign the EXE or notarize a Mac app.

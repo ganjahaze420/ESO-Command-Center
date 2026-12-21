@@ -1,16 +1,16 @@
 # ESO Command Center
 
-**Open beta · Beta 8 · Linux, Windows and macOS**
+**Open beta · Beta 9 · Linux, Windows and macOS**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
 ## Join the open beta
 
-Anyone can download and test Beta 8. No invitation or GitHub account is needed to download the app.
+Anyone can download and test Beta 9. No invitation or GitHub account is needed to download the app.
 
-**[Download Beta 8](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.8)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
+**[Download Beta 9](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.9)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
 
-**Beta 8 · December 21, 2026** — This release packages the Beta 7 refresh under its own version. All four downloads and both GitHub source archives use the same commit. Linux users can upgrade normally from Beta 7.
+**Beta 9 · December 21, 2026** — Choose software rendering, protect a backup with a password, search exported PDFs or print just the selected part of a note. See the [backup guide and dependency review](docs/Beta-9.md).
 
 Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Extract both ZIP layers on Windows and macOS. Mac users should choose Apple silicon or Intel. The Mac builds are unsigned previews.
 

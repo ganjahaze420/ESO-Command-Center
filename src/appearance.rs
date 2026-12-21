@@ -196,6 +196,7 @@ pub fn paint(c: Color) -> impl Fn(&Theme) -> text::Style {
 }
 pub struct Draft {
     pub name: String,
+    pub acceleration: bool,
     pub compact: bool,
     pub shortcuts: bool,
     pub floating: bool,
@@ -210,6 +211,7 @@ impl Draft {
         let p = &v["settings"];
         Self {
             name: lookup(p["nativeTheme"].as_str().unwrap_or("")).name.into(),
+            acceleration: p["hardwareAcceleration"] != false,
             compact: p["nativeCompact"] == true,
             shortcuts: p["nativeShortcuts"] == true,
             floating: p["showBottomNavigation"] == true && p["nativeShortcuts"] != true,
@@ -241,6 +243,7 @@ impl Draft {
         }
         let p = &mut next["settings"];
         p["nativeTheme"] = json!(lookup(&self.name).name);
+        p["hardwareAcceleration"] = json!(self.acceleration);
         p["nativeCompact"] = json!(self.compact);
         p["nativeShortcuts"] = json!(self.shortcuts);
         p["showBottomNavigation"] = json!(self.floating);
@@ -254,6 +257,7 @@ impl Draft {
 pub enum Action {
     Edit,
     Scheme(String),
+    Acceleration(bool),
     Compact(bool),
     Shortcuts(bool),
     Floating(bool),
@@ -325,6 +329,7 @@ impl App {
         };
         match a {
             Scheme(x) => d.name = lookup(&x).name.into(),
+            Acceleration(x) => d.acceleration = x,
             Compact(x) => d.compact = x,
             Shortcuts(x) => {
                 d.shortcuts = x;
@@ -348,6 +353,7 @@ impl App {
             }
             Defaults => {
                 d.name = SCHEMES[0].name.into();
+                d.acceleration = true;
                 d.compact = false;
                 d.floating = false;
                 d.shortcuts = false
@@ -460,6 +466,7 @@ mod tests {
             [
                 Edit,
                 Scheme("Winterhold".into()),
+                Acceleration(false),
                 Compact(true),
                 Shortcuts(true),
                 Set(0, "EU".into()),
@@ -482,6 +489,7 @@ mod tests {
         let v = &r.data;
         let p = &v["settings"];
         assert_eq!(p["nativeTheme"], "Winterhold");
+        assert_eq!(p["hardwareAcceleration"], false);
         assert_eq!(p["server"], "EU");
         assert_eq!(p["timeZone"], "America/Chicago");
         assert_eq!(p["weeklyResetDayUTC"], 1);

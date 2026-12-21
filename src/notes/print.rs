@@ -5,6 +5,7 @@ fn object(bytes: &mut Vec<u8>, offsets: &mut Vec<usize>, body: &str) {
     offsets.push(bytes.len());
     writeln!(bytes, "{} 0 obj\n{body}", offsets.len()).unwrap();
 }
+mod text_layer;
 fn pdf(doc: Doc, dir: &Path) -> Res<Vec<u8>> {
     let mut bytes = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
     let mut offsets = vec![];
@@ -15,11 +16,14 @@ fn pdf(doc: Doc, dir: &Path) -> Res<Vec<u8>> {
     );
     offsets.push(0);
     let mut pages = vec![];
-    paper::pages(doc, dir, |pm| {
+    let mut layer = text_layer::FontLayer::default();
+    offsets.resize(8, 0);
+    paper::pages(doc, dir, |pm, lines| {
         let page = offsets.len() + 1;
         pages.push(format!("{page} 0 R"));
-        object(&mut bytes,&mut offsets,&format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /I {} 0 R >> >> /Contents {} 0 R >>\nendobj",page+2,page+1));
-        let draw = "q 612 0 0 792 0 0 cm /I Do Q\n";
+        object(&mut bytes,&mut offsets,&format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 3 0 R >> /XObject << /I {} 0 R >> >> /Contents {} 0 R >>\nendobj",page+2,page+1));
+        let mut draw = String::from("q 612 0 0 792 0 0 cm /I Do Q\n");
+        layer.draw(&mut draw, lines)?;
         object(
             &mut bytes,
             &mut offsets,
@@ -46,6 +50,10 @@ fn pdf(doc: Doc, dir: &Path) -> Res<Vec<u8>> {
         }
         Ok(())
     })?;
+    layer.embed(&mut bytes, &mut offsets)?;
+    if bytes.len() > 128 << 20 {
+        return Err("PDF exceeds 128 MiB.".into());
+    }
     offsets[1] = bytes.len();
     writeln!(
         bytes,
@@ -68,7 +76,26 @@ fn pdf(doc: Doc, dir: &Path) -> Res<Vec<u8>> {
     Ok(bytes)
 }
 impl Editor {
-    fn print_doc(&self) -> Doc {
+    fn print_doc(&self, selection: bool) -> Res<Doc> {
+        if selection {
+            let range = self.f.range();
+            if range.is_empty() {
+                return Err("Select text first.".into());
+            }
+            if self.source {
+                return Ok(formats::markdown(&self.f.selected()));
+            }
+            let mut atoms = self.f.doc.0[range.clone()].to_vec();
+            if atoms.last().is_some_and(|a| a.end.is_none()) {
+                let mut end = self.f.doc.0[self.f.doc.end(range.end)].clone();
+                if let Some(b) = &mut end.end {
+                    b.image.clear();
+                }
+                atoms.push(end)
+            }
+            return Ok(Doc(atoms));
+        }
+
         let mut d = if self.source {
             formats::markdown(&self.f.doc.text())
         } else {
@@ -84,9 +111,9 @@ impl Editor {
             t.0.append(&mut d.0);
             d = t;
         }
-        d
+        Ok(d)
     }
-    pub(super) fn export_pdf(&mut self, path: &Path) -> Res<()> {
+    pub(super) fn export_pdf(&mut self, path: &Path, selection: bool) -> Res<()> {
         if !path
             .extension()
             .is_some_and(|s| s.eq_ignore_ascii_case("pdf"))
@@ -102,15 +129,21 @@ impl Editor {
         if root.exists() && parent.starts_with(root.canonicalize().map_err(|e| e.to_string())?) {
             return Err("Save outside the workspace.".into());
         }
-        let b = pdf(self.print_doc(), &self.dir)?;
+        let b = pdf(self.print_doc(selection)?, &self.dir)?;
         store::atomic(path, &b)?;
         self.status = format!("PDF saved to {}", path.display());
         self.tool = 0;
         Ok(())
     }
-    pub(super) fn print_task(&mut self) -> Task<Msg> {
+    pub(super) fn print_task(&mut self, selection: bool) -> Task<Msg> {
         let dir = self.dir.clone();
-        let doc = self.print_doc();
+        let doc = match self.print_doc(selection) {
+            Ok(doc) => doc,
+            Err(e) => {
+                self.status = e;
+                return Task::none();
+            }
+        };
         self.status = "Preparing print job…".into();
         Task::perform(
             async move { send(doc, &dir).unwrap_or_else(|e| format!("Could not print. {e}")) },
@@ -171,7 +204,7 @@ fn send(doc: Doc, dir: &Path) -> Res<String> {
             DeleteDC(dc);
             return Err("Print job cancelled or unavailable.".into());
         }
-        let result = paper::pages(doc, dir, |pm| {
+        let result = paper::pages(doc, dir, |pm, _| {
             let (w, h) = (pm.width() as i32, pm.height() as i32);
             let (pw, ph) = (
                 GetDeviceCaps(dc, HORZRES as i32),
@@ -225,14 +258,24 @@ fn send(doc: Doc, dir: &Path) -> Res<String> {
 fn pdf_pages() {
     crate::typography::test_font();
     let b = pdf(
-        Doc::plain(&"One printable checklist line\n".repeat(70)),
+        Doc::plain(&"One printable checklist line · Café 雪\n".repeat(70)),
         Path::new("."),
     )
     .unwrap();
+    assert!(b.windows(10).any(|w| w == b"/ToUnicode"));
     assert!(b.starts_with(b"%PDF-"));
     assert!(b.ends_with(b"%%EOF\n"));
     assert!(b.windows(11).filter(|s| *s == b"/Type /Page").count() >= 3);
     if std::env::var_os("ESO_PREVIEW_PNG").is_some() {
         std::fs::write("target/note-preview.pdf", b).unwrap();
     }
+}
+#[test]
+fn export_only_selected_text() {
+    let mut e = Editor::open(crate::test_support::temp_dir("selected"));
+    e.f = Frame::new(Doc::plain("prefix chosen suffix"));
+    assert!(e.print_doc(true).is_err());
+    e.f.go(7, false);
+    e.f.go(13, true);
+    assert_eq!(e.print_doc(true).unwrap().text(), "chosen");
 }

@@ -237,7 +237,11 @@ impl App {
         base
     }
     fn base_view(&self) -> El<'_> {
-        if self.setup.is_some() && (self.backups.busy || self.backups.pending.is_some()) {
+        if self.setup.is_some()
+            && (self.backups.prompt.is_some()
+                || self.backups.busy
+                || self.backups.pending.is_some())
+        {
             return scrollable(container(self.backups_panel()).padding(32).max_width(920)).into();
         }
         if let Some(w) = &self.setup {
@@ -338,7 +342,10 @@ impl App {
             13 => self.settings(),
             _ => self.catalog(),
         });
-        let floating = self.floating() && !self.backups.busy && self.backups.pending.is_none();
+        let floating = self.floating()
+            && self.backups.prompt.is_none()
+            && !self.backups.busy
+            && self.backups.pending.is_none();
         if floating {
             main = main.push(iced::widget::Space::with_height(58))
         }
@@ -1216,7 +1223,7 @@ impl App {
         )
     }
     fn settings(&self) -> El<'_> {
-        if self.backups.pending.is_some() || self.backups.busy {
+        if self.backups.prompt.is_some() || self.backups.pending.is_some() || self.backups.busy {
             return self.backups_panel();
         }
         if let Some(d) = &self.prefs {
@@ -1374,7 +1381,7 @@ impl App {
                         row![
                             button(crate::typography::button_text("Import backup"))
                                 .on_press(Msg::Backup(backup::Action::Import)),
-                            text("ZIP backup or workspace JSON")
+                            text("Protected backup, ZIP or workspace JSON")
                         ]
                         .spacing(12)
                         .align_y(Alignment::Center),

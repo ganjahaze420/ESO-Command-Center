@@ -1,3 +1,36 @@
+# ESO Command Center 1.0.0-beta.9 · Open beta
+
+**Open beta · December 21, 2026**
+
+Beta 9 adds optional password-protected backups, a hardware acceleration setting and searchable PDF exports.
+
+**Before upgrading**, choose **Settings → Backups and recovery → Create Backup**, keep the backup private and close the old app.
+
+## Downloads
+
+| Platform | Download | Installation |
+| --- | --- | --- |
+| Linux Mint or Ubuntu (AMD64) | [Linux](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.9/ESO-Command-Center-linux-amd64.zip) | Extract the ZIP and install the DEB. |
+| Windows x64 | [Windows](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.9/ESO-Command-Center-windows-x64.zip) | Extract both ZIPs and run `eso-command-center-native.exe`. |
+| Mac with an Apple M-series chip | [Apple silicon](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.9/ESO-Command-Center-macos-arm64.zip) | Extract both ZIPs and move the app to Applications. |
+| Mac with an Intel processor | [Intel Mac](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.9/ESO-Command-Center-macos-intel.zip) | Extract both ZIPs and move the app to Applications. |
+
+Both macOS builds are unsigned previews. The Apple silicon binary is cross-compiled on an Intel Mac and checked for ARM64 architecture. Native Apple silicon testing is still needed.
+
+## Changes since Beta 8
+
+- In Settings, turn off hardware acceleration and restart to use CPU rendering. Automatic rendering remains the default.
+- Choose **Create password-protected backup** to save an encrypted .eccbackup file. Keep the password safe. There is no password recovery. Regular ZIPs, existing backups and local data remain unencrypted.
+- Search and copy text in new PDFs. Select text before opening Export or Print to work in sections. Each job supports up to 100 pages, 100,000 characters and 5,000 lines. Inline pictures are included in full notes. Separate attachments are excluded.
+- Notes and Testing Journal guard against overlapping file dialogs. Windows desktop testing is still needed.
+- Updated the file picker dependency, expanded import regression tests and added automated dependency, license and Rust correctness checks.
+
+[Backup instructions and maintenance review](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.9/docs/Beta-9.md)
+
+[Installation and testing guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.9/docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml) · [Matching source](https://github.com/ganjahaze420/ESO-Command-Center/tree/v1.0.0-beta.9)
+
+ESO Command Center is a free, offline, GPLv3 desktop companion for The Elder Scrolls Online. Saves stay local. No ads, accounts or analytics. Created by Ganja Haze with AI-assisted development. Unofficial and unaffiliated with ZeniMax Online Studios or Bethesda Softworks.
+
 # ESO Command Center 1.0.0-beta.8 · Open beta
 
 **Open beta · December 21, 2026**

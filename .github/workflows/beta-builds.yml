@@ -13,6 +13,8 @@ on:
 permissions:
   contents: read
 jobs:
+  security:
+    uses: ./.github/workflows/security.yml
   build:
     strategy:
       fail-fast: false
@@ -36,6 +38,16 @@ jobs:
         run: rustup update stable && rustup default stable
       - name: Fetch dependencies
         run: cargo fetch --locked
+      - name: Clippy correctness
+        shell: bash
+        run: |
+          rustup component add clippy
+          if [[ "${{ matrix.platform }}" == macos-arm64 ]]; then
+            rustup target add aarch64-apple-darwin
+            cargo clippy --locked --all-targets --target aarch64-apple-darwin -- -D clippy::correctness
+          else
+            cargo clippy --locked --all-targets -- -D clippy::correctness
+          fi
       - name: Test
         if: matrix.platform != 'macos-arm64'
         run: cargo test --locked
@@ -104,7 +116,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string eso-command-center-native' "$plist"
           /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$plist"
           /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${version%%-*}" "$plist"
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 8' "$plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 9' "$plist"
           bash packaging/macos-icon.sh "ESO Command Center.app/Contents/Resources/Compass.icns"
           /usr/libexec/PlistBuddy -c 'Add :CFBundleIconFile string Compass.icns' "$plist"
           ditto -c -k --keepParent "ESO Command Center.app" "dist/ESO-Command-Center-${{ matrix.platform }}-unsigned.zip"
@@ -118,9 +130,12 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [build, security]
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.publish &&
+      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
+       (github.event_name == 'push' &&
+        github.event.before == '24534bd5c59c46bce87df16411c6f7e8b2c0b029' &&
+        github.event.head_commit.message == 'Release ESO Command Center 1.0.0-beta.9')) &&
       github.ref == 'refs/heads/main' && github.repository == 'ganjahaze420/ESO-Command-Center'
     runs-on: ubuntu-24.04
     permissions:

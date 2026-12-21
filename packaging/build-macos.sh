@@ -20,7 +20,7 @@ lipo -create "$target/aarch64-apple-darwin/release/$exe" "$target/x86_64-apple-d
 lipo "$bin" -verify_arch arm64 x86_64
 chmod 755 "$bin"
 bash packaging/macos-icon.sh "$resources/Compass.icns"
-cp packaging/{ThirdParty,Dictionary-notices,Font-Licenses}.txt CREDITS.md RELEASE-NOTES.md "$resources/"
+cp packaging/{ThirdParty,Beta9-notices,Dictionary-notices,Font-Licenses}.txt CREDITS.md RELEASE-NOTES.md "$resources/"
 cat >"$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -31,7 +31,7 @@ cat >"$app/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Compass</string>
 <key>CFBundleShortVersionString</key><string>${version%%-*}</string>
-<key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER:-8}</string>
+<key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER:-9}</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

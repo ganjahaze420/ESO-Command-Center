@@ -691,7 +691,11 @@ fn attachment_round_trip_and_recovery() {
 }
 #[test]
 fn no_phantom_first_note() {
-    let mut e = Editor::workspace(&serde_json::json!({"notes":[]}), crate::test_support::temp_dir("notes-first")).unwrap();
+    let mut e = Editor::workspace(
+        &serde_json::json!({"notes":[]}),
+        crate::test_support::temp_dir("notes-first"),
+    )
+    .unwrap();
     send(&mut e, New);
     send(&mut e, Insert("My first note".into()));
     send(&mut e, New);
@@ -888,4 +892,33 @@ fn category_folder_filtering_and_dialog_cancel() {
     let e = app.editor.as_ref().unwrap();
     assert!(e.book.notes.iter().all(|n| e.included(n)));
     fs::remove_dir_all(d).unwrap()
+}
+#[test]
+fn canceled_dialog_retains_the_draft() {
+    let mut e = fresh();
+    e.f.insert("unsaved");
+    let draft = e.f.doc.text();
+    let s = e.session;
+    send(&mut e, Dialog(0));
+    send(&mut e, Dialog(1));
+    send(&mut e, Picked(s.wrapping_sub(1), 0, None));
+    assert!(e.picking);
+    send(&mut e, Picked(s, 0, None));
+    assert!(!e.picking);
+    send(&mut e, Tools(15));
+    send(&mut e, Tools(0));
+    assert_eq!(e.f.doc.text(), draft);
+}
+#[test]
+fn import_retains_text_without_unsupported_links() {
+    for d in [
+        formats::markdown("[Example](custom:local)"),
+        formats::html("<p><a href='file:local'>Example</a><script>ignored</script><b>"),
+    ] {
+        let f = Frame::new(d);
+        assert!(f.doc.text().contains("Example"));
+        assert!(f.doc.0.iter().all(|a| a.style.link.is_empty()));
+        let html = formats::export(&f.doc, "html");
+        assert!(!html.contains("href=") && !html.contains("ignored"));
+    }
 }
