@@ -199,6 +199,8 @@ enum Msg {
     Close(window::Id),
     RestoreWindow(window::Id),
     Tracker(tasks::Action),
+    KeepTask,
+    DiscardTask,
     Tick,
     Player(player::Action),
     WindowWidth(f32),
@@ -383,6 +385,29 @@ impl App {
                     return nav;
                 }
                 return nav.chain(self.journal_update(journal::Action::Open(true, i)));
+            }
+            Msg::Page(_) | Msg::Close(_) | Msg::Tracker(tasks::Action::Cancel)
+                if matches!(self.page, 2 | 3)
+                    && self.tasks.draft.is_some()
+                    && self.tasks.draft != self.tasks.original =>
+            {
+                self.tasks.leave = Some(Box::new(m));
+                return scrollable::snap_to(
+                    scrollable::Id::new("main"),
+                    scrollable::RelativeOffset::START,
+                );
+            }
+            Msg::KeepTask => {
+                self.tasks.leave = None;
+                return Task::none();
+            }
+            Msg::DiscardTask => {
+                if let Some(next) = self.tasks.leave.take() {
+                    self.tasks.draft = None;
+                    self.tasks.original = None;
+                    return self.update(*next);
+                }
+                return Task::none();
             }
             Msg::Pref(a) => return self.preference_update(a),
             Msg::Page(i) if self.prefs.is_some() => {

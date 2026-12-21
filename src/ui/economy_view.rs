@@ -287,7 +287,6 @@ impl App {
                 "reconcile" => "Update carried gold",
                 "transfer" => "Bank transfer",
                 "expense" => "Expense",
-                "clear" => "Delete all transactions?",
                 "reset" => "Reset economy tracker?",
                 "delete" => "Delete transaction?",
                 _ => "Income",
@@ -309,13 +308,8 @@ impl App {
                 .push(label("CURRENT BALANCES"))
                 .push(totals(b));
             if f.review {
-                if matches!(f.mode.as_str(), "clear" | "reset") {
-                    let detail = if f.mode == "reset" {
-                        "Starting balances and trade history will also be cleared."
-                    } else {
-                        "Balances will return to their starting amounts."
-                    };
-                    body=body.push(card(text(format!("All {} transactions selected, including hidden and filtered entries. {detail} Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
+                if f.mode == "reset" {
+                    body=body.push(card(text(format!("This clears all {} transactions (including hidden entries), starting balances and trade history. Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
                 } else if f.mode == "reconcile" {
                     body = body.push(card(text(f.breakdown(d).unwrap_or_default())));
                 } else if f.mode == "delete" {
@@ -343,17 +337,14 @@ impl App {
                             .into()
                     }
                 }
-                let actions = if matches!(f.mode.as_str(), "delete" | "clear" | "reset") {
+                let actions = if matches!(f.mode.as_str(), "delete" | "reset") {
                     row![
                         btn("Cancel", Cancel),
                         horizontal_space(),
                         if f.mode == "reset" {
                             reset_button("Reset entire economy", Confirm)
                         } else {
-                            button(crate::typography::button_text(match f.mode.as_str() {
-                                "clear" => "Delete all transactions",
-                                _ => "Confirm deletion",
-                            }))
+                            button(crate::typography::button_text("Confirm deletion"))
                             .style(button::danger)
                             .on_press(E(Confirm))
                             .into()
@@ -426,7 +417,6 @@ impl App {
         );
         body = body.push(
             row![
-                btn("Select all transactions", Start("clear")),
                 horizontal_space(),
                 reset_button("Reset economy tracker", Start("reset"))
             ]

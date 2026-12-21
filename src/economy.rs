@@ -378,10 +378,6 @@ impl Form {
             let (carried, bank) = opening(d);
             next["startingBalances"] = json!({"carried":carried,"bank":bank,"updatedAt":now});
         }
-        if self.mode == "clear" {
-            next["transactions"] = json!([]);
-            return Ok(next);
-        }
         if next["transactions"].is_null() {
             next["transactions"] = json!([])
         }
@@ -534,7 +530,7 @@ impl State {
                     return Err("Set starting balances before reconciling carried gold.".into());
                 }
                 let mut form = Form::new(d, mode);
-                form.review = matches!(mode, "clear" | "reset");
+                form.review = mode == "reset";
                 self.form = Some(form)
             }
             Edit(i) | Delete(i) => self.form = Some(Form::existing(d, i, matches!(a, Delete(_)))?),
@@ -635,11 +631,11 @@ impl State {
                         crate::sounds::notify(&app.reference.data, cue)
                     }
                 }
-                if matches!(f.mode.as_str(), "clear" | "reset") {
+                if f.mode == "reset" {
                     self.filter = Value::Null;
                     self.limit = 50;
                 }
-                app.store.notice=match f.mode.as_str(){"clear"=>"All transactions deleted.","reset"=>"Economy reset. Set new starting balances.","reconcile"=>"Carried gold reconciled and repairs recorded.","opening"=>"Starting balances saved. Transactions preserved.","delete"=>"Transaction deleted. Settings can restore the previous copy until the next save.",_=>"Transaction saved."}.into();
+                app.store.notice=match f.mode.as_str(){"reset"=>"Economy reset. Set new starting balances.","reconcile"=>"Carried gold reconciled and repairs recorded.","opening"=>"Starting balances saved. Transactions preserved.","delete"=>"Transaction deleted. Settings can restore the previous copy until the next save.",_=>"Transaction saved."}.into();
                 self.form = None;
                 self.leave = None
             }
@@ -720,12 +716,11 @@ mod tests {
                     if expected > 0 { "income" } else { "expense" }
                 );
             }
-            send(&mut a, [Start("clear"), Cancel]);
-            assert!(rows(&a.reference.data, "transactions").len() > 3);
-            send(&mut a, [Start("clear"), Confirm]);
-            assert!(rows(&a.reference.data, "transactions").is_empty());
-            assert_eq!(opening(&a.reference.data), (Some(76500), 250000));
+            let before = a.reference.data.clone();
+            send(&mut a, [Start("reset"), Cancel]);
+            assert_eq!(a.reference.data, before);
             send(&mut a, [Start("reset"), Confirm]);
+            assert!(rows(&a.reference.data, "transactions").is_empty());
             assert_eq!(opening(&a.reference.data), (None, 0));
             assert_eq!(rows(&a.reference.data, "items").len(), 1);
             let _ = std::fs::remove_dir_all(dir);

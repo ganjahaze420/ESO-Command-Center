@@ -250,11 +250,7 @@ impl App {
             }
             if let Some(t) = match i {
                 0 => Some("NAVIGATION"),
-                2 => Some(if self.store.native {
-                    "NATIVE WORKSPACE"
-                } else {
-                    "PROTOTYPE PREVIEW"
-                }),
+                2 if !self.store.native => Some("PROTOTYPE PREVIEW"),
                 13 => Some("APPLICATION"),
                 _ => None,
             } {

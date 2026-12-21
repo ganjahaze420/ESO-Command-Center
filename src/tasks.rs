@@ -66,6 +66,8 @@ pub struct State {
     pub who: String,
     pub archive: bool,
     pub draft: Option<Value>,
+    pub original: Option<Value>,
+    pub leave: Option<Box<Msg>>,
     pub deleting: Option<String>,
     pub reset: Option<usize>,
 }
@@ -279,7 +281,11 @@ impl App {
             self.store
                 .write_workspace(&mut self.reference, next, changed)?;
             if changed {
-                if let Some(d) = &mut self.tasks.draft {
+                // Apply cycle resets to both versions so a reset alone is not a user edit.
+                for d in [&mut self.tasks.draft, &mut self.tasks.original]
+                    .into_iter()
+                    .flatten()
+                {
                     if !d["id"].is_null()
                         && (0..2).any(|i| fired[i] && d["type"] == cycles::KINDS[i])
                     {
@@ -438,6 +444,8 @@ impl App {
                 st.reset = None;
                 st.deleting = None;
                 st.draft = None;
+                st.original = None;
+                st.leave = None;
                 return Ok(());
             }
             Edit(key) => {
@@ -447,6 +455,7 @@ impl App {
                     json!({"type":TYPES[self.page-2],"title":"","category":"General","characterId":st.who,"completed":false,"subtasks":[],"current":0,"target":1})
                 };
                 st.draft = Some(draft(t)?);
+                st.original = st.draft.clone();
                 return Ok(());
             }
             Ask(k) => {
@@ -585,6 +594,8 @@ impl App {
         }
 
         st.draft = None;
+        st.original = None;
+        st.leave = None;
         st.reset = None;
         st.deleting = None;
         Ok(())
@@ -646,4 +657,47 @@ fn sound_only_for_progress() {
     b["settings"]["nativeTaskSounds"] = json!(true);
     b["soundEnabled"] = json!(false);
     assert_eq!(completion_sound(&a, &b, 0), None);
+}
+
+#[test]
+fn protect_daily_and_weekly_drafts() {
+    use Action::*;
+    use Msg::Tracker;
+    for page in [2, 3] {
+        let mut app = App::default();
+        let dir = crate::test_support::temp_dir("task-leave");
+        app.setup = None;
+        app.store = crate::store::Store::open(dir.join("workspace-v1.json"), &mut app.reference);
+        let data = json!({"schemaVersion":1,"characters":[],"items":[],"settings":{}});
+        app.store.start(&mut app.reference, data).unwrap();
+        let _ = app.update(Msg::Page(page));
+        let _ = app.update(Tracker(Edit(None)));
+        let _ = app.update(Tracker(Cancel));
+        assert!(app.tasks.draft.is_none());
+        let _ = app.update(Tracker(Edit(None)));
+        let _ = app.update(Tracker(Set("title".into(), "Writs".into())));
+        let _ = app.update(Msg::Page(0));
+        assert_eq!(app.page, page);
+        assert!(app.tasks.leave.is_some());
+        let _ = app.update(Msg::KeepTask);
+        assert_eq!(app.tasks.draft.as_ref().unwrap()["title"], "Writs");
+        let _ = app.update(Tracker(Save));
+        assert!(app.tasks.draft.is_none(), "{}", app.store.notice);
+        let key = val(&app.reference.data["items"][0], "id").to_owned();
+        let _ = app.update(Tracker(Edit(Some(key))));
+        let _ = app.update(Tracker(AddPart));
+        let _ = app.update(Msg::Close(iced::window::Id::unique()));
+        assert!(matches!(app.tasks.leave.as_deref(), Some(Msg::Close(_))));
+        let _ = app.update(Msg::KeepTask);
+        assert_eq!(rows(app.tasks.draft.as_ref().unwrap(), "subtasks").len(), 1);
+        let _ = app.update(Tracker(Cancel));
+        assert!(app.tasks.leave.is_some());
+        let _ = app.update(Msg::KeepTask);
+        let _ = app.update(Msg::Page(0));
+        let _ = app.update(Msg::DiscardTask);
+        assert_eq!(app.page, 0);
+        assert!(app.tasks.draft.is_none());
+        assert_eq!(app.reference.data["items"][0]["subtasks"], json!([]));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

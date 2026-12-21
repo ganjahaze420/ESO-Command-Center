@@ -360,6 +360,19 @@ impl App {
     pub(super) fn tracker_view(&self) -> El<'_> {
         let st = &self.tasks;
         let v = &self.reference.data;
+        if st.leave.is_some() {
+            return card(column![
+                text("Discard unsaved task changes?").size(22),
+                text("You’ll lose your changes to this task and its subtasks."),
+                row![
+                    button(crate::typography::button_text("Keep editing")).on_press(Msg::KeepTask),
+                    horizontal_space(),
+                    button(crate::typography::button_text("Discard changes"))
+                        .style(button::danger)
+                        .on_press(Msg::DiscardTask)
+                ].spacing(12)
+            ].spacing(16));
+        }
         if let Some(d) = &st.draft {
             return form(v, d);
         }
