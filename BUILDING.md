@@ -59,11 +59,11 @@ cargo rustc --locked --release --target x86_64-pc-windows-gnu --bin eso-command-
 
 ## Automated builds
 
-[Beta builds](.github/workflows/beta-builds.yml) tests on Ubuntu, Windows and Intel Mac and builds four release packages. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 9 downloads retain that outer ZIP.
+[Beta builds](.github/workflows/beta-builds.yml) tests on Ubuntu, Windows, Intel Mac and Apple silicon and builds four release packages. Each job uploads a package and checksum file. GitHub wraps these files in an artifact ZIP. The published Beta 9 downloads retain that outer ZIP.
 
 To reproduce Beta 9, check out `v1.0.0-beta.9` or extract one of its GitHub source archives. The four release packages come from that commit. Keep published tags fixed and issue a new version for future updates.
 
-The Windows MSVC job compiles `packaging/app.rc` with the Windows SDK resource compiler and passes the resulting resource to the linker. A plain Cargo build omits the Explorer resource. The macOS jobs use `packaging/macos-icon.sh` to create Compass.icns and set CFBundleIconFile in Info.plist. Both platforms run `packaging/check-icon.py` on the finished application ZIP. The Apple silicon job cross-compiles on Intel macOS with the `aarch64-apple-darwin` Rust target and verifies the architecture with `lipo`. Run the native tests separately on Apple silicon.
+The Windows MSVC job compiles `packaging/app.rc` with the Windows SDK resource compiler and passes the resulting resource to the linker. A plain Cargo build omits the Explorer resource. The macOS jobs use `packaging/macos-icon.sh` to create Compass.icns and set CFBundleIconFile in Info.plist. Both platforms run `packaging/check-icon.py` on the finished application ZIP. Intel builds use `macos-26-intel` and Apple silicon builds use `macos-15`. Both run native tests and Clippy and verify the packaged binary architecture with `lipo` before upload. Keep an Intel target build using the two-architecture script below as a fallback when Intel hosts retire. Record desktop smoke tests separately from CI.
 
 ## macOS preview
 

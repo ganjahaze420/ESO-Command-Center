@@ -24,9 +24,9 @@ jobs:
             platform: linux-amd64
           - os: windows-latest
             platform: windows-x64
-          - os: macos-15-intel
+          - os: macos-26-intel
             platform: macos-intel
-          - os: macos-15-intel
+          - os: macos-15
             platform: macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
@@ -42,24 +42,12 @@ jobs:
         shell: bash
         run: |
           rustup component add clippy
-          if [[ "${{ matrix.platform }}" == macos-arm64 ]]; then
-            rustup target add aarch64-apple-darwin
-            cargo clippy --locked --all-targets --target aarch64-apple-darwin -- -D clippy::correctness
-          else
-            cargo clippy --locked --all-targets -- -D clippy::correctness
-          fi
-      - name: Test
-        if: matrix.platform != 'macos-arm64'
+          cargo clippy --locked --all-targets -- -D clippy::correctness
+      - name: Test on the target architecture
         run: cargo test --locked
       - name: Release build
-        if: runner.os != 'Windows' && matrix.platform != 'macos-arm64'
+        if: runner.os != 'Windows'
         run: cargo build --release --locked
-      - name: Build Apple silicon preview on Intel macOS
-        if: matrix.platform == 'macos-arm64'
-        run: |
-          rustup target add aarch64-apple-darwin
-          cargo build --locked --release --target aarch64-apple-darwin
-          lipo target/aarch64-apple-darwin/release/eso-command-center-native -verify_arch arm64
       - name: Link the compass into the Windows executable
         if: runner.os == 'Windows'
         shell: pwsh
@@ -103,7 +91,7 @@ jobs:
           mkdir -p "dist" "ESO Command Center.app/Contents/MacOS" "ESO Command Center.app/Contents/Resources"
           binary=target/release/eso-command-center-native
           if [[ "${{ matrix.platform }}" == macos-arm64 ]]; then
-            binary=target/aarch64-apple-darwin/release/eso-command-center-native
+            lipo "$binary" -verify_arch arm64
           else
             lipo "$binary" -verify_arch x86_64
           fi
