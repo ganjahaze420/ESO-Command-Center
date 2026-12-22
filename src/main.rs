@@ -709,7 +709,16 @@ impl App {
           return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)
         },
         Msg::CancelRemoval=>{self.removal=None;self.store.notice.clear();Ok(())},
-        Msg::ConfirmRemoval=>self.removal.take().ok_or("No character selected.".to_owned()).and_then(|r|self.store.commit(&mut self.reference,r.next)).map(|_|{self.query.clear();self.store.notice="Character removed. Restore the previous copy in Settings before making another save to undo.".into()}),
+        Msg::ConfirmRemoval => self.removal.take()
+            .ok_or_else(|| "No character selected.".to_owned())
+            .and_then(|r| self.store.commit(&mut self.reference, r.next))
+            .map(|_| {
+                if !self.reference.rows("characters").iter().any(|c| c["id"] == self.tasks.who) {
+                    self.tasks.who.clear();
+                }
+                self.query.clear();
+                self.store.notice = "Character removed. Restore the previous copy in Settings before making another save to undo.".into();
+            }),
             Msg::CreateWorkspace => self.store.create(&mut self.reference).map(|_|self.monitor(false)),
             Msg::Restore(b) => {
                 self.tasks.reset=None;self.confirm_restore = *b;

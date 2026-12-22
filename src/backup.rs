@@ -84,18 +84,20 @@ pub(crate) fn validate(v: &Value) -> Result<()> {
     crate::cycles::schedule(&v["settings"])?;
     crate::notes::validate_backup(v)
 }
+enum MediaMode {
+    Export,
+    Restore,
+    Strip,
+}
 // The export rewrites legacy links only in its private copy. JSON strips all media.
 fn links(
     v: &mut Value,
     root: &Path,
     mut map: impl FnMut(&str, &str, &str, PathBuf) -> Result<String>,
-    strip: bool,
+    mode: MediaMode,
 ) -> Result<()> {
-    for (key, base, section) in [
-        ("notes", "notes-v1", "notes"),
-        ("playerTests", "journal-v1", "testing-journal"),
-        ("companionTests", "journal-v1", "testing-journal"),
-    ] {
+    let strip = matches!(mode, MediaMode::Strip);
+    for (key, base, section) in SOURCES {
         let Some(rows) = v.get_mut(key).and_then(Value::as_array_mut) else {
             continue;
         };
@@ -113,8 +115,15 @@ fn links(
                         let ext = files::extension(Path::new(a["name"].as_str().unwrap_or("")))?;
                         let path =
                             files::attachment_path(&root.join(base), a, Some(&owner), section)?;
-                        let new = map(&format!("{base}/files"), id, &ext, path)?;
-                        a["id"] = json!(new);
+                        let storage = a["nativeBlob"].as_str().unwrap_or(id);
+                        let new = map(&format!("{base}/files"), storage, &ext, path)?;
+                        if matches!(mode, MediaMode::Export) {
+                            // Rebuild portable references after edits, removals or reordering.
+                            a.as_object_mut()
+                                .ok_or("Invalid attachment")?
+                                .remove("nativeBlob");
+                            a["id"] = json!(new);
+                        }
                         a["nativeFile"] = json!(true);
                     }
                 }
@@ -134,6 +143,41 @@ fn links(
                         }
                     }
                 }
+            }
+        }
+    }
+    Ok(())
+}
+// Beta 9 assigned the same digest ID to every copy, even within one record.
+// Only split repeated, content-addressed references. The archive reader still
+// checks the manifest, each referenced file and its digest before review.
+fn split_shared_attachments(data: &mut Value) -> Result<()> {
+    for (key, _, _) in SOURCES {
+        let Some(rows) = data.get_mut(key).and_then(Value::as_array_mut) else {
+            continue;
+        };
+        for row in rows {
+            let Some(items) = row.get_mut("attachments").and_then(Value::as_array_mut) else {
+                continue;
+            };
+            let mut seen = BTreeSet::new();
+            for (index, item) in items.iter_mut().enumerate() {
+                let id = item["id"].as_str().unwrap_or("").to_owned();
+                if let Some(blob) = item.get("nativeBlob") {
+                    let blob = files::blob_id(blob.as_str().unwrap_or(""))?;
+                    if item["nativeFile"] != true || id != format!("{blob}_{index}") {
+                        return Err("Invalid shared attachment reference.".into());
+                    }
+                }
+                if seen.insert(id.clone()) {
+                    continue;
+                }
+                if item["nativeFile"] != true || item.get("nativeBlob").is_some() {
+                    return Err("Duplicate attachment identifier.".into());
+                }
+                files::blob_id(&id)?;
+                item["nativeBlob"] = json!(id);
+                item["id"] = json!(format!("{id}_{index}"));
             }
         }
     }
@@ -180,8 +224,13 @@ fn collect(root: &Path, mut v: Value, planner: Option<&Planner>) -> Result<Files
             }
             Ok(id)
         },
-        planner.is_none(),
+        if planner.is_none() {
+            MediaMode::Strip
+        } else {
+            MediaMode::Export
+        },
     )?;
+    split_shared_attachments(&mut v)?;
     out.insert(WORK.into(), encode(&v)?);
     if planner.is_some() {
         let sums: BTreeMap<_, _> = out.iter().map(|(k, b)| (k, hash(b))).collect();
@@ -240,9 +289,13 @@ fn export_full(
         return Err("Encryption requires a full backup.".into());
     }
     let out = collect(root, v, planner)?;
+    publish_export(dest, out, password)
+}
+fn publish_export(dest: &Path, out: Files, password: Option<&str>) -> Result<()> {
+    let full = out.contains_key(PLAN);
     let (tmp, mut f) = crate::data::temporary(dest).map_err(err)?;
     let result = (|| -> Result<()> {
-        if planner.is_some() {
+        if full {
             if let Some(password) = password {
                 let mut zip = std::io::Cursor::new(Vec::new());
                 write_zip(&mut zip, out)?;
@@ -254,6 +307,12 @@ fn export_full(
             f.write_all(&out[WORK]).map_err(err)?
         }
         f.sync_all().map_err(err)?;
+        drop(f);
+        if full {
+            // The reserved temporary path ends in .tmp, so specify the format.
+            read_backup(&tmp, false, password, true)
+                .map_err(|e| format!("Backup verification failed. {e}"))?;
+        }
         crate::platform::publish(&tmp, dest, false)
             .map_err(|e| format!("Could not publish backup. Choose a new filename. {e}"))?;
         Ok(())
@@ -358,12 +417,7 @@ fn allowed_entry(name: &str) -> bool {
     files::EXT.contains(&ext)
         && (!inline || ext == "png")
         && if native {
-            id.len() == 65
-                && id.starts_with('b')
-                && id
-                    .bytes()
-                    .skip(1)
-                    .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+            files::blob_id(id).is_ok()
         } else {
             files::id(id).is_ok()
         }
@@ -394,18 +448,30 @@ fn parse_archive(f: impl Read + std::io::Seek) -> Result<Files> {
     for i in 0..z.len() {
         let f = z.by_index(i).map_err(err)?;
         let key = f.name().map_err(err)?.into_owned();
-        if f.central_header_start() != central
-            || f.encrypted()
-            || !f.is_file()
+        if f.central_header_start() != central {
+            return Err(
+                "Unexpected ZIP structure. Select the original backup without repacking it.".into(),
+            );
+        }
+        if f.encrypted()
             || f.is_symlink()
             || key.len() > 256
-            || !allowed_entry(&key)
             || key.contains("..")
             || key.starts_with('/')
             || key.contains('\\')
-            || !folded.insert(key.to_ascii_lowercase())
         {
-            return Err("Unsafe or duplicate ZIP entry.".into());
+            return Err("Unsupported or unsafe ZIP entry. Select the original backup.".into());
+        }
+        if !f.is_file() {
+            return Err(
+                "Unexpected folder in ZIP. Select the original backup without repacking it.".into(),
+            );
+        }
+        if !folded.insert(key.to_ascii_lowercase()) {
+            return Err("Duplicate ZIP entry. Select an unmodified backup.".into());
+        }
+        if !allowed_entry(&key) {
+            return Err("Unexpected file in ZIP. Choose the original backup, not an application download or repacked folder.".into());
         }
         central += 46
             + f.name_raw().len() as u64
@@ -449,10 +515,53 @@ pub struct Prepared {
     pub reset: bool,
     pub source: String,
 }
+// Some messaging clients rename protected exports to .bin. Only the
+// header selects the password prompt. protected::open still verifies the file.
+fn needs_password(p: &Path) -> Result<bool> {
+    let ext = p.extension().unwrap_or_default();
+    if ext.eq_ignore_ascii_case("eccbackup") {
+        return Ok(true);
+    }
+    if !ext.eq_ignore_ascii_case("bin") {
+        return Ok(false);
+    }
+    let mut f = crate::platform::reader(p).map_err(err)?;
+    let mut header = [0; 8];
+    if !f.metadata().map_err(err)?.is_file()
+        || f.read_exact(&mut header).is_err()
+        || &header != protected::MAGIC
+    {
+        return Err(
+            "This .bin file is not a recognized protected backup. Choose the original export."
+                .into(),
+        );
+    }
+    Ok(true)
+}
+
+fn archive_workspace(bytes: &[u8]) -> Result<Value> {
+    let mut data = crate::data::parse(bytes)?;
+    split_shared_attachments(&mut data)?;
+    // read_backup validates the normalized workspace before resolving media.
+    Ok(data)
+}
 pub fn prepare(p: &Path, undo: bool) -> Result<Prepared> {
     prepare_inner(p, undo, None)
 }
 fn prepare_inner(p: &Path, undo: bool, password: Option<&str>) -> Result<Prepared> {
+    read_backup(
+        p,
+        undo,
+        password,
+        p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")),
+    )
+}
+fn read_backup(
+    p: &Path,
+    undo: bool,
+    password: Option<&str>,
+    archive_input: bool,
+) -> Result<Prepared> {
     let mut media = Files::new();
     let mut tauri = false;
     let (mut data, planner) = if undo {
@@ -463,7 +572,7 @@ fn prepare_inner(p: &Path, undo: bool, password: Option<&str>) -> Result<Prepare
         }
         let snapshot: Recovery = serde_json::from_slice(&load(p, 110 * MB)?).map_err(err)?;
         (snapshot.workspace, Some(snapshot.planner))
-    } else if password.is_some() || p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")) {
+    } else if password.is_some() || archive_input {
         media = if let Some(pass) = password {
             let zip = protected::open(load(p, protected::FILE_LIMIT)?, pass)?;
             parse_archive(std::io::Cursor::new(zip.as_slice()))?
@@ -472,9 +581,9 @@ fn prepare_inner(p: &Path, undo: bool, password: Option<&str>) -> Result<Prepare
         };
         if let Some(bytes) = media.remove("app-data.json") {
             tauri = true;
-            (checked(&bytes)?, None)
+            (archive_workspace(&bytes)?, None)
         } else {
-            let v = checked(&media.remove(WORK).ok_or("Missing workspace.")?)?;
+            let v = archive_workspace(&media.remove(WORK).ok_or("Missing workspace.")?)?;
             let planner = serde_json::from_slice(&media.remove(PLAN).ok_or("Missing checklist.")?)
                 .map_err(err)?;
             (v, Some(planner))
@@ -503,7 +612,11 @@ fn prepare_inner(p: &Path, undo: bool, password: Option<&str>) -> Result<Prepare
                 used.insert(name);
                 Ok(id.to_owned())
             },
-            planner.is_none() && !tauri,
+            if planner.is_none() && !tauri {
+                MediaMode::Strip
+            } else {
+                MediaMode::Restore
+            },
         )?;
         if used.len() != media.len() {
             return Err("Unexpected file in backup.".into());
@@ -1096,7 +1209,7 @@ impl App {
                             let Some(f) = rfd::AsyncFileDialog::new()
                                 .add_filter(
                                     "Backup or workspace JSON",
-                                    &["zip", "eccbackup", "json"],
+                                    &["zip", "eccbackup", "bin", "json"],
                                 )
                                 .pick_file()
                                 .await
@@ -1105,11 +1218,12 @@ impl App {
                             };
                             f.path().to_owned()
                         };
-                        if !undo
-                            && p.extension()
-                                .is_some_and(|s| s.eq_ignore_ascii_case("eccbackup"))
-                        {
-                            return Unlock(p);
+                        if !undo {
+                            match needs_password(&p) {
+                                Ok(true) => return Unlock(p),
+                                Ok(false) => {}
+                                Err(e) => return Ready(Err(e)),
+                            }
                         }
                         Ready(prepare(&p, undo).map(|p| Some(Arc::new(p))))
                     },
@@ -1388,6 +1502,31 @@ mod tests {
         assert_eq!(read(&b"123"[..], 3).unwrap(), b"123");
     }
     #[test]
+    fn verification_failure_never_publishes_or_leaves_a_temporary_file() {
+        let dst = Temp::new();
+        let path = dst.0.join("save.zip");
+        let mut files = collect(&dst.0, crate::setup::fresh(), Some(&Planner::default())).unwrap();
+        files.insert(WORK.into(), b"incomplete".to_vec());
+        let error = publish_export(&path, files, None).unwrap_err();
+        assert!(error.contains("verification failed"));
+        assert_eq!(fs::read_dir(&dst.0).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn transferred_file_diagnostics() {
+        let tmp = Temp::new();
+        let p = tmp.0.join("test.BIN");
+        fs::write(&p, b"unrelated").unwrap();
+        assert!(needs_password(&p).is_err());
+        let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        zip.add_directory("private-folder/", SimpleFileOptions::default())
+            .unwrap();
+        let bytes = zip.finish().unwrap().into_inner();
+        let error = parse_archive(std::io::Cursor::new(bytes)).unwrap_err();
+        assert!(error.contains("Unexpected folder"));
+        assert!(!error.contains("private-folder"));
+    }
+    #[test]
     fn damaged_archive_and_unsafe_paths() {
         let t = Temp::new();
         let p = t.0.join("bad.zip");
@@ -1400,7 +1539,13 @@ mod tests {
                 z.write_all(&b).unwrap()
             }
             z.finish().unwrap();
-            assert!(prepare(&p, false).is_err());
+            let error = prepare(&p, false).unwrap_err();
+            assert!(!error.contains(name));
+            assert!(error.contains(if name.starts_with("..") {
+                "unsafe"
+            } else {
+                "Unexpected file"
+            }));
         }
         assert!(!t.0.join("escape").exists());
     }
@@ -1677,5 +1822,106 @@ mod tests {
             b"guide"
         );
         assert!(!root.join(PENDING).exists());
+    }
+
+    fn shared_sample(root: &Path) -> Value {
+        let mut data = sample(root);
+        for (group, base, _) in SOURCES {
+            let dir = root.join(base).join("files");
+            fs::copy(dir.join("att_1.log"), dir.join("att_2.log")).unwrap();
+            let list = data[group][0]["attachments"].as_array_mut().unwrap();
+            let mut second = list[0].clone();
+            second["id"] = json!("att_2");
+            second["caption"] = json!("Separate caption");
+            second["name"] = json!("second.log");
+            list.push(second);
+        }
+        data
+    }
+
+    // Reproduce the Beta 9 transport metadata with valid manifest hashes.
+    fn old_shared_archive(root: &Path, data: Value) -> Vec<u8> {
+        let mut files = collect(root, data, Some(&Planner::default())).unwrap();
+        let mut old = checked(&files.remove(WORK).unwrap()).unwrap();
+        for (group, _, _) in SOURCES {
+            let list = old[group][0]["attachments"].as_array_mut().unwrap();
+            let old_id = list[0]["id"].clone();
+            list[1].as_object_mut().unwrap().remove("nativeBlob");
+            list[1]["id"] = old_id;
+        }
+        let bytes = encode(&old).unwrap();
+        assert!(checked(&bytes).is_err());
+        files.insert(WORK.into(), bytes);
+        files.remove("manifest.json");
+        let sums: BTreeMap<_, _> = files.iter().map(|(name, b)| (name, hash(b))).collect();
+        files.insert(
+            "manifest.json".into(),
+            encode(&json!({"format":"eso-native-1","sha256":sums})).unwrap(),
+        );
+        let mut buf = std::io::Cursor::new(Vec::new());
+        write_zip(&mut buf, files).unwrap();
+        buf.into_inner()
+    }
+
+    fn check_shared_round_trip(password: Option<&str>) {
+        let src = Temp::new();
+        let dst = Temp::new();
+        let data = shared_sample(&src.0);
+        let old_zip = old_shared_archive(&src.0, data.clone());
+        let old = dst.0.join(if password.is_some() {
+            "received.bin"
+        } else {
+            "old.zip"
+        });
+        if let Some(pass) = password {
+            protected::write(File::create(&old).unwrap(), pass, old_zip).unwrap();
+        } else {
+            fs::write(&old, old_zip).unwrap();
+        }
+        assert_eq!(needs_password(&old).unwrap(), password.is_some());
+        let original = fs::read(&old).unwrap();
+        let recovered = prepare_inner(&old, false, password).unwrap();
+        assert_eq!(fs::read(&old).unwrap(), original);
+        let new_file = dst.0.join("new.zip");
+        export_full(&src.0, &new_file, data, Some(&Planner::default()), password).unwrap();
+        drop(src);
+        let fresh = prepare_inner(&new_file, false, password).unwrap();
+        assert_eq!(fresh.media.len(), 3);
+        assert_eq!(fresh.data, recovered.data);
+        let (store, r) = start(&dst.0);
+        install(&store, &r.data, &Planner::default(), &recovered).unwrap();
+        let mut restored = checked(&fs::read(store.path).unwrap()).unwrap();
+        for (group, base, _) in SOURCES {
+            let list = restored[group][0]["attachments"].as_array_mut().unwrap();
+            assert_eq!(list.len(), 2);
+            assert_ne!(list[0]["id"], list[1]["id"]);
+            assert_eq!(list[0]["name"], "Test.LOG");
+            assert_eq!(list[0]["caption"], "Keep");
+            assert_eq!(list[1]["name"], "second.log");
+            assert_eq!(list[1]["caption"], "Separate caption");
+            let path =
+                |item: &Value| files::attachment_path(&dst.0.join(base), item, None, "").unwrap();
+            assert_eq!(path(&list[0]), path(&list[1]));
+            list.remove(0);
+            assert!(path(&list[0]).is_file());
+        }
+        let again = dst.0.join("again.zip");
+        export(&dst.0, &again, restored, Some(&Planner::default())).unwrap();
+        let reopened = prepare(&again, false).unwrap();
+        for (group, _, _) in SOURCES {
+            let list = reopened.data[group][0]["attachments"].as_array().unwrap();
+            assert_eq!(list.len(), 1);
+            assert_eq!(list[0]["caption"], "Separate caption");
+        }
+    }
+
+    #[test]
+    fn duplicate_attachment_zip_round_trip() {
+        check_shared_round_trip(None)
+    }
+
+    #[test]
+    fn duplicate_attachment_protected_round_trip() {
+        check_shared_round_trip(Some("local synthetic backup"))
     }
 }

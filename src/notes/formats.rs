@@ -171,11 +171,12 @@ fn esc(x: &str) -> String {
         .replace('\'', "&#39;")
 }
 pub fn export(doc: &Doc, ext: &str) -> String {
-    export_from(doc, ext, &store::dir())
+    export_from(doc, ext, &store::dir()).0
 }
-pub fn export_from(doc: &Doc, ext: &str, dir: &std::path::Path) -> String {
+pub fn export_from(doc: &Doc, ext: &str, dir: &std::path::Path) -> (String, usize) {
+    let mut missing = 0;
     if ext == "txt" {
-        return doc.text();
+        return (doc.text(), 0);
     }
     let html = ext == "html";
     let mut out = Vec::new();
@@ -213,7 +214,12 @@ pub fn export_from(doc: &Doc, ext: &str, dir: &std::path::Path) -> String {
                 line += &format!("<span data-decoration=\"true\">{prefix}</span>")
             }
             if !b.image.is_empty() {
-                if let Ok(bytes) = crate::data::bounded(&store::imgpath(dir, &b.image), 25 << 20) {
+                if let Ok(bytes) = crate::data::bounded(&store::imgpath(dir, &b.image), 25 << 20)
+                    .and_then(|bytes| {
+                        store::decode_image(&bytes).map_err(std::io::Error::other)?;
+                        Ok(bytes)
+                    })
+                {
                     let width = if b.image_width == 0 {
                         "auto".into()
                     } else {
@@ -221,6 +227,8 @@ pub fn export_from(doc: &Doc, ext: &str, dir: &std::path::Path) -> String {
                     };
                     let margin = ["0 auto 0 0", "0 auto", "0 0 0 auto"][b.image_align as usize];
                     line+=&format!("<img data-id=\"{}\" style=\"display:block;max-width:100%;width:{width};margin:{margin}\" src=\"data:image/png;base64,{}\">",b.image,STANDARD.encode(bytes))
+                } else {
+                    missing += 1;
                 }
             }
         } else {
@@ -298,9 +306,10 @@ pub fn export_from(doc: &Doc, ext: &str, dir: &std::path::Path) -> String {
         table = b.kind == 9;
         out.push(line)
     }
-    if html {
+    let output = if html {
         format!("<!doctype html><meta charset=\"utf-8\"><body style=\"background:#121510;color:#ebe4d1\">{}</body>",out.join("\n"))
     } else {
         out.join("\n")
-    }
+    };
+    (output, missing)
 }
