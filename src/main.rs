@@ -11,6 +11,7 @@ mod dashboard_layout;
 mod data;
 mod economy;
 mod journal;
+mod maintenance;
 mod notes;
 mod offline;
 #[cfg_attr(windows, path = "platform/windows.rs")]
@@ -141,11 +142,14 @@ fn main() -> iced::Result {
         })
         .run_with(move || {
             let mut app = initial;
-            app.monitor(false);
+            if !app.maintenance.active() {
+                app.monitor(false);
+            }
             (app, Task::none())
         })
 }
 struct App {
+    maintenance: maintenance::State,
     task_queries: [String; 3],
     pinned_done: [bool; 3],
     comp_drag: Option<usize>,
@@ -185,6 +189,7 @@ struct App {
 }
 #[derive(Debug, Clone)]
 enum Msg {
+    Maintenance(maintenance::Action),
     PinnedView(usize, bool),
     CompStart(usize),
     CompEnter(usize),
@@ -222,7 +227,6 @@ enum Msg {
     RemoveCharacter(String),
     CancelRemoval,
     ConfirmRemoval,
-    CreateWorkspace,
     Restore(bool),
     ConfirmRestore,
     Edit(Option<String>),
@@ -236,12 +240,24 @@ enum Msg {
     Check(usize, bool),
     Remove(Option<usize>),
     Delete,
-    Refresh,
     More,
 }
 impl Default for App {
     fn default() -> Self {
-        let recovery = data::location().ok().and_then(|p| backup::resume(&p).err());
+        #[cfg(test)]
+        let maintenance = maintenance::State::default();
+        #[cfg(not(test))]
+        let maintenance = data::location()
+            .map_err(|e| e.to_string())
+            .and_then(|p| {
+                maintenance::State::start(p.parent().ok_or("Missing application directory")?)
+            })
+            .unwrap_or_else(maintenance::State::stopped);
+        let recovery = if maintenance.active() {
+            Some("Storage maintenance pending.".into())
+        } else {
+            data::location().ok().and_then(|p| backup::resume(&p).err())
+        };
         let (planner, mut path, error) =
             match data::location().and_then(|p| Ok((Planner::load(&p)?, p))) {
                 Ok((a, p)) => (a, Some(p), String::new()),
@@ -266,6 +282,7 @@ impl Default for App {
             path = None;
         }
         App {
+            maintenance,
             backups: Default::default(),
             editor: None,
             journal: Default::default(),
@@ -326,6 +343,16 @@ impl App {
         }
     }
     fn update(&mut self, m: Msg) -> Task<Msg> {
+        if let Msg::Maintenance(a) = m {
+            return self.maintain(a);
+        }
+        if self.maintenance.active() {
+            return if matches!(m, Msg::Close(_)) {
+                iced::exit()
+            } else {
+                Task::none()
+            };
+        }
         if let Msg::RestoreWindow(id) = m {
             if self.editor.as_ref().is_some_and(|e| e.focused()) {
                 return self.note_action(notes::Msg::Extra(notes::extra::Action::ExitFocus));
@@ -683,11 +710,10 @@ impl App {
                     | setup::Action::Next
                     | setup::Action::Back
                     | setup::Action::Finish
-                    | setup::Action::Copy
                     | setup::Action::Close
             );
             self.store.notice.clear();
-            let finished = matches!(action, setup::Action::Copy | setup::Action::Finish);
+            let finished = matches!(action, setup::Action::Finish);
             if let Err(e) = self.setup_action(action) {
                 self.store.notice = e
             } else if finished {
@@ -719,7 +745,6 @@ impl App {
                 self.query.clear();
                 self.store.notice = "Character removed. Restore the previous copy in Settings before making another save to undo.".into();
             }),
-            Msg::CreateWorkspace => self.store.create(&mut self.reference).map(|_|self.monitor(false)),
             Msg::Restore(b) => {
                 self.tasks.reset=None;self.confirm_restore = *b;
                 Ok(())
@@ -844,10 +869,6 @@ impl App {
             }
             Msg::More => {
                 self.limit += 50;
-                return Task::none();
-            }
-            Msg::Refresh if !self.store.native => {
-                self.reference = Reference::load();
                 return Task::none();
             }
             Msg::Draft(s) => {

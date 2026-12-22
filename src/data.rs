@@ -33,38 +33,10 @@ pub struct Reference {
 }
 impl Reference {
     pub fn load() -> Self {
-        let path = std::env::var_os("ESO_REFERENCE")
-            .map(PathBuf::from)
-            .or_else(|| {
-                dirs::document_dir()
-                    .or_else(|| dirs::home_dir().map(|p| p.join("Documents")))
-                    .map(|p| p.join("ESO Command Center/app-data.json"))
-            });
-        let mut warning = String::new();
-        if let Some(p) = path {
-            match bounded(&p, WORK_LIMIT)
-                .map_err(|e| e.to_string())
-                .and_then(|bytes| parse(&bytes))
-            {
-                Ok(data) => {
-                    return Self {
-                        data,
-                        origin: p.display().to_string(),
-                        warning,
-                    }
-                }
-                Err(e) => {
-                    warning = format!(
-                        "Could not preview {} ({e}). Showing starter records.",
-                        p.display()
-                    )
-                }
-            }
-        }
         Self {
             data: parse(include_bytes!("../assets/starter.json")).expect("bundled starter"),
-            origin: "Prototype starter records".into(),
-            warning,
+            origin: "Sample workspace".into(),
+            warning: String::new(),
         }
     }
     pub fn rows(&self, key: &str) -> &[Value] {

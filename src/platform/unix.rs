@@ -18,6 +18,7 @@ pub fn reader(path: &Path) -> io::Result<File> {
 }
 pub fn lock(path: &Path) -> io::Result<File> {
     OpenOptions::new()
+        .read(true)
         .create(true)
         .truncate(false)
         .write(true)

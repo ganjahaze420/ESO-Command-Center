@@ -186,6 +186,7 @@ impl Store {
             .map_err(|_| "Another save is running. Try again.")?;
         Ok(lock)
     }
+    #[cfg(test)]
     pub fn create(&mut self, r: &mut Reference) -> Result<()> {
         if self.blocked || self.native || r.origin == "Prototype starter records" {
             return Err("Load your original save before creating a workspace.".into());

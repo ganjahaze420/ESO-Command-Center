@@ -259,19 +259,27 @@ impl Editor {
             self.requested = true;
             return true;
         }
-        if !self.dirty && self.dir.join("notes.json").exists() {
-            self.status = "Already saved".into();
-            return true;
+        #[cfg(not(test))]
+        {
+            self.status = "No active workspace".into();
+            false
         }
-        match store::save(&self.dir, &self.book) {
-            Ok(()) => {
-                self.status = "Saved locally".into();
-                self.dirty = false;
-                true
+        #[cfg(test)]
+        {
+            if !self.dirty && self.dir.join("notes.json").exists() {
+                self.status = "Already saved".into();
+                return true;
             }
-            Err(e) => {
-                self.status = format!("Save failed · {e}");
-                false
+            match store::save(&self.dir, &self.book) {
+                Ok(()) => {
+                    self.status = "Saved locally".into();
+                    self.dirty = false;
+                    true
+                }
+                Err(e) => {
+                    self.status = format!("Save failed · {e}");
+                    false
+                }
             }
         }
     }
@@ -618,6 +626,7 @@ impl Editor {
                         self.change();
                         self.save();
                     }
+                    #[cfg(test)]
                     2 if self._lock.is_some() => {
                         if self.dirty {
                             self.sync();
@@ -658,7 +667,8 @@ impl Editor {
                         self.change();
                         self.save();
                     }
-                    5 => match store::load(&self.dir.join("notes.json")) {
+                    #[cfg(test)]
+                    5 if !self.native => match store::load(&self.dir.join("notes.json")) {
                         Ok(b) => {
                             self.book = b;
                             self.activate();

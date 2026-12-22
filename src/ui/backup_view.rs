@@ -147,8 +147,8 @@ impl App {
                 content=content.push(text(format!("Near the backup limit — {count} of 5,000 tasks, {:.1} of 50 MiB. Copy the entire data folder before reducing an oversized workspace.",size as f64/1048576.)).style(crate::appearance::paint(GOLD)))
             }
             content = content
-                .push("Back up your workspace, My checklist, current notes and drafts, pictures and linked files. Previous note versions stay on this device. Keep the ZIP private because it is unencrypted.")
-                .push(button(crate::typography::button_text("Create Backup")).on_press(B(Export))).push(button(crate::typography::button_text("Create password-protected backup…")).on_press(B(Protect)));
+                .push("Back up your workspace, My checklist, current notes and drafts, pictures and linked files. Previous note versions stay on this device. New backups require a password. If you forget it, the backup cannot be recovered.")
+                .push(button(crate::typography::button_text("Create Backup")).on_press(B(Protect)));
         }
         content = content
             .push(

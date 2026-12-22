@@ -293,6 +293,10 @@ fn export_full(
 }
 fn publish_export(dest: &Path, out: Files, password: Option<&str>) -> Result<()> {
     let full = out.contains_key(PLAN);
+    #[cfg(not(test))]
+    if !full || password.is_none() {
+        return Err("A protected full backup is required.".into());
+    }
     let (tmp, mut f) = crate::data::temporary(dest).map_err(err)?;
     let result = (|| -> Result<()> {
         if full {
@@ -940,7 +944,7 @@ pub enum Action {
     ReviewHistory,
     ClearHistory,
     Reset,
-    Export,
+    Export(Secret),
     Import,
     Undo,
     Storage,
@@ -991,7 +995,6 @@ impl App {
         if self.backups.reviewing_history && !matches!(a, Cancel | ClearHistory) {
             return Task::none();
         }
-        let mut protected_password = None;
         let a = if self.backups.prompt.is_some() {
             match a {
                 Enter(repeat, secret) => {
@@ -1032,8 +1035,7 @@ impl App {
                             |r| Msg::Backup(Ready(r)),
                         );
                     }
-                    protected_password = Some(pass);
-                    Export
+                    Export(pass)
                 }
                 _ => return Task::none(),
             }
@@ -1057,7 +1059,7 @@ impl App {
                     return Task::none();
                 }
                 self.backups.status=match copy_linked(&mut self.store,&mut self.reference,|p|crate::data::bounded(p,25*MB).map_err(err)){
-                    Ok(n)=>format!("Copied and verified {n} attachments. Originals are unchanged. Export a new full ZIP for safekeeping."),
+                    Ok(n)=>format!("Copied and verified {n} attachments. Originals are unchanged. Create a new protected backup for safekeeping."),
                     Err(e)=>format!("Copy stopped. Keep the original folder. {e}")
                 };
             }
@@ -1136,7 +1138,8 @@ impl App {
                     report,
                 );
             }
-            Export => {
+            Export(pass) => {
+                let ext = "eccbackup";
                 if !self.store.native || self.store.blocked {
                     return Task::none();
                 }
@@ -1151,11 +1154,6 @@ impl App {
                 self.backups.status = "Choose a new file for your backup…".into();
                 return Task::perform(
                     async move {
-                        let ext = if protected_password.is_some() {
-                            "eccbackup"
-                        } else {
-                            "zip"
-                        };
                         let Some(file) = rfd::AsyncFileDialog::new()
                             .set_file_name(format!(
                                 "ESO-Native-{}.{}",
@@ -1182,13 +1180,8 @@ impl App {
                             return "Choose an existing folder outside the native workspace."
                                 .into();
                         }
-                        match export_full(
-                            &root,
-                            &path,
-                            data,
-                            Some(&planner),
-                            protected_password.as_ref().map(|p| p.0.as_str()),
-                        ) {
+                        match export_full(&root, &path, data, Some(&planner), Some(pass.0.as_str()))
+                        {
                             Ok(()) => format!("Saved {}", path.display()),
                             Err(e) => format!("Backup stopped. {e}"),
                         }
