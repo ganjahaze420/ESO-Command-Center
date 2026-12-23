@@ -1,6 +1,6 @@
 # ESO Command Center
 
-**Open beta · Beta 10 · Linux, Windows and Intel Mac**
+**Open beta · Beta 10 · Linux and Windows**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
@@ -10,9 +10,9 @@ Anyone can download and test Beta 10. No invitation or GitHub account is needed 
 
 **[Download Beta 10](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.10)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
 
-**Apple silicon** — Use [Beta 9 for Mac ARM64](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.9/ESO-Command-Center-macos-arm64.zip) until [native testing](https://github.com/ganjahaze420/ESO-Command-Center/issues/19) is complete. Keep a Beta 9 backup. Beta 9 cannot restore shared attachment references created in Beta 10.
+**Platform support** — Starting with Beta 11, we build and test Linux AMD64 and Windows x64 only. Earlier macOS previews remain in the release history and will receive no further updates.
 
-Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Extract both ZIP layers on Windows and macOS. Mac users should choose Apple silicon or Intel. The Mac builds are unsigned previews.
+Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Extract both ZIP layers on Windows.
 
 **Upgrading from Beta 9?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. See the [Beta 10 storage and testing guide](docs/Beta-10-testing.md).
 

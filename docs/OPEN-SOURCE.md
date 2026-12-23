@@ -2,7 +2,7 @@
 
 ## Audio provenance
 
-The program generates nine mono PCM effects locally at 48 kHz. The instrument code in `src/sounds/instruments.rs` uses oscillators, damped resonances and seeded noise. `src/sounds.rs` applies the volume setting and `src/sounds/linux.rs` sends samples to the local PulseAudio interface. Windows uses `src/sounds/windows.rs` and WinMM. macOS uses `src/sounds/macos.rs` to play a temporary WAV with the system audio player. No third-party sample pack was identified. System audio libraries and third-party Rust components have their own licenses.
+The program generates nine mono PCM effects locally at 48 kHz. The instrument code in `src/sounds/instruments.rs` uses oscillators, damped resonances and seeded noise. `src/sounds.rs` applies the volume setting and `src/sounds/linux.rs` sends samples to the local PulseAudio interface. Windows uses `src/sounds/windows.rs` and WinMM. No third-party sample pack was identified. System audio libraries and third-party Rust components have their own licenses.
 
 ## Publishing the editor
 
