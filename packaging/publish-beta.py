@@ -76,22 +76,83 @@ def main():
         packages[a["name"] + ".zip"] = data
 
     require(api("/branches/main")["commit"]["sha"] == sha, "main changed")
-    signed = signed_snapshot(sha, tag)
-    api("/git/refs", "-f", "ref=refs/tags/" + tag, "-f", "sha=" + signed)
-    require(api("/git/ref/tags/" + tag)["object"]["sha"] == signed, "Tag mismatch")
+    publish(packages, notes.split("\n", 1)[1].strip())
+
+
+def release():
+    matches = [r for r in api("/releases?per_page=100") if r["tag_name"] == tag]
+    require(len(matches) <= 1, "Ambiguous release")
+    if not matches:
+        return None
+    require(matches[0]["draft"], "Already published. Never replace an existing release.")
+    return matches[0]
+
+
+def ensure_tag(allow_create):
+    ref = "refs/tags/" + tag
+    matches = [r for r in api("/git/matching-refs/tags/" + tag) if r["ref"] == ref]
+    require(len(matches) <= 1, "Ambiguous tag")
+    if not matches:
+        require(allow_create, "Draft exists without its original tag")
+        signed = signed_snapshot(sha, tag)
+        api("/git/refs", "-f", "ref=" + ref, "-f", "sha=" + signed)
+    else:
+        signed = matches[0]["object"]["sha"]
+    verify_tag(signed)
+    return signed
+
+
+def verify_tag(signed):
+    obj = api("/git/ref/tags/" + tag)["object"]
+    require(obj["type"] == "commit" and obj["sha"] == signed, "Tag changed")
+    source = api("/git/commits/" + sha)
+    commit = api("/git/commits/" + signed)
+    require(commit["verification"]["verified"], "Unverified release commit")
+    require(source["tree"]["sha"] == commit["tree"]["sha"], "Release tree changed")
+    if signed != sha:
+        require([p["sha"] for p in commit["parents"]] == [sha], "Unexpected release parent")
+        require(commit["message"] == f"Release {tag} from verified build {sha[:12]}",
+                "Unexpected release snapshot")
+
+
+def check_draft(draft, body, expected):
+    require(draft["draft"] and draft["prerelease"] and draft["tag_name"] == tag
+            and draft["name"] == title and draft["body"] == body, "Draft changed")
+    existing = {}
+    for asset in draft["assets"]:
+        name = asset["name"]
+        require(name not in existing and name in expected and asset["state"] == "uploaded"
+                and asset["digest"] == expected[name], "Conflicting or incomplete release asset")
+        existing[name] = asset["digest"]
+    return existing
+
+
+def publish(packages, notes):
+    expected = {name: digest(data) for name, data in packages.items()}
+    fingerprint = digest(json.dumps(expected, sort_keys=True).encode())
+    body = notes + f"\n\n<!-- staging {sha} {fingerprint} -->"
+    draft = release()
+    signed = ensure_tag(draft is None)
     check_sources()
+    if draft is None:
+        draft = api("/releases", "--method", "POST", "-f", "tag_name=" + tag,
+                    "-f", "name=" + title, "-f", "body=" + body,
+                    "-F", "draft=true", "-F", "prerelease=true")
+    path = "/releases/" + str(draft["id"])
+    existing = check_draft(draft, body, expected)
     for name, data in packages.items():
-        Path(name).write_bytes(data)
-    Path("beta-notes.md").write_text(notes.split("\n", 1)[1].strip() + "\n")
-    gh("release", "create", tag, "--draft", "--prerelease", "--verify-tag",
-       "--title", title, "--notes-file", "beta-notes.md", *packages)
-    staged, = [r for r in api("/releases?per_page=100") if r["tag_name"] == tag]
-    path = "/releases/" + str(staged["id"])
-    require(staged["draft"] and staged["tag_name"] == tag, "Unexpected draft")
-    require({a["name"]: a["digest"] for a in staged["assets"]} ==
-            {name: digest(data) for name, data in packages.items()}, "Release digest mismatch")
-    require(api("/git/ref/tags/" + tag)["object"]["sha"] == signed, "Tag changed")
-    published = api(path, "--method", "PATCH", "-F", "draft=false", "-F", "prerelease=true")
+        if name in existing:
+            continue
+        verify_tag(signed)
+        current = check_draft(api(path), body, expected)
+        if name not in current:
+            Path(name).write_bytes(data)
+            gh("release", "upload", tag, name)
+    require(check_draft(api(path), body, expected) == expected, "Release digest mismatch")
+    verify_tag(signed)
+    require(api("/branches/main")["commit"]["sha"] == sha, "main changed")
+    published = api(path, "--method", "PATCH", "-F", "draft=false", "-F", "prerelease=true",
+                    "-f", "body=" + notes)
     require(not published["draft"] and published["prerelease"], "Release status mismatch")
     print(published["html_url"])
 

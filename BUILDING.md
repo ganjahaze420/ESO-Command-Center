@@ -82,3 +82,11 @@ The script combines both binaries, applies an ad hoc signature, runs the offline
 Update Cargo.toml, Cargo.lock, platform build numbers, bundled help, release notes and download links for a new version. On main, run **Actions → Beta builds → Run workflow** with the publication option checked. The Beta 9 release push has a one-time publication condition tied to its parent and exact message. Other pushes and pull requests only build and test.
 
 Publication requires all four builds, Clippy correctness checks and the [dependency policy](docs/Beta-9.md). If the build commit is unsigned, GitHub Actions creates a signed child commit with the identical Git tree. The release tag points to the verified commit. The publisher checks the signature, source archives and package checksums before publishing. Existing tags cannot be overwritten. The signature identifies the release commit. It does not sign the EXE or notarize a Mac app.
+
+## Beta publishing and retry
+
+Run `python3 packaging/test_publish.py` locally from the repository root with Python 3.11 or later. These tests use simulated GitHub responses, without a token or network requests.
+
+Publishing requires an explicit **Beta builds** workflow dispatch on main with **publish** selected. Regular pushes and pull requests only test and build. Only the publishing job requests write access. Review the current version, release notes and commit before dispatch. Keep the manual option off for test runs.
+
+After an interruption, re-run the failed publishing job in the original run while main and the original artifacts are unchanged. The job verifies the signed commit, tree, tag, both source archives, release notes and asset digests. It reuses matching draft assets and uploads only those missing. A different build, changed draft, conflicting asset, missing tag for an existing draft or a public release stops the job. Investigate a mismatch before retrying. Never move a published tag or overwrite public downloads. If the last step was interrupted, check whether the release is already public.
