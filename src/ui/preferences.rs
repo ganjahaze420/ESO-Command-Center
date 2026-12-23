@@ -267,7 +267,6 @@ impl App {
             .on_toggle(|x| P(EconomySounds(x))),
             toggle(2, "Play harp and bells when an achievement is completed"),
             toggle(3, "Show confetti on completion"),
-            crate::keys::checkbox("Reduce motion (suppress confetti)", d.reduced).on_toggle(|v|P(Reduce(v))),
             slider("Confetti intensity",d.intensity,0,100,Intensity),
             iced::widget::horizontal_rule(1),
             label("PREVIEW SOUNDS"),

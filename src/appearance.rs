@@ -204,7 +204,6 @@ pub struct Draft {
     pub economy_sounds: bool,
     pub volume: u8,
     pub levels: [u8; 4],
-    pub reduced: bool,
     pub intensity: u8,
     pub hidden: Vec<String>,
     pub text_percent: u8,
@@ -233,7 +232,6 @@ impl Draft {
             economy_sounds: p["nativeEconomySounds"] != false,
             volume: crate::sounds::volume(p),
             levels: crate::sounds::levels(p),
-            reduced: p["reduceMotion"] == true,
             intensity: p["celebrationIntensity"].as_u64().unwrap_or(100).min(100) as u8,
             hidden: crate::ui::SECTIONS.iter().filter(|id| hidden(p,id)).map(|id| id.to_string()).collect(),
             text_percent: percent(p, "uiText"),
@@ -273,7 +271,7 @@ impl Draft {
         p["nativeEconomySounds"] = json!(self.economy_sounds);
         p["nativeSoundVolume"] = json!(self.volume);
         p["cueLevels"] = json!(self.levels);
-        p["reduceMotion"] = json!(self.reduced);
+        save_confetti(p, self.options.flags[3]);
         p["celebrationIntensity"] = json!(self.intensity);
         p["hiddenSections"] = json!(self.hidden);
         p["uiText"] = json!(self.text_percent);
@@ -295,7 +293,6 @@ pub enum Action {
     EconomySounds(bool),
     Volume(u8),
     Level(usize,u8),
-    Reduce(bool),
     Intensity(u8),
     Visible(usize,bool),
     ShowAll,
@@ -317,8 +314,24 @@ pub enum Action {
 pub fn percent(p:&Value, key:&str) -> u8 {
     p[key].as_u64().unwrap_or(100).clamp(90,125) as u8
 }
-pub fn intensity(p:&Value) -> u8 {
-    if p["reduceMotion"] == true { 0 } else { p["celebrationIntensity"].as_u64().unwrap_or(100).min(100) as u8 }
+pub(crate) fn confetti_enabled(p: &Value) -> bool {
+    // Beta 11 saves and backups could suppress confetti with either switch.
+    p["achievementConfetti"] != false && p["reduceMotion"] != true
+}
+
+pub(crate) fn save_confetti(p: &mut Value, enabled: bool) {
+    p["achievementConfetti"] = json!(enabled);
+    if let Some(settings) = p.as_object_mut() {
+        settings.remove("reduceMotion");
+    }
+}
+
+pub fn intensity(p: &Value) -> u8 {
+    if confetti_enabled(p) {
+        p["celebrationIntensity"].as_u64().unwrap_or(100).min(100) as u8
+    } else {
+        0
+    }
 }
 pub fn hidden(p:&Value, key:&str) -> bool {
     !key.is_empty() && p["hiddenSections"].as_array().is_some_and(|v|v.iter().any(|x| x==key))
@@ -403,7 +416,6 @@ impl App {
             EconomySounds(x) => d.economy_sounds = x,
             Volume(n) => d.volume = n.min(100),
             Level(i,v) => if let Some(level)=d.levels.get_mut(i) { *level=v.min(100) },
-            Reduce(x) => d.reduced=x,
             Intensity(x) => d.intensity=x.min(100),
             TextPercent(x) => d.text_percent=x.clamp(90,125),
             Scale(x) => d.scale=x.clamp(90,125),
@@ -766,7 +778,7 @@ fn accessibility_preferences_round_trip() {
     let v = setup::fresh();
     let mut d = Draft::new(&v);
     d.levels=[20,40,60,80];
-    d.reduced=true;
+    d.options.flags[3] = false;
     d.intensity=35;
     d.scale=110;
     d.text_percent=120;
@@ -784,9 +796,37 @@ fn accessibility_preferences_round_trip() {
     assert_eq!(crate::sounds::gain(50,restored.levels,crate::sounds::Cue::Goal),20);
     assert_eq!((restored.scale,restored.text_percent),(110,120));
     assert!(restored.confirm_exit && restored.remember);
-    restored.reduced=false;
+    restored.options.flags[3] = true;
     restored.hidden.clear();
     let after=restored.apply(&next).unwrap();
     assert_eq!(intensity(&after["settings"]),35);
     assert_eq!(after["settings"]["nativeWidgets"],v["settings"]["nativeWidgets"]);
+}
+
+#[test]
+fn legacy_confetti_preferences_survive_save_and_reenable() {
+    assert_eq!(intensity(&json!({})), 100);
+    assert_eq!(intensity(&json!({"celebrationIntensity": 0})), 0);
+    for (show, reduce, enabled) in [
+        (true, true, false),
+        (true, false, true),
+        (false, true, false),
+        (false, false, false),
+    ] {
+        let mut v = setup::fresh();
+        v["settings"]["achievementConfetti"] = json!(show);
+        v["settings"]["reduceMotion"] = json!(reduce);
+        v["settings"]["celebrationIntensity"] = json!(35);
+        let draft = Draft::new(&v);
+        assert_eq!(draft.options.flags[3], enabled);
+        assert_eq!(intensity(&v["settings"]), if enabled { 35 } else { 0 });
+        let saved = draft.apply(&v).unwrap();
+        assert!(saved["settings"].get("reduceMotion").is_none());
+        assert_eq!(saved["settings"]["achievementConfetti"], enabled);
+        let mut reopened = Draft::new(&saved);
+        assert_eq!(reopened.intensity, 35);
+        assert_eq!(reopened.options.flags[3], enabled);
+        reopened.options.flags[3] = true;
+        assert_eq!(intensity(&reopened.apply(&saved).unwrap()["settings"]), 35);
+    }
 }
