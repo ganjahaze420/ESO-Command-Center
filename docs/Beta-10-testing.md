@@ -1,6 +1,6 @@
 # Beta 10 testing notes
 
-These changes are in development. Beta 9 remains the published release. Use a separate test account and fictional records. Keep original saves and backups private.
+Beta 10 is available for Linux, Windows and Intel Mac. Apple silicon remains on Beta 9. Use a separate test account and fictional records. Keep original saves and backups private.
 
 ## Duplicate attachments (#13)
 

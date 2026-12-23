@@ -19,8 +19,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Only the designated Beta 10 merge defers ARM. Normal CI still runs both Mac targets.
-        include: ${{ fromJSON((github.event_name == 'push' && github.event.before == '50a38e9d1a7d7c507de6dbe34e9577169573e77a' && startsWith(github.event.head_commit.message, 'Release Beta 10 for Linux, Windows and Intel Mac (#47)')) && '[{"os":"ubuntu-24.04","platform":"linux-amd64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-26-intel","platform":"macos-intel"}]' || '[{"os":"ubuntu-24.04","platform":"linux-amd64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-26-intel","platform":"macos-intel"},{"os":"macos-26","platform":"macos-arm64"}]') }}
+        include:
+          - os: ubuntu-24.04
+            platform: linux-amd64
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-26-intel
+            platform: macos-intel
+          - os: macos-26
+            platform: macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,8 +124,7 @@ jobs:
     concurrency: publish-beta
     needs: [build, security]
     if: >-
-      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-       (github.event_name == 'push' && github.event.before == '50a38e9d1a7d7c507de6dbe34e9577169573e77a' && startsWith(github.event.head_commit.message, 'Release Beta 10 for Linux, Windows and Intel Mac (#47)'))) &&
+      github.event_name == 'workflow_dispatch' && inputs.publish &&
       github.ref == 'refs/heads/main' && github.repository == 'ganjahaze420/ESO-Command-Center'
     runs-on: ubuntu-24.04
     permissions:
@@ -130,6 +136,5 @@ jobs:
           persist-credentials: false
       - name: Sign, verify both source archives and publish the tested beta
         env:
-          BETA10_DEFER_ARM: ${{ github.event_name == 'push' }}
           GH_TOKEN: ${{ github.token }}
         run: python3 packaging/publish-beta.py

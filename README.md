@@ -1,22 +1,22 @@
 # ESO Command Center
 
-**Open beta · Beta 9 · Linux, Windows and macOS**
+**Open beta · Beta 10 · Linux, Windows and Intel Mac**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
 ## Join the open beta
 
-Anyone can download and test Beta 9. No invitation or GitHub account is needed to download the app.
+Anyone can download and test Beta 10. No invitation or GitHub account is needed to download the app.
 
-**[Download Beta 9](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.9)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
+**[Download Beta 10](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.10)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
 
-**Beta 9 · December 21, 2026** — Choose software rendering, protect a backup with a password, search exported PDFs or print just the selected part of a note. See the [backup guide and dependency review](docs/Beta-9.md).
+**Apple silicon** — Use [Beta 9 for Mac ARM64](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.9/ESO-Command-Center-macos-arm64.zip) until [native testing](https://github.com/ganjahaze420/ESO-Command-Center/issues/19) is complete. Keep a Beta 9 backup. Beta 9 cannot restore shared attachment references created in Beta 10.
 
 Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Extract both ZIP layers on Windows and macOS. Mac users should choose Apple silicon or Intel. The Mac builds are unsigned previews.
 
-**Upgrading from Beta 9?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. For development builds see the [Beta 10 storage and testing guide](docs/Beta-10-testing.md).
+**Upgrading from Beta 9?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. See the [Beta 10 storage and testing guide](docs/Beta-10-testing.md).
 
-## Beta 10 development
+## New in Beta 10
 
 The [Beta 10 testing guide](docs/Beta-10-testing.md) covers encrypted backup exports, the optional application password and storage cleanup. Use a disposable profile when testing deletion or recovery. See the [release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/21) for verification status.
 
