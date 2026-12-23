@@ -1,3 +1,27 @@
+# ESO Command Center 1.0.0-beta.10 · Open beta
+
+**Back up your workspace before upgrading.** Keep the original file until you have verified the restore. Close all earlier app versions before running Beta 10.
+
+## Backups and recovery
+
+- Create Backup now saves an encrypted `.eccbackup` file. Use at least 12 characters and store your password safely. Forgotten passwords cannot be recovered.
+- Existing protected files, ZIPs and workspace JSON can still be imported. Select the original file inside the app. JSON alone does not contain media files.
+- Completed exports are reopened and verified before the app reports success. Repeated attachments keep separate names and captions while sharing their stored bytes. Use Beta 10 to restore these backups. Beta 9 cannot interpret the new shared references.
+- The importer gives more specific errors for unexpected ZIP entries and recognizes protected backups transferred with a .bin extension. The earlier Intel Mac ZIP report still needs a retest with the original file.
+
+## Privacy and storage
+
+- The first-run wizard offers an optional application password. It defaults to off and can be changed in Settings → Privacy & Security. It controls opening the app. Local files remain unencrypted and backup passwords are separate.
+- Settings can scan for unused images and attachments while preserving references in recovery copies. Review the count and size before confirming.
+- Danger Zone can permanently remove this user's local app data after two confirmation steps. There is no undo. External backups and original saves remain in place.
+- Native startup no longer searches Documents for older data. Use Import backup to bring existing files into a new workspace.
+
+## Other changes
+
+- Deleting a character clears its selected task filter.
+- Notes warns before exporting HTML with unavailable images.
+- Build checks now test both Mac architectures separately. Both Mac packages remain unsigned previews. Desktop feedback is welcome.
+
 # ESO Command Center 1.0.0-beta.9 · Open beta
 
 **Open beta · December 21, 2026**

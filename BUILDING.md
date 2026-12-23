@@ -1,4 +1,4 @@
-# ESO Command Center · Open beta 9
+# ESO Command Center · Open beta 10
 
 The open beta uses one Rust and Iced project for Linux x86-64, Windows x64 and both Mac architectures. The platform is selected at compile time. For ready-to-run downloads, see the [open beta guide](docs/Open-beta.md).
 
@@ -45,7 +45,7 @@ See [the open beta guide](docs/Open-beta.md) for a short test plan. The files in
 
 The three local font families are embedded at compile time from assets/fonts. Their upstream notices and SIL Open Font License texts are in packaging/Font-Licenses.txt. No font installation or download is needed.
 
-## Beta 9 packaging
+## Beta 10 packaging
 
 The Linux package uses cups-client for printing to the default print queue. The bundled US English dictionary is derived from the en_US Hunspell SCOWL word list with extra game terms. See packaging/Dictionary-notices.txt. The prebuilt dictionary is included in assets and requires no installation.
 

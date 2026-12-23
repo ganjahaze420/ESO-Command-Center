@@ -107,7 +107,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string eso-command-center-native' "$plist"
           /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$plist"
           /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${version%%-*}" "$plist"
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 9' "$plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 10' "$plist"
           bash packaging/macos-icon.sh "ESO Command Center.app/Contents/Resources/Compass.icns"
           /usr/libexec/PlistBuddy -c 'Add :CFBundleIconFile string Compass.icns' "$plist"
           ditto -c -k --keepParent "ESO Command Center.app" "dist/ESO-Command-Center-${{ matrix.platform }}-unsigned.zip"

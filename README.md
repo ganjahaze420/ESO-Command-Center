@@ -16,6 +16,10 @@ Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debi
 
 **Upgrading from Beta 9?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. For development builds see the [Beta 10 storage and testing guide](docs/Beta-10-testing.md).
 
+## Beta 10 development
+
+The [Beta 10 testing guide](docs/Beta-10-testing.md) covers encrypted backup exports, the optional application password and storage cleanup. Use a disposable profile when testing deletion or recovery. See the [release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/21) for verification status.
+
 ## What you can do
 
 - Pin dailies, weeklies and long-term goals to the dashboard. Check off subtasks or hide them until you need them.
