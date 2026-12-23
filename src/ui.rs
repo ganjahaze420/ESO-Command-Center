@@ -1,3 +1,4 @@
+pub(crate) mod find;
 mod achievement_view;
 mod backup_view;
 mod companion_view;
@@ -266,6 +267,7 @@ impl App {
         if self.privacy.active() {
             return self.privacy_view();
         }
+        if self.finder.open {return self.find_view()}
         let base = self.base_view();
         if let Some(at) = self.achievements.celebration {
             return iced::widget::stack![
@@ -314,6 +316,7 @@ impl App {
             ]
             .align_y(Alignment::Center)
             .spacing(10),
+            find::control(),
             scrollable(menu).height(Fill)
         ]
         .spacing(if self.compact() { 9 } else { 18 });
@@ -341,8 +344,9 @@ impl App {
         if self.page == 12 {
             if let Some(ed) = &self.editor {
                 let page = ed.themed_view(self.scheme().light()).map(Msg::Notes);
-                if ed.focused() || self.window_width < 1300. {
-                    return page;
+                if ed.focused() {return page}
+                if self.window_width < 1300. {
+                    return column![find::control(),page].into();
                 }
                 return row![rail, page].into();
             }
@@ -354,6 +358,9 @@ impl App {
                 .push(label("SAMPLE DATA   /   READ ONLY"));
         }
         let mut main = column![header].spacing(if self.compact() { 12 } else { 22 });
+        if self.section_hidden(self.page){
+            main=main.push(crate::typography::label("Hidden from navigation. Restore this section in Settings → Visible sections."));
+        }
         if !self.error.is_empty() {
             main = main.push(crate::typography::label(&self.error).style(crate::appearance::paint(GOLD)))
         }
@@ -1302,7 +1309,16 @@ column![crate::typography::label("Replace the native workspace with the previous
                 panel=panel.push(crate::typography::label("No previous copy available. A backup is created before each workspace change.").style(crate::appearance::paint(MUTED)))
             }
         }
+        if let Some(group @ 4..=8)=self.finder.group{
+            let panel=match group{
+                4=>self.privacy_controls(),5=>self.workspace_controls(),6=>self.backups_panel(),
+                7=>self.reset_controls(),_=>self.maintenance_controls()
+            };
+            return column![row![button(crate::typography::button_text("All settings")).on_press(Msg::Page(13)),
+                button(crate::typography::button_text("Search settings")).on_press(Msg::Find(find::Action::Settings))].spacing(10),panel].spacing(18).into()
+        }
         column![
+            text_input("Search settings…","").on_input(|q|Msg::Find(find::Action::Query(q))).on_submit(Msg::Find(find::Action::Settings)).padding(10),
             self.preference_summary(),
             self.privacy_controls(),
             self.workspace_controls(),

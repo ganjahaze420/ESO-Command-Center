@@ -522,7 +522,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
 
             let col = i % count;
             let previous = std::mem::replace(&mut columns[col], Column::new());
-            columns[col] = previous.push(item);
+            columns[col] = previous.push(find::context(item,self.page,s(t,"id"),false));
         }
 
         let mut layout = Row::new().spacing(14);

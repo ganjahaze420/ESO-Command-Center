@@ -746,6 +746,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 .width(Fill)
                 .padding(16)
                 .style(move |theme| surface(theme, PANEL, if active_drag { GOLD } else { EDGE }));
+                let tile=find::context(tile,6,val(c,"id"),false);
                 if manual {
                     let area = iced::widget::mouse_area(tile)
                         .on_press(Msg::CompStart(i))

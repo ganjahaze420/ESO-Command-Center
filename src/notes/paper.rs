@@ -607,6 +607,7 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                 let jump = modifiers.command();
                 let i = f.cursor;
                 if let Key::Character(k) = key.as_ref() {
+                    if crate::ui::find::shortcut(k,modifiers){return iced::event::Status::Ignored}
                     if jump {
                         if !shift {
                             if let Some(a) = super::extra::command(self.keys, &k.to_lowercase()) {

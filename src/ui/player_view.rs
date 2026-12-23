@@ -397,7 +397,7 @@ impl App {
                         .to_lowercase()
                         .contains(&q)
                 })
-                .map(|b| summary(v, b))
+                .map(|b| find::context(summary(v, b),7,val(b,"id"),false))
                 .collect::<Vec<_>>();
             if builds.is_empty() {
                 continue;

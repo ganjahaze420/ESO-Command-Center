@@ -291,6 +291,10 @@ impl App {
                 .style(appearance::paint(MUTED))
         ]
         .spacing(12);
+        if let Some(g @ 0..=3)=self.finder.group{
+            let selected=match g{0=>card(appearance),1=>card(schedule),2=>card(effects),_=>card(sections)};
+            return column![selected,buttons()].spacing(16).into()
+        }
         column![
             card(appearance),
             card(schedule),

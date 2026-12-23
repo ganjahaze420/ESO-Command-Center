@@ -214,6 +214,7 @@ impl Editor {
         app.activate();
         app
     }
+    pub(crate) fn search_ready(&self)->bool {self.ask==0 && !self.locked}
     fn note(&self) -> &Note {
         &self.book.notes[self.book.active]
     }
