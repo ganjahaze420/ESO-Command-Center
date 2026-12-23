@@ -206,3 +206,22 @@ fn countdown_crosses_local_clock_changes() {
         [86400, 7 * 86400]
     );
 }
+
+#[test]
+fn historical_local_resets_preserve_absolute_reminders() {
+    let mut v = json!({
+        "settings":{"timeZone":"America/New_York","dailyResetHourUTC":2},
+        "items":[{"type":"daily","completed":true}],
+        "research":[{"endsAt":"2006-04-02T07:15:00Z"}]
+    });
+    let at = |s: &str| s.parse::<DateTime<Utc>>().unwrap();
+    let before = at("2006-04-02T06:59:59Z");
+    let after = at("2006-04-02T07:00:00Z");
+    let original = v["research"].clone();
+    v = advance(&v, before, true).unwrap().unwrap().0;
+    assert_eq!(countdowns(&v["settings"], before).unwrap()[0], 1);
+    let (next, flags) = advance(&v, after, false).unwrap().unwrap();
+    assert!(flags[0]);
+    assert_eq!(next["research"], original);
+    assert!(advance(&next, after, false).unwrap().is_none());
+}

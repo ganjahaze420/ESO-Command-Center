@@ -39,7 +39,7 @@ The Windows preview is a portable EXE. Include packaging/ThirdParty.txt, packagi
 | Windows | `%LOCALAPPDATA%\eso-command-center-native\` |
 | macOS | `~/Library/Application Support/eso-command-center-native/` |
 
-Create a full ZIP from Settings → Backups and recovery before testing an update. Keep backups and workspaces out of Git.
+Create a password-protected backup from Settings → Backups and recovery before testing an update. Keep backups and workspaces out of Git.
 
 See [the open beta guide](docs/Open-beta.md) for a short test plan. The files in docs about earlier releases describe those versions only.
 
@@ -79,7 +79,7 @@ The script combines both binaries, applies an ad hoc signature, runs the offline
 
 ## Publishing a signed beta
 
-Update Cargo.toml, Cargo.lock, platform build numbers, bundled help, release notes and download links for a new version. On main, run **Actions → Beta builds → Run workflow** with the publication option checked. The Beta 9 release push has a one-time publication condition tied to its parent and exact message. Other pushes and pull requests only build and test.
+Update Cargo.toml, Cargo.lock, platform build numbers, bundled help, release notes and download links for a new version. On main, run **Actions → Beta builds → Run workflow** with the publication option checked. Pushes and pull requests only build and test.
 
 Publication requires all four builds, Clippy correctness checks and the [dependency policy](docs/Beta-9.md). If the build commit is unsigned, GitHub Actions creates a signed child commit with the identical Git tree. The release tag points to the verified commit. The publisher checks the signature, source archives and package checksums before publishing. Existing tags cannot be overwritten. The signature identifies the release commit. It does not sign the EXE or notarize a Mac app.
 
@@ -90,3 +90,20 @@ Run `python3 packaging/test_publish.py` locally from the repository root with Py
 Publishing requires an explicit **Beta builds** workflow dispatch on main with **publish** selected. Regular pushes and pull requests only test and build. Only the publishing job requests write access. Review the current version, release notes and commit before dispatch. Keep the manual option off for test runs.
 
 After an interruption, re-run the failed publishing job in the original run while main and the original artifacts are unchanged. The job verifies the signed commit, tree, tag, both source archives, release notes and asset digests. It reuses matching draft assets and uploads only those missing. A different build, changed draft, conflicting asset, missing tag for an existing draft or a public release stops the job. Investigate a mismatch before retrying. Never move a published tag or overwrite public downloads. If the last step was interrupted, check whether the release is already public.
+
+## Beta 10 dependency review
+
+The lockfile retains these paths while the backup changes are tested. A lockfile entry can be platform-specific. Confirm active features on the target with `cargo tree --locked -i crate@version` and review all targets with `--target all`.
+
+| Locked dependencies | Where they enter and what to review |
+| --- | --- |
+| chrono 0.4.46 and chrono-tz 0.10.4 | Direct. Keep both until a replacement preserves stored zone names, historical daylight saving rules, reset countdowns and research reminders. Run the cycles tests and long-term recovery fixture together. |
+| fxhash 0.2.1 | scraper → selectors. Review an HTML parser upgrade alongside Notes import and malformed document tests. |
+| instant 0.1.13 and pin-utils 0.1.0 | iced → iced_futures → wasm-timer, including parking_lot for instant. Check target selection before replacing desktop dependencies. |
+| paste 1.0.15 | iced → iced_renderer → iced_wgpu → wgpu → wgpu-hal → metal. Retest both Mac renderers after upstream changes. |
+| rustybuzz 0.14.1 and ttf-parser 0.20.0, 0.21.1, 0.25.1 | Multiple font paths including iced_graphics → cosmic-text. Review the vendored iced_glyphon patch, font shaping, editor selection, printing and PDF output before an Iced migration. |
+| zbus_names 3.0.0, zvariant 4.2.0 and zvariant_derive 4.2.0 | iced_core → dark-light → zbus. Verify Linux desktop integration and dialogs together when upgrading. |
+
+Run the dependency policy job after lockfile updates. Preserve the lockfile and report applicable warnings until reviewed. Treat maintenance warnings separately from confirmed vulnerabilities. Avoid a bulk GUI or time library upgrade in the same change as storage migration.
+
+The backup module separates archive validation, workspace limits, interrupted import recovery, interface actions and regression fixtures. Keep the public backup entry points stable and check Notes editor behavior separately from storage changes.
