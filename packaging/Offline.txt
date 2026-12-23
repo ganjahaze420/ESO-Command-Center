@@ -1,17 +1,41 @@
-ESO Command Center 1.0.0-beta.9 · Open beta · 21 December 2026
+ESO Command Center 1.0.0-beta.10 · Open beta
 
-For a private backup, choose Create password-protected backup in Settings.
-Keep the password safe. It cannot be recovered. Only the .eccbackup file is
-encrypted. Ordinary ZIP backups, recovery files and local saves remain readable.
-Choose Import backup, enter the password and review before replacing data.
+Getting started
+
+Start a new workspace, import a backup or skip setup to explore sample
+records. The application does not search Documents for an earlier save.
+Your existing native workspace still opens after an upgrade.
+
+Settings > Privacy & Security offers an optional application password.
+It starts off. The password controls opening the app. Your local files
+are readable by anyone who has direct access to them. This is separate
+from the password on each exported backup.
+
+Backups and recovery
+
+Settings > Backups and recovery > Create Backup writes a protected
+.eccbackup file. Enter a password of at least 12 characters twice.
+Keep the password safe. The app cannot recover a forgotten password.
+Current notes, drafts, linked files and the checklist are included.
+Previous note versions stay on the device.
+
+Import backup opens protected backups, existing ZIP backups and workspace
+JSON. Select the original file directly without unpacking it. An individual
+JSON file does not contain media bytes. Review the contents before replacing
+current data. Keep the original backup until the restore is verified.
+Beta 9 cannot open the new shared references for duplicate attachments.
+
+Scan for unused files shows the count and space before removal. It keeps
+files needed for recovery. Clear recovery history removes undo options.
+Danger Zone > Delete all application data permanently removes local records,
+preferences, notes, files and recovery copies. Close all other versions
+first. Type DELETE and confirm only if you want to start over. The app
+closes. Uninstalling alone leaves local data on disk. External documents,
+exports and original saves stay in place.
 
 To try CPU rendering, turn off hardware acceleration in Preferences, save and
 restart. Select part of a note before opening Print to print a shorter section.
 PDFs include a searchable text layer and inline images. Attachments stay separate.
-
-Dailies and Weeklies now ask before discarding changed tasks or subtasks.
-Choose Keep editing to return to your draft or Discard changes to leave.
-The left navigation no longer has a Native Workspace heading.
 
 Linux Mint, x86-64
 
@@ -24,11 +48,11 @@ picker and audio service. Printing uses the system default printer through CUPS.
 The native app uses the existing workspace in
 ~/.local/share/eso-command-center-native/ or under XDG_DATA_HOME if set.
 Uninstalling the package leaves these files in place. Back up your workspace
-before upgrading. Use Settings > Backups and recovery > Create Backup to save a full ZIP.
-Use a local drive for your files. Syncing a folder with another tool is
-outside the application's control.
+before upgrading. Save your protected backup outside the application folder.
+Use a local drive. Check the backup on a separate test profile before
+removing original files.
 
-No analytics, advertising, remote updates or cloud saves. The application
+No analytics, advertising, remote updates or cloud saves. On Linux the application
 blocks IPv4 and IPv6 socket creation at startup. Copy link in Notes copies text without
 opening a browser. The optional diagnostic creates and removes a temporary
 save and checks built-in resources without reading your personal workspace.
@@ -41,7 +65,6 @@ and save your preferences. Your existing mute choices are respected.
 Sound is synthesized by the application and sent directly to the local
 PulseAudio-compatible desktop service, including PipeWire-Pulse.
 
-0.15.3
 Choose Manual and clear roster filters to drag a companion to another card.
 Record keepsake status in Edit profile. Change auto-removal in Crafting.
 Completed traits remain available through the Completed status filter.
@@ -58,27 +81,16 @@ use that entry’s delete action.
 All nine effects are synthesized locally by the Rust code. No sampled
 sound pack is bundled. See copyright for third-party software notices.
 
-0.15.5
 Eastmarch replaces Blackreach Caverns with a snow-white light theme.
 Choose Settings > Customize. Existing Blackreach selections use Eastmarch.
 
-0.15.4
 Select Murkmire or Eastmarch in Settings > Customize. Filter
 companions by keepsake status. Unset means no status has been recorded.
-
-The installer contains no personal workspace. With no native workspace,
-the app can preview an earlier local save in Documents/ESO Command Center.
-Start fresh creates an empty personal workspace with generic companions.
-
-New portable backups omit previous note versions. Existing exports do not
-change. Keep backups private. They include current notes and drafts and
-are not encrypted. Clear recovery history requires confirmation and cannot
-be undone. It preserves media, personal exports and unsaved rescue files.
 
 Moving older files
 Settings > Backups and recovery reports whether current note or journal
 attachments still use the old data folder. If offered, copy attachments
 to native storage before deleting the old folder. Check the files, keep
 the old folder in a private backup for older snapshots, then export a
-new native ZIP. A copy failure may leave unlinked local files. It never
+new protected backup. A copy failure may leave unlinked local files. It never
 deletes the original files.

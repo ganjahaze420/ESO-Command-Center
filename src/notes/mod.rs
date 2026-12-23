@@ -115,6 +115,7 @@ pub(crate) struct Editor {
     status: String,
     tool: u8,
     ask: u8,
+    pending_html: Option<(PathBuf, String, usize)>,
     query: String,
     find: String,
     replace: String,
@@ -198,6 +199,7 @@ impl Editor {
             status,
             tool: 0,
             ask: 0,
+            pending_html: None,
             query: String::new(),
             find: String::new(),
             replace: String::new(),
@@ -220,6 +222,7 @@ impl Editor {
     }
     fn activate(&mut self) {
         self.session = store::id();
+        self.pending_html = None;
         self.picking = false;
         self.open_tab();
         self.extra.folds.clear();
@@ -256,19 +259,27 @@ impl Editor {
             self.requested = true;
             return true;
         }
-        if !self.dirty && self.dir.join("notes.json").exists() {
-            self.status = "Already saved".into();
-            return true;
+        #[cfg(not(test))]
+        {
+            self.status = "No active workspace".into();
+            false
         }
-        match store::save(&self.dir, &self.book) {
-            Ok(()) => {
-                self.status = "Saved locally".into();
-                self.dirty = false;
-                true
+        #[cfg(test)]
+        {
+            if !self.dirty && self.dir.join("notes.json").exists() {
+                self.status = "Already saved".into();
+                return true;
             }
-            Err(e) => {
-                self.status = format!("Save failed · {e}");
-                false
+            match store::save(&self.dir, &self.book) {
+                Ok(()) => {
+                    self.status = "Saved locally".into();
+                    self.dirty = false;
+                    true
+                }
+                Err(e) => {
+                    self.status = format!("Save failed · {e}");
+                    false
+                }
             }
         }
     }
@@ -585,11 +596,25 @@ impl Editor {
                 self.note_mut().pinned = !self.note().pinned;
                 self.change()
             }
-            Ask(a) => self.ask = a,
+            Ask(a) => {
+                self.pending_html = None;
+                self.ask = a;
+            }
             Confirm => {
                 let a = self.ask;
                 self.ask = 0;
                 match a {
+                    7 => {
+                        if let Some((path, output, missing)) = self.pending_html.take() {
+                            self.status = match store::atomic(&path, output.as_bytes()) {
+                                Ok(()) => format!(
+                                    "Exported {} with {missing} missing image(s).",
+                                    path.display()
+                                ),
+                                Err(e) => format!("Could not export HTML. {e}"),
+                            };
+                        }
+                    }
                     1 => {
                         self.extra.remove_tab(self.book.active);
                         self.book.notes.remove(self.book.active);
@@ -601,6 +626,7 @@ impl Editor {
                         self.change();
                         self.save();
                     }
+                    #[cfg(test)]
                     2 if self._lock.is_some() => {
                         if self.dirty {
                             self.sync();
@@ -641,7 +667,8 @@ impl Editor {
                         self.change();
                         self.save();
                     }
-                    5 => match store::load(&self.dir.join("notes.json")) {
+                    #[cfg(test)]
+                    5 if !self.native => match store::load(&self.dir.join("notes.json")) {
                         Ok(b) => {
                             self.book = b;
                             self.activate();
@@ -871,11 +898,17 @@ impl Editor {
                 } else {
                     self.f.doc.clone()
                 };
-                let output = if self.source && ext == "md" {
-                    doc.text()
+                let (output, missing) = if self.source && ext == "md" {
+                    (doc.text(), 0)
                 } else {
                     formats::export_from(&doc, ext, &self.dir)
                 };
+                if missing > 0 {
+                    // Confirm the exact rendered snapshot without reopening unavailable files.
+                    self.pending_html = Some((path, output, missing));
+                    self.ask = 7;
+                    return Ok(());
+                }
                 if ext == "md" {
                     let visual = if self.source {
                         formats::markdown(&doc.text())
@@ -1029,16 +1062,20 @@ impl Editor {
                 .into();
         }
         if self.ask != 0 {
-            let question=match self.ask{6=>"Remove this attachment from the note? The file will stay on disk for recovery.".into(),1=>format!("Delete “{}” from this notebook?",n.title),2=>"Restore the previous saved set of notes? Unsaved edits will be backed up separately. Other Command Center sections stay unchanged.".into(),3=>"Discard the Markdown draft and return to the original visual note?".into(),4=>"Apply Markdown to this note? Unsupported styles, blank lines and custom layouts may change. Duplicate first to keep both versions.".into(),_=>"Reload all notes from disk and discard unsaved edits?".into()};
+            let question=match self.ask{7=>format!("Could not include {} embedded image(s). Export the HTML file without them?", self.pending_html.as_ref().map_or(0, |v| v.2)),6=>"Remove this attachment from the note? The file will stay on disk for recovery.".into(),1=>format!("Delete “{}” from this notebook?",n.title),2=>"Restore the previous saved set of notes? Unsaved edits will be backed up separately. Other Command Center sections stay unchanged.".into(),3=>"Discard the Markdown draft and return to the original visual note?".into(),4=>"Apply Markdown to this note? Unsupported styles, blank lines and custom layouts may change. Duplicate first to keep both versions.".into(),_=>"Reload all notes from disk and discard unsaved edits?".into()};
             return container(
                 column![
                     tag("ESO NOTES"),
                     text(question).size(23),
                     row![
                         button(crate::typography::button_text("Cancel")).on_press(Ask(0)),
-                        button(crate::typography::button_text("Confirm"))
-                            .on_press(Confirm)
-                            .style(button::danger)
+                        button(crate::typography::button_text(if self.ask == 7 {
+                            "Export without missing images"
+                        } else {
+                            "Confirm"
+                        }))
+                        .on_press(Confirm)
+                        .style(button::danger)
                     ]
                     .spacing(14)
                 ]

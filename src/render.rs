@@ -854,3 +854,34 @@ fn roster_pointer_events() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn deleting_a_character_only_clears_its_own_filter() {
+    use serde_json::json;
+    let (mut a, dir) = isolated("delete-filter");
+    a.setup = None;
+    let mut v = crate::setup::fresh();
+    v["characters"] = json!([{"id":"one","name":"One"},{"id":"two","name":"Two"}]);
+    v["settings"]["nativeTaskCharacter"] = json!("one");
+    a.store.start(&mut a.reference, v).unwrap();
+    a.tasks.who = "one".into();
+    let _ = a.update(Msg::RemoveCharacter("one".into()));
+    let _ = a.update(Msg::CancelRemoval);
+    assert_eq!(a.tasks.who, "one");
+    let _ = a.update(Msg::RemoveCharacter("two".into()));
+    let _ = a.update(Msg::ConfirmRemoval);
+    assert_eq!(a.tasks.who, "one");
+    assert_eq!(a.reference.data["settings"]["nativeTaskCharacter"], "one");
+    a.store.restore(&mut a.reference).unwrap();
+    let _ = a.update(Msg::RemoveCharacter("one".into()));
+    let _ = a.update(Msg::ConfirmRemoval);
+    let _ = a.update(Msg::Page(2));
+    assert_eq!(a.tasks.who, "");
+    assert!(tasks::matches_character(
+        &json!({"characterId":"two"}),
+        &a.tasks.who
+    ));
+    let saved = store::checked(&std::fs::read(&a.store.path).unwrap()).unwrap();
+    assert_eq!(saved["settings"]["nativeTaskCharacter"], "");
+    std::fs::remove_dir_all(dir).unwrap();
+}

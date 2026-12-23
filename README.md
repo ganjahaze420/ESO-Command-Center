@@ -14,7 +14,11 @@ Anyone can download and test Beta 9. No invitation or GitHub account is needed t
 
 Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Extract both ZIP layers on Windows and macOS. Mac users should choose Apple silicon or Intel. The Mac builds are unsigned previews.
 
-**Upgrading?** Choose **Settings → Backups and recovery → Create Backup** before installing. Keep the ZIP private. It contains unencrypted notes and attachments. Close the older version before starting the new one.
+**Upgrading from Beta 9?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. For development builds see the [Beta 10 storage and testing guide](docs/Beta-10-testing.md).
+
+## Beta 10 development
+
+The [Beta 10 testing guide](docs/Beta-10-testing.md) covers encrypted backup exports, the optional application password and storage cleanup. Use a disposable profile when testing deletion or recovery. See the [release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/21) for verification status.
 
 ## What you can do
 

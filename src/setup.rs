@@ -55,7 +55,6 @@ pub enum Action {
     Add,
     Remove(usize),
     Finish,
-    Copy,
 }
 pub struct Setup {
     pub step: usize,
@@ -199,11 +198,6 @@ impl App {
                 if i < w.additions.len() {
                     w.additions.remove(i);
                 }
-            }
-            Copy => {
-                self.store.create(&mut self.reference)?;
-                self.setup = None;
-                self.page = 0;
             }
             Finish if w.step == 3 => {
                 let next = w.apply(self.store.native.then_some(&self.reference.data))?;

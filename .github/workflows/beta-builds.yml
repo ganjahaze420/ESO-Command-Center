@@ -1,7 +1,7 @@
 name: Beta builds
 on:
   push:
-    branches: [beta-7, main]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -19,18 +19,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-24.04
-            platform: linux-amd64
-          - os: windows-latest
-            platform: windows-x64
-          - os: macos-15-intel
-            platform: macos-intel
-          - os: macos-15-intel
-            platform: macos-arm64
+        # Only the designated Beta 10 merge defers ARM. Normal CI still runs both Mac targets.
+        include: ${{ fromJSON((github.event_name == 'push' && github.event.before == '50a38e9d1a7d7c507de6dbe34e9577169573e77a' && startsWith(github.event.head_commit.message, 'Release Beta 10 for Linux, Windows and Intel Mac (#47)')) && '[{"os":"ubuntu-24.04","platform":"linux-amd64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-26-intel","platform":"macos-intel"}]' || '[{"os":"ubuntu-24.04","platform":"linux-amd64"},{"os":"windows-latest","platform":"windows-x64"},{"os":"macos-26-intel","platform":"macos-intel"},{"os":"macos-26","platform":"macos-arm64"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test publishing recovery offline
+        if: runner.os == 'Linux'
+        run: python3 packaging/test_publish.py
       - name: Linux dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libpulse-dev libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev libdbus-1-dev cups-client
@@ -42,24 +38,12 @@ jobs:
         shell: bash
         run: |
           rustup component add clippy
-          if [[ "${{ matrix.platform }}" == macos-arm64 ]]; then
-            rustup target add aarch64-apple-darwin
-            cargo clippy --locked --all-targets --target aarch64-apple-darwin -- -D clippy::correctness
-          else
-            cargo clippy --locked --all-targets -- -D clippy::correctness
-          fi
-      - name: Test
-        if: matrix.platform != 'macos-arm64'
+          cargo clippy --locked --all-targets -- -D clippy::correctness
+      - name: Test on the target architecture
         run: cargo test --locked
       - name: Release build
-        if: runner.os != 'Windows' && matrix.platform != 'macos-arm64'
+        if: runner.os != 'Windows'
         run: cargo build --release --locked
-      - name: Build Apple silicon preview on Intel macOS
-        if: matrix.platform == 'macos-arm64'
-        run: |
-          rustup target add aarch64-apple-darwin
-          cargo build --locked --release --target aarch64-apple-darwin
-          lipo target/aarch64-apple-darwin/release/eso-command-center-native -verify_arch arm64
       - name: Link the compass into the Windows executable
         if: runner.os == 'Windows'
         shell: pwsh
@@ -103,7 +87,7 @@ jobs:
           mkdir -p "dist" "ESO Command Center.app/Contents/MacOS" "ESO Command Center.app/Contents/Resources"
           binary=target/release/eso-command-center-native
           if [[ "${{ matrix.platform }}" == macos-arm64 ]]; then
-            binary=target/aarch64-apple-darwin/release/eso-command-center-native
+            lipo "$binary" -verify_arch arm64
           else
             lipo "$binary" -verify_arch x86_64
           fi
@@ -116,36 +100,36 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string eso-command-center-native' "$plist"
           /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$plist"
           /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string ${version%%-*}" "$plist"
-          /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 9' "$plist"
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 10' "$plist"
           bash packaging/macos-icon.sh "ESO Command Center.app/Contents/Resources/Compass.icns"
           /usr/libexec/PlistBuddy -c 'Add :CFBundleIconFile string Compass.icns' "$plist"
           ditto -c -k --keepParent "ESO Command Center.app" "dist/ESO-Command-Center-${{ matrix.platform }}-unsigned.zip"
           python3 packaging/check-icon.py "dist/ESO-Command-Center-${{ matrix.platform }}-unsigned.zip" "ESO Command Center.app/Contents/Resources/Compass.icns"
           cd dist
           shasum -a 256 *.zip > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ESO-Command-Center-${{ matrix.platform }}
           path: dist/
           if-no-files-found: error
 
   publish:
+    concurrency: publish-beta
     needs: [build, security]
     if: >-
       ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-       (github.event_name == 'push' &&
-        github.event.before == '24534bd5c59c46bce87df16411c6f7e8b2c0b029' &&
-        github.event.head_commit.message == 'Release ESO Command Center 1.0.0-beta.9')) &&
+       (github.event_name == 'push' && github.event.before == '50a38e9d1a7d7c507de6dbe34e9577169573e77a' && startsWith(github.event.head_commit.message, 'Release Beta 10 for Linux, Windows and Intel Mac (#47)'))) &&
       github.ref == 'refs/heads/main' && github.repository == 'ganjahaze420/ESO-Command-Center'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Sign, verify both source archives and publish the tested beta
         env:
+          BETA10_DEFER_ARM: ${{ github.event_name == 'push' }}
           GH_TOKEN: ${{ github.token }}
         run: python3 packaging/publish-beta.py

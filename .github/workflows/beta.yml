@@ -1,7 +1,7 @@
 name: Desktop beta
 on:
   push:
-    branches: [beta-7, main]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,13 +11,13 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
       - run: cargo test --locked
       - run: bash packaging/build-macos.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macOS
           path: dist/*.dmg

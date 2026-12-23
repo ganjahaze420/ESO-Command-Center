@@ -922,3 +922,42 @@ fn import_retains_text_without_unsupported_links() {
         assert!(!html.contains("href=") && !html.contains("ignored"));
     }
 }
+
+#[test]
+fn incomplete_html_needs_consent_and_preserves_readable_images() {
+    let mut e = fresh();
+    let folder = crate::test_support::temp_dir("partial-html");
+    let dest = folder.join("out.html");
+    fs::write(&dest, "existing").unwrap();
+    let mut doc = Doc::plain("\n\n");
+    for (atom, name) in doc.0.iter_mut().zip(["good", "missing", "broken"]) {
+        atom.end.as_mut().unwrap().image = name.into();
+    }
+    e.f = Frame::new(doc.clone());
+    store::atomic(&store::imgpath(&e.dir, "good"), crate::ICON).unwrap();
+    store::atomic(&store::imgpath(&e.dir, "broken"), b"bad").unwrap();
+    send(&mut e, Path(4, Some(dest.clone())));
+    assert_eq!(e.pending_html.as_ref().unwrap().2, 2);
+    send(&mut e, Ask(0));
+    assert!(e.pending_html.is_none());
+    assert_eq!(fs::read_to_string(&dest).unwrap(), "existing");
+    send(&mut e, Path(4, Some(dest.clone())));
+    send(&mut e, Confirm);
+    assert_eq!(
+        fs::read_to_string(&dest).unwrap().matches("<img ").count(),
+        1
+    );
+    assert!(e.status.contains("2 missing"));
+    assert_eq!(e.f.doc, doc);
+    for key in ["missing", "broken"] {
+        store::atomic(&store::imgpath(&e.dir, key), crate::ICON).unwrap();
+    }
+    send(&mut e, Path(4, Some(dest.clone())));
+    assert!(e.pending_html.is_none());
+    assert_eq!(
+        fs::read_to_string(dest).unwrap().matches("<img ").count(),
+        3
+    );
+    fs::remove_dir_all(folder).unwrap();
+    fs::remove_dir_all(e.dir).unwrap();
+}

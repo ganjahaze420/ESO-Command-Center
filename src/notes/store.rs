@@ -41,6 +41,7 @@ pub fn load(path: &Path) -> Res<Book> {
     }
     Ok(book)
 }
+#[cfg(test)]
 pub fn save(dir: &Path, book: &Book) -> Res<()> {
     let p = dir.join("notes.json");
     if p.exists() {
@@ -52,6 +53,7 @@ pub fn save(dir: &Path, book: &Book) -> Res<()> {
     }
     atomic(&p, &serde_json::to_vec(book).map_err(err)?)
 }
+#[cfg(test)]
 pub fn recover(dir: &Path) -> Res<Book> {
     let b = load(&dir.join("previous.json"))?;
     let p = dir.join("notes.json");

@@ -4,8 +4,10 @@ mod companion_view;
 mod craft_view;
 mod economy_view;
 mod journal_view;
+mod maintenance_view;
 mod player_view;
 mod preferences;
+mod privacy_view;
 mod task_view;
 use super::*;
 use iced::{
@@ -224,6 +226,12 @@ impl App {
         }
     }
     pub fn view(&self) -> El<'_> {
+        if self.maintenance.active() {
+            return self.maintenance_view();
+        }
+        if self.privacy.active() {
+            return self.privacy_view();
+        }
         let base = self.base_view();
         if let Some(at) = self.achievements.celebration {
             return iced::widget::stack![
@@ -254,7 +262,7 @@ impl App {
             }
             if let Some(t) = match i {
                 0 => Some("NAVIGATION"),
-                2 if !self.store.native => Some("PROTOTYPE PREVIEW"),
+                2 if !self.store.native => Some("SAMPLE DATA"),
                 13 => Some("APPLICATION"),
                 _ => None,
             } {
@@ -307,12 +315,9 @@ impl App {
         }
         let mut header = row![heading(PAGES[self.page].0)].align_y(Alignment::Center);
         if !self.store.native && !matches!(self.page, 1 | 13) {
-            let warning = if self.reference.origin == "Prototype starter records" {
-                "STARTER DATA   /   READ ONLY"
-            } else {
-                "PREVIEW   /   READ ONLY"
-            };
-            header = header.push(horizontal_space()).push(label(warning));
+            header = header
+                .push(horizontal_space())
+                .push(label("SAMPLE DATA   /   READ ONLY"));
         }
         let mut main = column![header].spacing(if self.compact() { 12 } else { 22 });
         if !self.error.is_empty() {
@@ -1223,7 +1228,11 @@ impl App {
         )
     }
     fn settings(&self) -> El<'_> {
-        if self.backups.prompt.is_some() || self.backups.pending.is_some() || self.backups.busy {
+        if self.backups.prompt.is_some()
+            || self.backups.pending.is_some()
+            || self.backups.busy
+            || self.backups.reviewing_history
+        {
             return self.backups_panel();
         }
         if let Some(d) = &self.prefs {
@@ -1243,16 +1252,6 @@ impl App {
             .style(crate::appearance::paint(SAGE))
         ]
         .spacing(14);
-        if !self.store.native {
-            panel = panel
-                .push(text(&self.reference.warning).style(crate::appearance::paint(MUTED)))
-                .push(
-                    button(crate::typography::button_text("Reload preview")).on_press(Msg::Refresh),
-                );
-            if !self.store.blocked && self.reference.origin != "Prototype starter records" {
-                panel=panel.push(text("Copy this save once to edit characters. The native copy stays separate. Later changes to the original will not sync. Attachment references are retained, but files stay in the original folder.")).push(button(crate::typography::button_text("Create native copy")).padding(10).on_press(Msg::CreateWorkspace))
-            }
-        }
         if !self.store.blocked && !self.store.native {
             panel = panel.push(
                 button(crate::typography::button_text(if self.store.native {
@@ -1280,6 +1279,7 @@ column![text("Replace the native workspace with the previous saved version? Your
         }
         column![
             self.preference_summary(),
+            self.privacy_controls(),
             self.workspace_controls(),
             self.backups_panel(),
             self.reset_controls(),
@@ -1314,7 +1314,8 @@ column![text("Replace the native workspace with the previous saved version? Your
                     )
                 ]
                 .spacing(10)
-            )
+            ),
+            self.maintenance_controls()
         ]
         .spacing(16)
         .into()
@@ -1325,7 +1326,6 @@ impl App {
         use iced::widget::pick_list;
         use setup::{Action::*, DAYS, ZONES};
         let native = self.store.native;
-        let source = !native && self.reference.origin != "Prototype starter records";
         let opt = |i: usize, mut choices: Vec<String>| {
             if !choices.contains(&w.options[i]) {
                 choices.push(w.options[i].clone())
@@ -1390,14 +1390,7 @@ impl App {
                         body = body.push(text(&self.backups.status).style(appearance::paint(GOLD)))
                     }
                     body = body.push(iced::widget::horizontal_rule(1));
-                    if source {
-                        body=body.push(text("Use your existing records").size(22).style(crate::appearance::paint(SAGE))).push(text(&self.reference.origin).size(14)).push("Copy your current save once and go straight to the dashboard. Attachments stay in the original folder. Later changes do not sync.").push(button(crate::typography::button_text("Copy save and finish")).on_press(Msg::Setup(Copy))).push(iced::widget::horizontal_rule(1))
-                    } else if !self.reference.warning.is_empty() {
-                        body = body.push(
-                            text(&self.reference.warning).style(crate::appearance::paint(MUTED)),
-                        )
-                    }
-                    body=body.push(text("Start a new workspace").size(22).style(crate::appearance::paint(SAGE))).push("Begin with the eight companions and an empty task list. Your existing files stay untouched. Skip setup to keep browsing the read-only preview.")
+                    body=body.push(text("Start a new workspace").size(22).style(crate::appearance::paint(SAGE))).push("Begin with the eight companions and an empty task list. Your existing files stay untouched. Skip setup to browse sample data.")
                 }
             }
             1 => {
@@ -1527,14 +1520,6 @@ impl App {
                         "{}   {}   {}",
                         f.values[0], f.values[1], f.values[2]
                     )))
-                }
-                if source {
-                    body = body.push(
-                        text(
-                            "This starts fresh. To use the original save instead, go back to Welcome.",
-                        )
-                        .style(crate::appearance::paint(GOLD)),
-                    )
                 }
             }
         }

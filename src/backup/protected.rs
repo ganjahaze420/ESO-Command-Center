@@ -3,7 +3,7 @@ use super::{err, Result, MB};
 use aes_gcm::{aead::AeadInPlace, Aes256Gcm, KeyInit, Nonce, Tag};
 use argon2::{Algorithm, Argon2, Params, Version};
 use zeroize::Zeroizing;
-const MAGIC: &[u8; 8] = b"ECCBAK01";
+pub(super) const MAGIC: &[u8; 8] = b"ECCBAK01";
 const HEADER: usize = 8 + 16 + 12;
 const MAX: usize = 530 * MB;
 const ERROR: &str = "Incorrect password or damaged backup.";

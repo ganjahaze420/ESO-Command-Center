@@ -2,6 +2,8 @@
 
 Beta 9 is available to everyone. You can try a single feature or follow the short checklist below. Feedback is optional.
 
+For Beta 10 development builds, use the [storage and testing guide](Beta-10-testing.md). The download instructions below apply to the published Beta 9 release.
+
 ## Choose your download
 
 Open [Beta 9 on GitHub](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.9) and expand **Assets**, or choose a download below. The two automatically generated source archives are for developers.

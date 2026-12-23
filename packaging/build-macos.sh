@@ -31,7 +31,7 @@ cat >"$app/Contents/Info.plist" <<PLIST
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Compass</string>
 <key>CFBundleShortVersionString</key><string>${version%%-*}</string>
-<key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER:-9}</string>
+<key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER:-10}</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

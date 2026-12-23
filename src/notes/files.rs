@@ -104,6 +104,20 @@ pub(crate) fn copy_file(dir: &FilePath, p: &FilePath) -> Result<serde_json::Valu
         json!({"id":key,"name":p.file_name().unwrap_or_default().to_string_lossy(),"nativeFile":true,"size":data.len(),"createdAt":chrono::Utc::now().to_rfc3339(),"caption":""}),
     )
 }
+// Shared backup files are always addressed by their verified content digest.
+pub(crate) fn blob_id(key: &str) -> Result<&str, String> {
+    if key.len() == 65
+        && key.starts_with('b')
+        && key
+            .bytes()
+            .skip(1)
+            .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
+    {
+        Ok(key)
+    } else {
+        Err("Invalid attachment storage identifier".into())
+    }
+}
 pub(crate) fn attachment_path(
     dir_base: &FilePath,
     a: &serde_json::Value,
@@ -111,6 +125,11 @@ pub(crate) fn attachment_path(
     section: &str,
 ) -> Result<PathBuf, String> {
     let key = id(a["id"].as_str().unwrap_or(""))?;
+    let key = if a["nativeFile"] == true && a.get("nativeBlob").is_some() {
+        blob_id(a["nativeBlob"].as_str().unwrap_or(""))?
+    } else {
+        key
+    };
     let ext = extension(FilePath::new(a["name"].as_str().unwrap_or("")))?;
     let mut dir;
     let parts;

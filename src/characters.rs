@@ -106,6 +106,9 @@ pub fn removal(data: &Value, id: &str) -> Result<Removal> {
             c["activeBuildId"] = json!("")
         }
     }
+    if next["settings"]["nativeTaskCharacter"] == id {
+        next["settings"]["nativeTaskCharacter"] = json!("");
+    }
     let mut counts = [0usize; 4];
     let mut attachments = 0;
     for (i, key) in ["playerBuilds", "playerTests", "items", "research"]
