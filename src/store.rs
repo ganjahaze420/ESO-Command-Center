@@ -122,9 +122,11 @@ fn read(p: &Path) -> Result<Value> {
     checked(&bounded(p, WORK_LIMIT * 2).map_err(err)?)
 }
 pub(crate) fn atomic(p: &Path, bytes: &[u8]) -> Result<()> {
+    atomic_using(p, |f| f.write_all(bytes))
+}
+fn atomic_using(p: &Path, write: impl FnOnce(&mut File) -> std::io::Result<()>) -> Result<()> {
     let (tmp, mut f) = crate::data::temporary(p).map_err(err)?;
-    let result = f
-        .write_all(bytes)
+    let result = write(&mut f)
         .and_then(|_| f.sync_all())
         .and_then(|_| crate::platform::publish(&tmp, p, true));
     if result.is_err() {
@@ -365,4 +367,23 @@ impl Store {
         self.activate(r, v);
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[test]
+fn partial_write_preserves_original() {
+    let dir = crate::test_support::temp_dir("ecc-full");
+    let path = dir.join("workspace-v1.json");
+    let original = crate::setup::fresh();
+    let bytes = serde_json::to_vec(&original).unwrap();
+    atomic(&path, &bytes).unwrap();
+    let failure = atomic_using(&path, |file| {
+        file.write_all(b"{")?;
+        Err(std::io::ErrorKind::StorageFull.into())
+    });
+    assert!(failure.is_err());
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    assert_eq!(read(&path).unwrap(), original);
+    fs::remove_dir_all(dir).unwrap();
 }

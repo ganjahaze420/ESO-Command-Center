@@ -37,3 +37,7 @@ Close older versions first. The new maintenance lock coordinates updated instanc
 - **Reset workspace** changes the workspace. **Clear recovery history** removes specific recovery copies. Neither is a complete uninstall or data wipe.
 - **Danger Zone → Delete all application data** removes the current user's managed workspace, checklist, setup, preferences, media, histories, rescue copies and recognized temporary files. Keep an exported backup outside storage. Try an incorrect phrase and cancel both confirmation steps. Then type `DELETE`, continue and confirm permanent deletion. The app closes and setup appears at next launch. If interrupted, reopen and confirm again to finish.
 - Uninstalling the app alone can leave local data behind. Deletion leaves the program, unrelated files, external originals and exported documents in place. Empty directories and coordination locks may remain. This is ordinary file removal and cannot guarantee forensic erasure.
+
+## Long-term recovery tests (#43)
+
+Run `cargo test --locked` for the 1,095-day reset simulation, 120 tasks, ledger history, duplicate attachment bytes, wrong password, import recovery and simulated disk-full write. Run `cargo test --locked decade_at_task_limit -- --ignored` for the 3,653-day case with 5,000 tasks. Both use synthetic workspaces and advance a simulated clock before populating the full ledger and task list. No real disk is filled. Record the platform, result, elapsed time and peak memory when available.

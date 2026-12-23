@@ -1917,4 +1917,71 @@ mod tests {
     fn duplicate_attachment_protected_round_trip() {
         check_shared_round_trip(Some("local synthetic backup"))
     }
+
+    fn years_of_use(days: i64, tasks: usize) {
+        let src = Temp::new();
+        let dst = Temp::new();
+        let now = "2022-01-01T16:00:00Z".parse::<chrono::DateTime<chrono::Utc>>().unwrap();
+        let mut v = shared_sample(&src.0);
+        v["settings"] = json!({"timeZone":"America/New_York","autoReset":true,"nativeTaskCharacter":"hero"});
+        v["characters"] = json!([{"id":"hero","name":"Fictional Hero","activeBuildId":"build"}]);
+        v["playerBuilds"] = json!([{"id":"build","characterId":"hero","name":"Trial build"}]);
+        v["playerTests"][0]["playerBuildId"] = json!("build");
+        v["startingBalances"] = json!({"carried":100,"bank":250});
+        v["items"] = json!([{"type":"daily","id":"daily","completed":true},{"type":"weekly","id":"weekly","completed":true}]);
+        v = crate::cycles::advance(&v, now, true).unwrap().unwrap().0;
+        let mut weeks = 0;
+        for day in 1..=days {
+            v["items"][0]["completed"] = json!(true);
+            let (next, reset) = crate::cycles::advance(&v, now + chrono::Duration::days(day), false)
+                .unwrap().unwrap();
+            assert!(reset[0] && next["items"][0]["completed"] == false);
+            weeks += i64::from(reset[1]);
+            v = next;
+        }
+        assert!((weeks - days / 7).abs() <= 1);
+        for i in 2..tasks {
+            v["items"].as_array_mut().unwrap().push(json!({"id":format!("goal_{i}"),"type":"goal","title":"Synthetic goal","characterId":"hero"}));
+        }
+        v["transactions"] = Value::Array((0..days).map(|i|json!({"id":format!("t{i}"),"kind":"income","account":"carried","amount":10,"date":(now+chrono::Duration::days(i)).to_rfc3339()})).collect());
+        let (mut src_store, mut saved) = start(&src.0);
+        src_store.commit(&mut saved, v.clone()).unwrap();
+        let reopened = checked(&fs::read(src_store.path).unwrap()).unwrap();
+        assert_eq!(v, reopened);
+        let zip = dst.0.join("original.zip");
+        fs::write(&zip, old_shared_archive(&src.0, reopened.clone())).unwrap();
+        let legacy = prepare(&zip, false).unwrap();
+        let path = dst.0.join("years.eccbackup");
+        let pass = Some("synthetic profile only");
+        export_full(&src.0, &path, reopened, Some(&Planner::default()), pass).unwrap();
+        let (store, old) = start(&dst.0);
+        let before = fs::read(&store.path).unwrap();
+        assert!(prepare_inner(&path, false, Some("wrong")).is_err());
+        assert_eq!(fs::read(&store.path).unwrap(), before);
+        let prepared = prepare_inner(&path, false, pass).unwrap();
+        assert_eq!(prepared.data, legacy.data);
+        install(&store, &old.data, &Planner::default(), &prepared).unwrap();
+        let restored = checked(&fs::read(&store.path).unwrap()).unwrap();
+        for field in ["characters", "playerBuilds", "transactions", "items"] {
+            assert_eq!(restored[field], v[field])
+        }
+        assert_eq!(restored["settings"]["nativeTaskCharacter"], "hero");
+        assert_eq!(restored["playerTests"][0]["playerBuildId"], "build");
+        assert_eq!(crate::economy::balances(&restored).total(), Some(350 + 10 * i128::from(days)));
+        for (group, base, _) in SOURCES {
+            for item in restored[group][0]["attachments"].as_array().unwrap() {
+                let p = files::attachment_path(&dst.0.join(base), item, None, "").unwrap();
+                assert_eq!(fs::read(p).unwrap(), if group == "notes" { &b"guide"[..] } else { &b"damage"[..] });
+            }
+        }
+    }
+    #[test]
+    fn multi_year_recovery() {
+        years_of_use(3 * 365, 120)
+    }
+    #[test]
+    #[ignore = "larger pre-release fixture"]
+    fn decade_at_task_limit() {
+        years_of_use(3653, 5000)
+    }
 }
