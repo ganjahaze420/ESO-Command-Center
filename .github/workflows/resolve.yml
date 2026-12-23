@@ -1,20 +1,70 @@
-name: Resolve Beta 11 dependency subset
+name: Verify Beta 10 upgrade and combined navigation
 on:
   push:
     branches: [beta11/resolve-lock-48]
 permissions:
   contents: read
 jobs:
-  resolve:
+  compatibility:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - run: |
-          cargo update -p libc --precise 0.2.192
-          cargo metadata --locked --format-version 1 --no-deps >/dev/null
-          sha256sum Cargo.lock
-          echo BEGIN_LOCK
-          cat Cargo.lock
-          echo END_LOCK
+      - run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libpulse-dev libxkbcommon-dev libwayland-dev libudev-dev libasound2-dev libdbus-1-dev cups-client
+      - name: Generate synthetic protected backup and app lock with released Beta 10
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          mkdir "$RUNNER_TEMP/old"
+          git archive c5289a9f57474d55d5d2fd922c71b5382728b59e | tar -x -C "$RUNNER_TEMP/old"
+          cd "$RUNNER_TEMP/old"
+          python3 - <<'PY'
+          from pathlib import Path
+          for f, marker, src, name in [
+              ("src/backup/tests.rs", 'assert!(raw.starts_with(b"ECCBAK01"));', '&path', 'fixture.eccbackup'),
+              ("src/privacy.rs", 'assert!(!original.contains(first));', 'dir.join(FILE)', 'fixture.phc')]:
+              p = Path(f)
+              s = p.read_text()
+              assert s.count(marker)==1
+              p.write_text(s.replace(marker, marker+' fs::copy('+src+', std::path::Path::new(&std::env::var("RUNNER_TEMP").unwrap()).join("'+name+'")).unwrap();'))
+          PY
+          cargo test --locked protected_round_trip_and_rejections
+          cargo test --locked opt_in_change_and_disable
+          test -s "$RUNNER_TEMP/fixture.eccbackup"
+          test -s "$RUNNER_TEMP/fixture.phc"
+      - name: Restore old fixtures and render navigation with both PRs
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          git restore --source=81b3fe11ba6b4a06911f9e6f9613e890011c89ef -- src
+          git restore --source=26a6082e67936ec175f9fe2b5f97cc8396845282 -- Cargo.toml Cargo.lock
+          cat >> src/backup/tests.rs <<'RS'
+
+          #[test]
+          fn upgrade_from_beta_ten() {
+              let dst = Temp::new();
+              let path = std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("fixture.eccbackup");
+              let pending = prepare_inner(&path, false, Some("a very long passphrase ✨")).unwrap();
+              assert_eq!(pending.media.len(), 3);
+              let (store, r) = start(&dst.0);
+              install(&store, &r.data, &Planner::default(), &pending).unwrap();
+              assert_eq!(Planner::load(&dst.0.join(PLAN)).unwrap().tasks[0].title, "personal entry");
+          }
+          RS
+          cat >> src/privacy.rs <<'RS'
+
+          #[test]
+          fn verify_old_app_lock() {
+              let dir = crate::test_support::temp_dir("beta-ten");
+              let path = std::path::PathBuf::from(std::env::var("RUNNER_TEMP").unwrap()).join("fixture.phc");
+              fs::copy(path, dir.join(FILE)).unwrap();
+              assert!(verify(&dir, "wrong").is_err());
+              verify(&dir, "test phrase first").unwrap();
+              fs::remove_dir_all(dir).unwrap();
+          }
+          RS
+          sed -i '/(900, 660, 13),/a\                (900, 660, 0), (1440, 900, 0),' src/appearance.rs
+          cargo test --locked upgrade_from_beta_ten
+          cargo test --locked verify_old_app_lock
+          cargo test --locked appearance::tests::screens
+          cargo test --locked every_destination_has_a_distinct_visible_icon
