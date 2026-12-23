@@ -1,6 +1,6 @@
 use super::*;
 use crate::appearance::{Action::*, Draft, SCHEMES};
-use iced::widget::{column, pick_list};
+use iced::widget::column;
 use Msg::Pref as P;
 fn swatches(s: &'static appearance::Scheme) -> El<'static> {
     let mut r = iced::widget::Row::new().spacing(4);
@@ -75,7 +75,7 @@ fn title(s: &'static str) -> iced::widget::Text<'static> {
 fn opt(index: usize, name: &'static str, choices: Vec<String>, value: &str) -> El<'static> {
     column![
         label(name),
-        pick_list(choices, Some(value.to_owned()), move |x| P(Set(index, x)))
+        crate::keys::picker(choices, Some(value.to_owned()), move |x| P(Set(index, x)))
             .width(Fill)
             .padding(9)
     ]
@@ -165,7 +165,7 @@ impl App {
                     .on_press(P(Defaults)),
             );
         let slider = |caption: &'static str, value:u8, min:u8, max:u8, change:fn(u8)->appearance::Action| {
-            row![crate::typography::label(caption).width(170), iced::widget::slider(min..=max,value,move |v| P(change(v))).step(5u8).width(Fill),
+            row![crate::typography::label(caption).width(170), crate::keys::level(min,max,value,move |v| P(change(v))),
                 crate::typography::label(format!("{value}%")).width(62)].align_y(Alignment::Center).spacing(8)
         };
         appearance=appearance
@@ -192,7 +192,7 @@ impl App {
         }
         let zone = column![
             label("Time zone"),
-            pick_list(zones, Some(setup::Zone(&opts[1])), |x| P(Set(
+            crate::keys::picker(zones, Some(setup::Zone(&opts[1])), |x| P(Set(
                 1,
                 x.0.to_owned()
             )))
@@ -244,7 +244,7 @@ impl App {
             toggle(1, "Enable sound"),
             row![
                 label("Volume"),
-                iced::widget::slider(0u8..=100, d.volume, |v| P(Volume(v))).width(Fill),
+                crate::keys::level(0,100,d.volume,|v|P(Volume(v))),
                 crate::typography::label(format!("{}%", d.volume)).width(54)
             ]
             .align_y(Alignment::Center)

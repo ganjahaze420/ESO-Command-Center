@@ -717,6 +717,7 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                         Grid(crate::notes::model::Grid::Row)
                     }
                     Key::Named(Named::Enter) => Insert("\n".into()),
+                    Key::Named(Named::Tab) if shift || jump => return ignored,
                     Key::Named(Named::Tab) => Insert("\t".into()),
                     Key::Named(Named::Backspace) if jump => DeleteWord(true),
                     Key::Named(Named::Delete) if jump => DeleteWord(false),

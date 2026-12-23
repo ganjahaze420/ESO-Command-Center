@@ -932,7 +932,7 @@ impl Editor {
                         row![
                             text(*name).width(180),
                             text(format!("{} +", command_label())),
-                            pick_list(
+                            crate::keys::picker(
                                 KEYS.map(String::from),
                                 Some(self.key(i).to_owned()),
                                 move |k| Extra(Bind(i, k))

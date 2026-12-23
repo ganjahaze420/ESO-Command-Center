@@ -1,7 +1,7 @@
 use super::*;
 use crate::companions::{Action::*, *};
 use iced::widget::column;
-use iced::widget::{horizontal_rule, pick_list, Row};
+use iced::widget::{horizontal_rule, Row};
 use Msg::Companion as C;
 const GAP: f32 = 14.;
 fn grid(width: f32) -> (usize, f32) {
@@ -107,7 +107,7 @@ fn dropdown<'a>(v: &str, options: &[&str], handler: impl Fn(String) -> Action + 
     if !opts.iter().any(|x| x == v) {
         opts.push(v.to_string())
     }
-    pick_list(opts, Some(v.to_string()), move |x| C(handler(x)))
+    crate::keys::picker(opts, Some(v.to_string()), move |x| C(handler(x)))
         .width(Fill)
         .text_size(14)
         .padding(8)
@@ -998,7 +998,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
             &data["companions"][i]["builds"][j]
         };
         let pick = |side: usize, n: usize| {
-            pick_list(names.clone(), Some(names[n].clone()), move |s: String| {
+            crate::keys::picker(names.clone(), Some(names[n].clone()), move |s: String| {
                 C(Pick(
                     side,
                     s.split('.')

@@ -1049,7 +1049,6 @@ impl App {
         list.push(crate::typography::label("These tasks stay here until you remove them. Daily and weekly resets do not apply.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED))).into()
     }
     fn characters(&self) -> El<'_> {
-        use iced::widget::pick_list;
         if let Some(r) = &self.removal {
             return card(
                 column![
@@ -1088,7 +1087,7 @@ impl App {
                 } else {
                     f.values[i].clone()
                 };
-                pick_list(list, Some(sel), move |s| {
+                crate::keys::picker(list, Some(sel), move |s| {
                     Msg::Field(i, if s == "Unassigned" { String::new() } else { s })
                 })
                 .width(Fill)
@@ -1367,14 +1366,13 @@ column![crate::typography::label("Replace the native workspace with the previous
 }
 impl App {
     fn setup_view<'a>(&'a self, w: &'a setup::Setup) -> El<'a> {
-        use iced::widget::pick_list;
         use setup::{Action::*, DAYS, ZONES};
         let native = self.store.native;
         let opt = |i: usize, mut choices: Vec<String>| {
             if !choices.contains(&w.options[i]) {
                 choices.push(w.options[i].clone())
             }
-            pick_list(choices, Some(w.options[i].clone()), move |s| {
+            crate::keys::picker(choices, Some(w.options[i].clone()), move |s| {
                 Msg::Setup(Set(i, s))
             })
             .width(Fill)
@@ -1443,7 +1441,7 @@ impl App {
                 if !zones.contains(&selected) {
                     zones.push(selected)
                 }
-                let zone_picker = pick_list(zones, Some(selected), |zone| {
+                let zone_picker = crate::keys::picker(zones, Some(selected), |zone| {
                     Msg::Setup(Set(1, zone.0.to_owned()))
                 })
                 .width(Fill)

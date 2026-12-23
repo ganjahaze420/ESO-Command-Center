@@ -1,7 +1,7 @@
 use super::*;
 use crate::companions::rows;
 use crate::economy::{Action::*, *};
-use iced::widget::{column, pick_list, progress_bar};
+use iced::widget::{column, progress_bar};
 use Msg::Economy as E;
 const GREEN: Color = iced::color!(0x9ad19a);
 const RED: Color = iced::color!(0xf09d96);
@@ -117,7 +117,7 @@ fn field(k: &'static str, l: &'static str, s: &str) -> El<'static> {
 fn menu(k: &'static str, l: &'static str, opts: Vec<String>, x: &str) -> El<'static> {
     column![
         label(l),
-        pick_list(opts, Some(x.to_owned()), move |x| E(Field(k, x)))
+        crate::keys::picker(opts, Some(x.to_owned()), move |x| E(Field(k, x)))
             .padding(10)
             .width(Fill)
     ]
@@ -368,7 +368,7 @@ impl App {
  form=form.push(menu("kind","Transaction type",options(&KINDS[1..]),if f.mode=="transfer"{"Transfer"}else{name}))}
  let transfer=f.mode=="transfer";let k=if transfer{"fromAccount"}else{"account"};
  let direction=if transfer{["Carried to Bank","Bank to Carried"]}else{["Carried","Bank"]};
- let choice=pick_list(direction,Some(direction[(x[k]=="bank")as usize]),move|a|E(Field(k,if a==direction[0]{"carried"}else{"bank"}.into()))).width(Fill).padding(10);
+ let choice=crate::keys::picker(direction,Some(direction[(x[k]=="bank")as usize]),move|a|E(Field(k,if a==direction[0]{"carried"}else{"bank"}.into()))).width(Fill).padding(10);
  form=form.push(row![input("amount","Gold amount"),column![label(if transfer{"Direction"}else{"Account"}),choice].width(Fill).spacing(6)].spacing(14))
  .push(row![menu("category","Category",categories(d),category(x)),input("date","Date & time   ·   YYYY-MM-DD HH:MM")].spacing(14))
  .push(input("description","Description  ·  optional"))

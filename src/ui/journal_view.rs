@@ -2,7 +2,7 @@ use super::*;
 use crate::journal::{Action::*, *};
 use crate::notes::files::Preview;
 use iced::widget::column;
-use iced::widget::{pick_list, text_editor};
+use iced::widget::text_editor;
 use Msg::Journal as j;
 fn btn(t: &'static str, a: Action) -> El<'static> {
     crate::keys::button(crate::typography::button_text(t))
@@ -54,7 +54,7 @@ fn form(d: &Value, g: &'static str, k: &'static str, l: &str) -> El<'static> {
         let selected = if current.is_empty() { "—" } else { current }.to_owned();
         return column![
             cap(l),
-            pick_list(list, Some(selected), move |x| j(Set(
+            crate::keys::picker(list, Some(selected), move |x| j(Set(
                 g,
                 k,
                 if x == "—" { String::new() } else { x }
@@ -132,7 +132,7 @@ fn choose(
         .unwrap_or(Choice(id, "Historical selection".into()));
     column![
         cap(label),
-        pick_list(list, Some(current), move |x| j(Set("", k, x.0)))
+        crate::keys::picker(list, Some(current), move |x| j(Set("", k, x.0)))
             .width(Fill)
             .padding(10)
     ]
@@ -370,7 +370,7 @@ impl App {
                         text_input("Search tests, builds, measurements or notes…", &st.query)
                             .on_input(|x| j(Search(x)))
                             .padding(10),
-                        pick_list(["All tests", "Player", "Companion"], Some(filter), |x| j(
+                        crate::keys::picker(["All tests", "Player", "Companion"], Some(filter), |x| j(
                             Filter(x.into())
                         ))
                         .width(162)
@@ -421,7 +421,7 @@ impl App {
                     row![info, btn("View test", Open(c, i))]
                         .spacing(14)
                         .align_y(Alignment::Center),
-                ),8,val(&t["id"]),c))
+                ),8,&val(&t["id"]),c))
             }
             return body.into();
         }

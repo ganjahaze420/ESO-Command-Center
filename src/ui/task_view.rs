@@ -4,7 +4,7 @@ use crate::{
     cycles,
     tasks::{Action::*, *},
 };
-use iced::widget::{column, horizontal_rule, pick_list, progress_bar, Row};
+use iced::widget::{column, horizontal_rule, progress_bar, Row};
 use Msg::Tracker as T;
 fn btn(t: &'static str, a: Action) -> El<'static> {
     crate::keys::button(crate::typography::button_text(t).size(crate::typography::px(15)))
@@ -50,7 +50,7 @@ fn picker(
         opts.push(OptionLabel(key.into(), key.into()))
     }
     let current = opts.iter().find(|v| v.0 == key).cloned();
-    pick_list(opts, current, move |v| T(action(v.0)))
+    crate::keys::picker(opts, current, move |v| T(action(v.0)))
         .padding(9)
         .width(Fill)
         .text_size(14)

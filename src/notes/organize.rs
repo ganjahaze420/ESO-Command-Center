@@ -153,7 +153,7 @@ impl Editor {
                     )))
                     .push("Move to")
                     .push(
-                        pick_list(
+                        crate::keys::picker(
                             self.locations(),
                             Some(Location(self.extra.destination.clone())),
                             |v| Extra(A::Destination(v.0)),

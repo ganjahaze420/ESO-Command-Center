@@ -11,7 +11,7 @@ mod paper;
 pub(crate) mod store;
 use iced::{
     widget::{
-        button, column, container, horizontal_space, pick_list, row, scrollable, text, text_input,
+        button, column, container, horizontal_space, row, scrollable, text, text_input,
     },
     Alignment, Color, Element, Fill, Task,
 };
@@ -1219,7 +1219,7 @@ impl Editor {
                 ]
                 .align_y(Alignment::Center),
                 input("Search notes and tags", &self.query, 3),
-                pick_list(
+                crate::keys::picker(
                     cats,
                     Some(
                         self.extra
@@ -1235,19 +1235,19 @@ impl Editor {
                 )
                 .width(Fill)
                 .padding(7),
-                pick_list(locations, Some(Browse(self.extra.folder.clone())), |b| {
+                crate::keys::picker(locations, Some(Browse(self.extra.folder.clone())), |b| {
                     Extra(extra::Action::Folder(b.0))
                 })
                 .width(Fill)
                 .padding(7),
-                pick_list(
+                crate::keys::picker(
                     ["Active", "Pinned", "Archived", "All notes"].map(String::from),
                     Some(self.filter.clone()),
                     Filter
                 )
                 .width(Fill)
                 .padding(7),
-                pick_list(
+                crate::keys::picker(
                     ["Manual", "Recent", "Title", "Category"].map(String::from),
                     Some(self.sort.clone()),
                     Sort
@@ -1284,7 +1284,7 @@ impl Editor {
             .align_y(Alignment::Center),
             row![
                 tag("Category"),
-                pick_list(
+                crate::keys::picker(
                     categories,
                     Some(Choice::Name(n.category.clone())),
                     |c| match c {
@@ -1321,7 +1321,7 @@ impl Editor {
             )
         } else {
             let picker = |items: &'static [&'static str], current: u8, k: u8| {
-                pick_list(items, Some(items[current as usize]), move |s| {
+                crate::keys::picker(items, Some(items[current as usize]), move |s| {
                     let i = items.iter().position(|x| *x == s).unwrap() as u8;
                     Fmt(match k {
                         0 => Format::Font(i),
@@ -1410,7 +1410,7 @@ impl Editor {
             page = page.push(
                 row![
                     tag("IMAGE"),
-                    pick_list(
+                    crate::keys::picker(
                         widths,
                         Some(widths[(block.image_width / 25).min(4) as usize]),
                         move |x| Fmt(Format::ImageWidth(

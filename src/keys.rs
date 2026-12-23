@@ -17,10 +17,11 @@ pub(crate) struct Control<W,M>{
     widget:W,
     action:Option<M>,
     checked:bool,
+    arrows:Option<Box<(M,M)>>,
 }
 pub(crate) type KeyButton<'a,M>=Control<Button<'a,M>,M>;
 pub(crate) fn button<'a,M:Clone+'a>(body:impl Into<Element<'a,M>>)->KeyButton<'a,M>{
-    Control{widget:btn(body),action:None,checked:false}
+    Control{widget:btn(body),action:None,arrows:None,checked:false}
 }
 impl<'a,M:Clone+'a> Control<Button<'a,M>,M>{
     pub fn on_press(self,m:M)->Self{self.on_press_maybe(Some(m))}
@@ -37,7 +38,7 @@ impl<'a,M:Clone+'a> Control<Button<'a,M>,M>{
     }
 }
 pub(crate) fn checkbox<'a,M:Clone+'a>(name:impl Into<String>,checked:bool)->Control<Checkbox<'a,M>,M>{
-    Control{widget:iced::widget::checkbox(name,checked).text_size(crate::typography::px(16)),action:None,checked}
+    Control{widget:iced::widget::checkbox(name,checked).text_size(crate::typography::px(16)),action:None,arrows:None,checked}
 }
 impl<'a,M:Clone+'a> Control<Checkbox<'a,M>,M>{
     pub fn on_toggle(mut self,f:impl Fn(bool)->M+'a)->Self{
@@ -56,21 +57,34 @@ impl<M:Clone,W:Widget<M,Theme,Renderer>> Widget<M,Theme,Renderer> for Control<W,
     fn state(&self)->tree::State{tree::State::new(Focus::default())}
     fn children(&self)->Vec<Tree>{vec![Tree::new(&self.widget as &dyn Widget<M,Theme,Renderer>)]}
     fn diff(&self,t:&mut Tree){
+        if t.children[0].tag!=self.widget.tag(){t.state.downcast_mut::<Focus>().0=false}
         t.children[0].diff(&self.widget as &dyn Widget<M,Theme,Renderer>);
-        if self.action.is_none(){t.state.downcast_mut::<Focus>().0=false}
+        if self.action.is_none() && self.arrows.is_none(){t.state.downcast_mut::<Focus>().0=false}
     }
     fn size(&self)->Size<Length>{self.widget.size()}
     fn layout(&self,t:&mut Tree,r:&Renderer,l:&layout::Limits)->layout::Node{
         self.widget.layout(&mut t.children[0],r,l)
     }
     fn operate(&self,t:&mut Tree,l:Layout<'_>,r:&Renderer,op:&mut dyn Operation){
-        if self.action.is_some(){op.focusable(t.state.downcast_mut::<Focus>(),None)}
+        if self.action.is_some() || self.arrows.is_some(){
+            op.container(None,l.bounds(),&mut |op|op.focusable(t.state.downcast_mut::<Focus>(),None))
+        }
         self.widget.operate(&mut t.children[0],l,r,op);
     }
     fn on_event(&mut self,t:&mut Tree,e:Event,l:Layout<'_>,c:mouse::Cursor,r:&Renderer,clip:&mut dyn Clipboard,shell:&mut Shell<'_,M>,v:&Rectangle)->event::Status{
         let f=t.state.downcast_mut::<Focus>();
         if matches!(&e,Event::Mouse(mouse::Event::ButtonPressed(_))){f.0=false}
         if f.0 {
+            if let (Some(pair),Event::Keyboard(KeyEvent::KeyPressed{key:Key::Named(key),modifiers,..}))=(&self.arrows,&e){
+                if modifiers.is_empty(){
+                    let action=match key {
+                        Named::ArrowUp|Named::ArrowLeft=>Some(&pair.0),
+                        Named::ArrowDown|Named::ArrowRight=>Some(&pair.1),
+                        _=>None,
+                    };
+                    if let Some(m)=action{shell.publish(m.clone());return event::Status::Captured}
+                }
+            }
             if let Event::Keyboard(KeyEvent::KeyPressed{key:Key::Named(Named::Enter|Named::Space),modifiers,..})=&e{
                 if modifiers.is_empty(){
                     if let Some(m)=self.action.clone(){
@@ -88,6 +102,9 @@ impl<M:Clone,W:Widget<M,Theme,Renderer>> Widget<M,Theme,Renderer> for Control<W,
         if t.state.downcast_ref::<Focus>().0{
             r.fill_quad(renderer::Quad{bounds:l.bounds().expand(2.),border:Border{width:2.,radius:3.into(),color:theme.palette().text},..Default::default()},iced::Color::TRANSPARENT);
         }
+    }
+    fn overlay<'b>(&'b mut self,t:&'b mut Tree,l:Layout<'_>,r:&Renderer,v:iced::Vector)->Option<iced::advanced::overlay::Element<'b,M,Theme,Renderer>>{
+        self.widget.overlay(&mut t.children[0],l,r,v)
     }
     fn mouse_interaction(&self,t:&Tree,l:Layout<'_>,c:mouse::Cursor,v:&Rectangle,r:&Renderer)->mouse::Interaction{
         self.widget.mouse_interaction(&t.children[0],l,c,v,r)
@@ -130,4 +147,30 @@ impl Widget<crate::Msg,Theme,Renderer> for Slot<'_>{
     fn overlay<'b>(&'b mut self,t:&'b mut Tree,l:Layout<'_>,r:&Renderer,v:iced::Vector)->Option<iced::advanced::overlay::Element<'b,crate::Msg,Theme,Renderer>>{
         self.body.as_widget_mut().overlay(&mut t.children[self.index],l,r,v)
     }
+}
+
+use iced::widget::PickList;
+use std::borrow::Borrow;
+pub(crate) fn picker<'a,T,L,M>(options:L,selected:Option<T>,choose:impl Fn(T)->M+'a)->Control<PickList<'a,T,L,T,M>,M>
+where T:Clone+ToString+PartialEq+'a,L:Borrow<[T]>+'a,M:Clone+'a{
+    let list=options.borrow();
+    let at=list.iter().position(|t|Some(t)==selected.as_ref());
+    let n=list.len();
+    let arrows=(n>0).then(||{
+        let previous=at.map_or(n-1,|i|(i+n-1)%n);
+        let next=at.map_or(0,|i|(i+1)%n);
+        Box::new((choose(list[previous].clone()),choose(list[next].clone())))
+    });
+    Control{widget:PickList::new(options,selected,choose).text_size(crate::typography::px(16)),checked:false,arrows,action:None}
+}
+impl<'a,T,L,M> Control<PickList<'a,T,L,T,M>,M>
+where T:Clone+ToString+PartialEq+'a,L:Borrow<[T]>+'a,M:Clone+'a{
+    pub fn padding(mut self,p:impl Into<Padding>)->Self{self.widget=self.widget.padding(p);self}
+    pub fn width(mut self,w:impl Into<Length>)->Self{self.widget=self.widget.width(w);self}
+    pub fn text_size(mut self,n:u16)->Self{self.widget=self.widget.text_size(crate::typography::px(n));self}
+    pub fn placeholder(mut self,s:impl Into<String>)->Self{self.widget=self.widget.placeholder(s);self}
+}
+pub fn level<'a,M:Clone+'a>(min:u8,max:u8,value:u8,change:impl Fn(u8)->M+'a)->Element<'a,M>{
+    let arrows=Some(Box::new((change(value.saturating_sub(5).max(min)),change(value.saturating_add(5).min(max)))));
+    Control{widget:iced::widget::slider(min..=max,value,change).step(5u8).width(Length::Fill),action:None,checked:false,arrows}.into()
 }

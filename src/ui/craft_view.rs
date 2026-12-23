@@ -5,7 +5,7 @@ use crate::{
     economy::timezone,
 };
 use chrono::Utc;
-use iced::widget::{column, pick_list, progress_bar};
+use iced::widget::{column, progress_bar};
 use Msg::Craft as C;
 fn btn(x: &'static str, a: Action) -> El<'static> {
     crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
@@ -64,7 +64,7 @@ fn menu(
         .unwrap_or_else(|| Choice(value.to_string(), value.to_string()));
     column![
         label(l),
-        pick_list(opts, Some(current), move |v| C(if edit {
+        crate::keys::picker(opts, Some(current), move |v| C(if edit {
             Set(k, v.0)
         } else {
             Filter(k, v.0)
@@ -523,7 +523,7 @@ fn alchemy(st: &State) -> El<'static> {
         b = b.push(
             row![
                 search(st, "Search name, effect or ingredient…"),
-                pick_list(
+                crate::keys::picker(
                     ["All products", "Potion", "Poison"],
                     Some(match st.filter("product") {
                         "Potion" => "Potion",

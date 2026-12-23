@@ -3,7 +3,7 @@ use crate::{
     achievements::{Action::*, *},
     companions::rows,
 };
-use iced::widget::{column, pick_list, progress_bar, text_editor};
+use iced::widget::{column, progress_bar, text_editor};
 use Msg::Achievement as A;
 fn btn<'b>(x: &'static str, a: Action) -> El<'b> {
     crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
@@ -57,7 +57,7 @@ fn menu<'b>(
     let value = if current.is_empty() { empty } else { current };
     column![
         label(l),
-        pick_list(options, Some(value.to_owned()), move |x| A(
+        crate::keys::picker(options, Some(value.to_owned()), move |x| A(
             if empty.is_empty() {
                 Set(key, x)
             } else {
@@ -157,7 +157,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
             .align_y(Alignment::End);
         if !names.is_empty() {
             r = r.push(
-                pick_list(names, None::<String>, |x| A(Set("character", x)))
+                crate::keys::picker(names, None::<String>, |x| A(Set("character", x)))
                     .placeholder("Choose from roster")
                     .padding(9)
                     .width(Fill),

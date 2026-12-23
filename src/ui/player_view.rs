@@ -4,7 +4,7 @@ use crate::{
     companions::{rows, val, ROLES, SLOTS},
     player::{Action::*, *},
 };
-use iced::widget::{column, horizontal_rule, pick_list, text_editor, Row};
+use iced::widget::{column, horizontal_rule, text_editor, Row};
 use Msg::Player as P;
 
 fn primary(t: &'static str, a: Action) -> El<'static> {
@@ -54,7 +54,7 @@ fn field<'a>(b: &'a Value, path: String, title: &'static str, opts: &[&str], edi
         if !list.contains(&selected) {
             list.push(selected.clone())
         }
-        pick_list(list, Some(selected), move |t| {
+        crate::keys::picker(list, Some(selected), move |t| {
             P(Change(
                 path.clone(),
                 if t == "—" { String::new() } else { t },
@@ -100,7 +100,7 @@ fn character(v: &Value, b: &Value, edit: bool) -> El<'static> {
         .cloned()
         .unwrap_or_else(|| Character(val(b, "characterId").into(), "Missing character".into()));
     let control: El = if edit {
-        pick_list(opts, Some(selected), |x| {
+        crate::keys::picker(opts, Some(selected), |x| {
             P(Change("/characterId".into(), x.0))
         })
         .text_size(14)
@@ -352,7 +352,7 @@ impl App {
             text_input("Search builds, characters or sets…", &st.search)
                 .on_input(|q| P(Find(q)))
                 .padding(9),
-            pick_list(
+            crate::keys::picker(
                 roles,
                 Some(if st.role.is_empty() {
                     "All roles".into()
