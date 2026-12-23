@@ -5,13 +5,13 @@ use iced::widget::column;
 use iced::widget::{pick_list, text_editor};
 use Msg::Journal as j;
 fn btn(t: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(t))
+    crate::keys::button(crate::typography::button_text(t))
         .on_press(j(a))
         .padding([8, 14])
         .into()
 }
 fn link(t: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(t))
+    crate::keys::button(crate::typography::button_text(t))
         .on_press(j(a))
         .style(button::text)
         .into()
@@ -300,7 +300,7 @@ impl App {
                         crate::typography::label(desc),
                         row![
                             btn("Keep working", Cancel),
-                            button(crate::typography::button_text(confirm))
+                            crate::keys::button(crate::typography::button_text(confirm))
                                 .on_press(j(Confirm))
                                 .style(button::danger)
                                 .padding(8)
@@ -417,11 +417,11 @@ impl App {
                 if !meta.is_empty() {
                     info = info.push(crate::typography::label(meta).size(crate::typography::px(15)).style(crate::appearance::paint(SAGE)))
                 }
-                body = body.push(card(
+                body = body.push(find::context(card(
                     row![info, btn("View test", Open(c, i))]
                         .spacing(14)
                         .align_y(Alignment::Center),
-                ))
+                ),8,val(&t["id"]),c))
             }
             return body.into();
         }
@@ -462,7 +462,7 @@ impl App {
                     btn("‹ All tests", Back),
                     horizontal_space(),
                     btn("Edit test", Edit),
-                    button(crate::typography::button_text("Delete test"))
+                    crate::keys::button(crate::typography::button_text("Delete test"))
                         .on_press(j(Delete))
                         .style(button::danger)
                         .padding(8)
@@ -519,7 +519,7 @@ impl App {
                 .spacing(10);
                 for &(t, _) in GROUPS {
                     types = types.push(
-                        checkbox(t, arr(d, "testTypes").iter().any(|x| x == t))
+                        crate::keys::checkbox(t, arr(d, "testTypes").iter().any(|x| x == t))
                             .on_toggle(move |x| j(Toggle(t, x))),
                     )
                 }

@@ -405,12 +405,20 @@ impl State {
         result
     }
 }
+impl iced::advanced::widget::operation::Focusable for State {
+    fn is_focused(&self)->bool{self.focus}
+    fn focus(&mut self){self.focus=true}
+    fn unfocus(&mut self){self.focus=false}
+}
 impl Widget<Msg, Theme, Renderer> for Paper<'_> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
     }
     fn state(&self) -> tree::State {
         tree::State::new(State::default())
+    }
+    fn operate(&self,tree:&mut Tree,_:Layout<'_>,_:&Renderer,op:&mut dyn iced::advanced::widget::Operation){
+        if !self.preview{op.focusable(tree.state.downcast_mut::<State>(),None)}
     }
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Fill)

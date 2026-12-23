@@ -14,7 +14,7 @@ mod task_view;
 use super::*;
 use iced::{
     widget::{
-        button, checkbox, column, container, horizontal_space, image, row, scrollable,
+        button, column, container, horizontal_space, image, row, scrollable,
         text_input, Column,
     },
     Alignment, Border, Color, Element, Fill, Theme,
@@ -67,7 +67,7 @@ fn surface(theme: &Theme, c: Color, edge: Color) -> container::Style {
 }
 // One visual language for card actions, including hover and keyboard focus.
 fn card_action(label: &'static str, msg: Msg) -> El<'static> {
-    button(crate::typography::button_text(label).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(label).size(crate::typography::px(15)))
         .padding([6, 10])
         .style(move |theme: &Theme, status| {
             let p = appearance::palette(theme);
@@ -132,7 +132,7 @@ fn destination(page: usize, title: &'static str, color: Color, compact: bool) ->
 
 impl App {
     fn dashboard_link(&self, page: usize, title: &'static str) -> El<'static> {
-        button(destination(page, title, self.scheme().accent, self.compact()))
+        crate::keys::button(destination(page, title, self.scheme().accent, self.compact()))
             .padding(if self.compact() { [4, 6] } else { [7, 8] })
             .style(button::text)
             .on_press(Msg::Page(page))
@@ -142,7 +142,7 @@ impl App {
 
 fn nav(i: usize, active: bool, compact: bool, scheme: &appearance::Scheme) -> El<'static> {
     let tint = if active { scheme.accent } else { scheme.ink };
-    button(destination(i, PAGES[i].0, tint, compact))
+    crate::keys::button(destination(i, PAGES[i].0, tint, compact))
         .width(Fill)
         .padding([if compact { 4 } else { 10 }, 12])
         .on_press(Msg::Page(i))
@@ -258,8 +258,8 @@ impl App {
         if self.exit_prompt.is_some() {
             return container(card(column![heading("Exit ESO Command Center?"),
                 crate::typography::label("Close the window or return to your workspace."),
-                row![button(crate::typography::button_text("Keep using the app")).on_press(Msg::ExitDecision(false)),
-                button(crate::typography::button_text("Exit")).style(button::secondary).on_press(Msg::ExitDecision(true))].spacing(12)].spacing(16).max_width(520))).center(Fill).into();
+                row![crate::keys::button(crate::typography::button_text("Keep using the app")).on_press(Msg::ExitDecision(false)),
+                crate::keys::button(crate::typography::button_text("Exit")).style(button::secondary).on_press(Msg::ExitDecision(true))].spacing(12)].spacing(16).max_width(520))).center(Fill).into();
         }
         if self.maintenance.active() {
             return self.maintenance_view();
@@ -267,8 +267,8 @@ impl App {
         if self.privacy.active() {
             return self.privacy_view();
         }
-        if self.finder.open {return self.find_view()}
-        let base = self.base_view();
+        if self.finder.open {return crate::keys::screen(self.find_view(),true)}
+        let base = crate::keys::screen(self.base_view(),false);
         if let Some(at) = self.achievements.celebration {
             return iced::widget::stack![
                 base,
@@ -323,10 +323,10 @@ impl App {
         if self.shortcuts() && self.page != 12 {
             rail_body = rail_body.push(
                 row![
-                    button(destination(0, "Dashboard", self.scheme().theme().extended_palette().secondary.base.text, self.compact()))
+                    crate::keys::button(destination(0, "Dashboard", self.scheme().theme().extended_palette().secondary.base.text, self.compact()))
                         .on_press(Msg::Page(0))
                         .style(button::secondary),
-                    button(crate::typography::button_text("Top"))
+                    crate::keys::button(crate::typography::button_text("Top"))
                         .on_press(Msg::Pref(appearance::Action::Top))
                         .style(button::text)
                 ]
@@ -372,7 +372,7 @@ impl App {
             1 => self.checklist(),
             2..=4 if self.store.native => self.tracker_view(),
             5 if self.store.native => column![
-                button(crate::typography::button_text("Back to Settings"))
+                crate::keys::button(crate::typography::button_text("Back to Settings"))
                     .style(button::text)
                     .on_press(Msg::Page(13)),
                 self.characters()
@@ -395,11 +395,13 @@ impl App {
         if floating {
             main = main.push(iced::widget::Space::with_height(58))
         }
+        let narrow=self.window_width < 940.;
         let page = scrollable(
             container(main)
                 .padding(if self.compact() { 16 } else { CONTENT_PADDING })
-                .width(Fill),
+                .width(if narrow {iced::Length::Fixed(680.)}else{Fill}),
         )
+        .direction(if narrow{scrollable::Direction::Both{vertical:Default::default(),horizontal:Default::default()}}else{scrollable::Direction::default()})
         .id(scrollable::Id::new("main"))
         .width(Fill)
         .height(Fill);
@@ -408,8 +410,8 @@ impl App {
         }
         let navigation = container(
             row![
-                button(destination(0, "Dashboard", self.scheme().theme().extended_palette().primary.base.text, self.compact())).on_press(Msg::Page(0)),
-                button(crate::typography::button_text("Go to top"))
+                crate::keys::button(destination(0, "Dashboard", self.scheme().theme().extended_palette().primary.base.text, self.compact())).on_press(Msg::Page(0)),
+                crate::keys::button(crate::typography::button_text("Go to top"))
                     .style(button::secondary)
                     .on_press(Msg::Pref(appearance::Action::Top))
             ]
@@ -458,6 +460,7 @@ impl App {
             if !details.is_empty() {
                 body = body.push(crate::typography::label(details).size(crate::typography::px(14)).style(appearance::paint(MUTED)))
             }
+            if self.section_hidden(7){continue}
             let id = player::active_id(v, c);
             if let Some(build) = self
                 .reference
@@ -466,7 +469,7 @@ impl App {
                 .find(|b| !id.is_empty() && b["id"] == id && b["characterId"] == c["id"])
             {
                 body = body.push(
-                    button(
+                    crate::keys::button(
                         crate::typography::button_text(format!(
                             "Active build   ·   {}",
                             s(build, "name")
@@ -520,7 +523,7 @@ impl App {
 
         if self.store.native {
             header = header.push(
-                button(crate::typography::button_text(
+                crate::keys::button(crate::typography::button_text(
                     if self.dashboard_customizing {
                         "Done customizing"
                     } else {
@@ -573,7 +576,7 @@ impl App {
 
                 let k = key.clone();
                 let mut controls = row![
-                    checkbox(name, dash::visible(settings, key))
+                    crate::keys::checkbox(name, dash::visible(settings, key))
                         .width(Fill)
                         .on_toggle(move |b| Msg::Tracker(tasks::Action::Widget(k.clone(), b))),
                     crate::typography::label(size_name).width(100)
@@ -585,7 +588,7 @@ impl App {
                     ("−", width.saturating_sub(1), width > 1),
                     ("+", width + 1, width < 4),
                 ] {
-                    let mut control = button(crate::typography::button_text(caption));
+                    let mut control = crate::keys::button(crate::typography::button_text(caption));
                     if enabled {
                         control = control
                             .on_press(Msg::Tracker(tasks::Action::WidgetSize(key.clone(), target)));
@@ -596,7 +599,7 @@ impl App {
                 for (caption, direction, enabled) in
                     [("↑", -1, index > 0), ("↓", 1, index + 1 < order.len())]
                 {
-                    let mut control = button(crate::typography::button_text(caption));
+                    let mut control = crate::keys::button(crate::typography::button_text(caption));
                     if enabled {
                         control = control.on_press(Msg::Tracker(tasks::Action::WidgetMove(
                             key.clone(),
@@ -614,10 +617,10 @@ impl App {
                     crate::typography::label("Restore default widget visibility, sizes and order? Your workspace data will not be deleted.")
                         .style(crate::appearance::paint(GOLD))
                 ).push(row![
-                    button(crate::typography::button_text("Cancel")).on_press(Msg::Tracker(
+                    crate::keys::button(crate::typography::button_text("Cancel")).on_press(Msg::Tracker(
                         tasks::Action::DashboardResetCancel
                     )),
-                    button(crate::typography::button_text("Restore defaults")).on_press(
+                    crate::keys::button(crate::typography::button_text("Restore defaults")).on_press(
                         Msg::Tracker(
                             tasks::Action::DashboardResetConfirm
                         )
@@ -625,7 +628,7 @@ impl App {
                 ].spacing(10));
             } else {
                 panel = panel.push(
-                    button(crate::typography::button_text("Restore default layout"))
+                    crate::keys::button(crate::typography::button_text("Restore default layout"))
                         .style(button::text)
                         .on_press(Msg::Tracker(tasks::Action::DashboardResetRequest)),
                 );
@@ -637,7 +640,7 @@ impl App {
                         crate::typography::label("Drag active: release over another widget handle.")
                             .style(crate::appearance::paint(GOLD)),
                         horizontal_space(),
-                        button(crate::typography::button_text("Cancel drag"))
+                        crate::keys::button(crate::typography::button_text("Cancel drag"))
                             .on_press(Msg::DashboardDragCancel)
                     ]
                     .spacing(10)
@@ -984,7 +987,7 @@ impl App {
             count += 1;
             if count > self.limit {
                 body = body
-                    .push(button(crate::typography::button_text("Show more")).on_press(Msg::More));
+                    .push(crate::keys::button(crate::typography::button_text("Show more")).on_press(Msg::More));
                 break;
             }
             let mut info =
@@ -1013,30 +1016,30 @@ impl App {
                     .padding(10)
                     .on_input(Msg::Draft)
                     .on_submit(Msg::Add),
-                button(crate::typography::button_text("Add task"))
+                crate::keys::button(crate::typography::button_text("Add task"))
                     .padding(10)
                     .on_press_maybe((!self.draft.trim().is_empty()).then_some(Msg::Add))
             ]
             .spacing(10),
         );
         for (i, t) in self.planner.tasks.iter().enumerate() {
-            let mut line = row![checkbox(t.title.as_str(), t.done)
+            let mut line = row![crate::keys::checkbox(t.title.as_str(), t.done)
                 .on_toggle(move |b| Msg::Check(i, b))
                 .width(Fill)]
             .align_y(Alignment::Center)
             .spacing(10);
             line = if self.remove == Some(i) {
                 line.push(
-                    button(crate::typography::button_text("Cancel")).on_press(Msg::Remove(None)),
+                    crate::keys::button(crate::typography::button_text("Cancel")).on_press(Msg::Remove(None)),
                 )
                 .push(
-                    button(crate::typography::button_text("Delete task"))
+                    crate::keys::button(crate::typography::button_text("Delete task"))
                         .style(button::danger)
                         .on_press(Msg::Delete),
                 )
             } else {
                 line.push(
-                    button(crate::typography::button_text("Remove"))
+                    crate::keys::button(crate::typography::button_text("Remove"))
                         .style(button::text)
                         .on_press(Msg::Remove(Some(i))),
                 )
@@ -1058,9 +1061,9 @@ impl App {
                     crate::typography::label("Original files are untouched. This replaces the previous recovery copy.")
                         .style(crate::appearance::paint(MUTED)),
                     row![
-                        button(crate::typography::button_text("Cancel"))
+                        crate::keys::button(crate::typography::button_text("Cancel"))
                             .on_press(Msg::CancelRemoval),
-                        button(crate::typography::button_text("Delete character"))
+                        crate::keys::button(crate::typography::button_text("Delete character"))
                             .style(button::danger)
                             .on_press(Msg::ConfirmRemoval)
                     ]
@@ -1139,10 +1142,10 @@ impl App {
                     .spacing(6),
                     row![
                         horizontal_space(),
-                        button(crate::typography::button_text("Cancel"))
+                        crate::keys::button(crate::typography::button_text("Cancel"))
                             .style(button::secondary)
                             .on_press(Msg::Cancel),
-                        button(crate::typography::button_text("Save character"))
+                        crate::keys::button(crate::typography::button_text("Save character"))
                             .on_press(Msg::SaveCharacter)
                     ]
                     .spacing(12)
@@ -1154,7 +1157,7 @@ impl App {
             text_input("Search characters…", &self.query)
                 .padding(10)
                 .on_input(Msg::Search),
-            button(crate::typography::button_text("Add character"))
+            crate::keys::button(crate::typography::button_text("Add character"))
                 .padding(10)
                 .on_press(Msg::Edit(None))
         ]
@@ -1199,9 +1202,9 @@ impl App {
             body = body.push(card(
                 row![
                     details,
-                    button(crate::typography::button_text("Edit"))
+                    crate::keys::button(crate::typography::button_text("Edit"))
                         .on_press(Msg::Edit(Some(s(c, "id").into()))),
-                    button(crate::typography::button_text("Delete"))
+                    crate::keys::button(crate::typography::button_text("Delete"))
                         .style(button::danger)
                         .on_press(Msg::RemoveCharacter(s(c, "id").into()))
                 ]
@@ -1231,7 +1234,7 @@ impl App {
                         self.reference.rows("playerBuilds").len()
                     )),
                     horizontal_space(),
-                    button(crate::typography::button_text("Manage characters"))
+                    crate::keys::button(crate::typography::button_text("Manage characters"))
                         .on_press(Msg::Page(5))
                 ]
                 .align_y(Alignment::Center),
@@ -1241,7 +1244,7 @@ impl App {
                         dashboard::WIDGETS.len()
                     )),
                     horizontal_space(),
-                    button(crate::typography::button_text("Customize Dashboard"))
+                    crate::keys::button(crate::typography::button_text("Customize Dashboard"))
                         .on_press(Msg::ArrangeWidgets)
                 ]
                 .align_y(Alignment::Center),
@@ -1250,7 +1253,7 @@ impl App {
                         .size(crate::typography::px(14))
                         .style(appearance::paint(MUTED)),
                     horizontal_space(),
-                    button(crate::typography::button_text("Run setup again"))
+                    crate::keys::button(crate::typography::button_text("Run setup again"))
                         .style(button::secondary)
                         .on_press(Msg::Setup(setup::Action::Open))
                 ]
@@ -1286,7 +1289,7 @@ impl App {
         .spacing(14);
         if !self.store.blocked && !self.store.native {
             panel = panel.push(
-                button(crate::typography::button_text(if self.store.native {
+                crate::keys::button(crate::typography::button_text(if self.store.native {
                     "Run setup again"
                 } else {
                     "Open setup"
@@ -1303,8 +1306,8 @@ impl App {
             );
             if self.store.backup().is_file() {
                 panel=panel.push(if self.confirm_restore{
-column![crate::typography::label("Replace the native workspace with the previous saved version? Your separate checklist stays unchanged."),row![button(crate::typography::button_text("Cancel")).on_press(Msg::Restore(false)),button(crate::typography::button_text("Restore previous")).style(button::danger).on_press(Msg::ConfirmRestore)].spacing(12)].spacing(10)
-}else{column![button(crate::typography::button_text("Restore previous copy")).style(button::secondary).on_press(Msg::Restore(true))]})
+column![crate::typography::label("Replace the native workspace with the previous saved version? Your separate checklist stays unchanged."),row![crate::keys::button(crate::typography::button_text("Cancel")).on_press(Msg::Restore(false)),crate::keys::button(crate::typography::button_text("Restore previous")).style(button::danger).on_press(Msg::ConfirmRestore)].spacing(12)].spacing(10)
+}else{column![crate::keys::button(crate::typography::button_text("Restore previous copy")).style(button::secondary).on_press(Msg::Restore(true))]})
             } else {
                 panel=panel.push(crate::typography::label("No previous copy available. A backup is created before each workspace change.").style(crate::appearance::paint(MUTED)))
             }
@@ -1314,8 +1317,8 @@ column![crate::typography::label("Replace the native workspace with the previous
                 4=>self.privacy_controls(),5=>self.workspace_controls(),6=>self.backups_panel(),
                 7=>self.reset_controls(),_=>self.maintenance_controls()
             };
-            return column![row![button(crate::typography::button_text("All settings")).on_press(Msg::Page(13)),
-                button(crate::typography::button_text("Search settings")).on_press(Msg::Find(find::Action::Settings))].spacing(10),panel].spacing(18).into()
+            return column![row![crate::keys::button(crate::typography::button_text("All settings")).on_press(Msg::Page(13)),
+                crate::keys::button(crate::typography::button_text("Search settings")).on_press(Msg::Find(find::Action::Settings))].spacing(10),panel].spacing(18).into()
         }
         column![
             text_input("Search settings…","").on_input(|q|Msg::Find(find::Action::Query(q))).on_submit(Msg::Find(find::Action::Settings)).padding(10),
@@ -1420,7 +1423,7 @@ impl App {
                 } else {
                     body = body.push(
                         row![
-                            button(crate::typography::button_text("Import backup"))
+                            crate::keys::button(crate::typography::button_text("Import backup"))
                                 .on_press(Msg::Backup(backup::Action::Import)),
                             crate::typography::label("Protected backup, ZIP or workspace JSON")
                         ]
@@ -1481,7 +1484,7 @@ impl App {
                 .enumerate()
                 {
                     body = body
-                        .push(checkbox(t, w.flags[i]).on_toggle(move |v| Msg::Setup(Toggle(i, v))))
+                        .push(crate::keys::checkbox(t, w.flags[i]).on_toggle(move |v| Msg::Setup(Toggle(i, v))))
                 }
                 body=body.push(crate::typography::label("Resets use local time in the selected zone. Achievement sounds and confetti play on completion when enabled.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)))
             }
@@ -1516,7 +1519,7 @@ impl App {
                         .spacing(10),
                     )
                     .push(
-                        button(crate::typography::button_text("Add to list"))
+                        crate::keys::button(crate::typography::button_text("Add to list"))
                             .on_press(Msg::Setup(Add)),
                     );
                 for (i, f) in w.additions.iter().enumerate() {
@@ -1524,7 +1527,7 @@ impl App {
                         row![
                             crate::typography::label(format!("{}   ·   {}", f.values[0], f.values[2])),
                             horizontal_space(),
-                            button(crate::typography::button_text("Remove"))
+                            crate::keys::button(crate::typography::button_text("Remove"))
                                 .style(button::text)
                                 .on_press(Msg::Setup(Remove(i)))
                         ]
@@ -1565,7 +1568,7 @@ impl App {
             }
         }
         let mut actions = row![
-            button(crate::typography::button_text(if native {
+            crate::keys::button(crate::typography::button_text(if native {
                 "Cancel"
             } else {
                 "Skip setup"
@@ -1577,13 +1580,13 @@ impl App {
         .spacing(12);
         if w.step > 0 {
             actions = actions.push(
-                button(crate::typography::button_text("Back"))
+                crate::keys::button(crate::typography::button_text("Back"))
                     .style(button::secondary)
                     .on_press(Msg::Setup(Back)),
             )
         }
         actions = actions.push(
-            button(crate::typography::button_text(if w.step == 3 {
+            crate::keys::button(crate::typography::button_text(if w.step == 3 {
                 "Finish setup"
             } else if w.step == 0 && !native {
                 "Start fresh"

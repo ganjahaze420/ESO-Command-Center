@@ -8,7 +8,7 @@ use iced::widget::{column, horizontal_rule, pick_list, text_editor, Row};
 use Msg::Player as P;
 
 fn primary(t: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(t).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(t).size(crate::typography::px(15)))
         .padding([8, 12])
         .on_press(P(a))
         .into()
@@ -17,7 +17,7 @@ fn link(t: &'static str, a: Action) -> El<'static> {
     if matches!(t, "Edit" | "Delete" | "Duplicate" | "Set active") {
         return card_action(t, P(a));
     }
-    button(crate::typography::button_text(t).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(t).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(P(a))
         .into()
@@ -441,7 +441,7 @@ impl App {
                     crate::typography::label("Leaving this editor will lose your unsaved gear, skills and notes."),
                     row![
                         primary("Keep editing", Keep),
-                        button(crate::typography::button_text("Discard changes"))
+                        crate::keys::button(crate::typography::button_text("Discard changes"))
                             .style(button::danger)
                             .padding(9)
                             .on_press(P(Discard))
@@ -463,7 +463,7 @@ crate::typography::label(format!("Player tests to delete     {tests}\nAttachment
 crate::typography::label(format!("Companion tests to keep     {kept}")).style(crate::appearance::paint(SAGE)),
 crate::typography::label("These companion tests keep their results. Their link to this build and its saved player build snapshot will be cleared."),
 crate::typography::label("Original files stay untouched. You can undo this in Settings only until the next workspace save.").size(crate::typography::px(15)).style(crate::appearance::paint(MUTED)),
-row![primary("Cancel",Cancel),horizontal_space(),button(crate::typography::button_text("Delete build and linked tests")).style(button::danger).padding(10).on_press(P(Delete(st.selected.clone())))].align_y(Alignment::Center)].spacing(16));
+row![primary("Cancel",Cancel),horizontal_space(),crate::keys::button(crate::typography::button_text("Delete build and linked tests")).style(button::danger).padding(10).on_press(P(Delete(st.selected.clone())))].align_y(Alignment::Center)].spacing(16));
         }
         let edit = st.page == Page::Editor;
         let mut body = Column::new().spacing(14);

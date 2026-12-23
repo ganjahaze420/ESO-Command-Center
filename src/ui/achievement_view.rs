@@ -6,13 +6,13 @@ use crate::{
 use iced::widget::{column, pick_list, progress_bar, text_editor};
 use Msg::Achievement as A;
 fn btn<'b>(x: &'static str, a: Action) -> El<'b> {
-    button(crate::typography::button_text(x).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
         .padding([8, 12])
         .on_press(A(a))
         .into()
 }
 fn link<'b>(x: &'static str, a: Action) -> El<'b> {
-    button(crate::typography::button_text(x).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(A(a))
         .into()
@@ -141,7 +141,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
             menu("priority", "Priority", &PRIORITIES, s(t, "priority"), "")
         ]
         .spacing(10),
-        checkbox("Track for one character", t["scope"] == "character").on_toggle(|yes| A(Set(
+        crate::keys::checkbox("Track for one character", t["scope"] == "character").on_toggle(|yes| A(Set(
             "scope",
             if yes { "character" } else { "account" }.into()
         )))
@@ -174,7 +174,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
             .spacing(12),
         )
         .push(
-            checkbox("Add one to progress for each checked milestone", linked(t)).on_toggle(
+            crate::keys::checkbox("Add one to progress for each checked milestone", linked(t)).on_toggle(
                 |yes| {
                     A(Set(
                         "progressMode",
@@ -204,7 +204,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
     let list = rows(t, "checklist");
     for (i, m) in list.iter().enumerate() {
         let mut r = row![
-            checkbox("", m["completed"] == true).on_toggle(move |_| A(Check(i))),
+            crate::keys::checkbox("", m["completed"] == true).on_toggle(move |_| A(Check(i))),
             text_input("Milestone title", s(m, "title"))
                 .on_input(move |x| A(Title(i, x)))
                 .on_submit(A(Add))
@@ -273,7 +273,7 @@ impl App {
                         head("Discard unsaved tracker changes?"),
                         row![
                             btn("Keep editing", Keep),
-                            button(crate::typography::button_text("Discard"))
+                            crate::keys::button(crate::typography::button_text("Discard"))
                                 .style(button::danger)
                                 .on_press(A(Discard))
                         ]
@@ -296,7 +296,7 @@ impl App {
                         )),
                         row![
                             btn("Cancel", Cancel),
-                            button(crate::typography::button_text("Delete tracker"))
+                            crate::keys::button(crate::typography::button_text("Delete tracker"))
                                 .on_press(A(Confirm))
                                 .style(button::danger)
                         ]
@@ -332,7 +332,7 @@ impl App {
             bar = bar.push(if st.filter("status") == name {
                 btn(name, action)
             } else {
-                button(crate::typography::button_text(name).size(crate::typography::px(15)))
+                crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
                     .style(button::secondary)
                     .padding([8, 12])
                     .on_press(A(action))
@@ -432,7 +432,7 @@ impl App {
             .spacing(11);
             for (m, v) in rows(t, "checklist").iter().enumerate() {
                 item = item.push(
-                    checkbox(s(v, "title"), v["completed"] == true)
+                    crate::keys::checkbox(s(v, "title"), v["completed"] == true)
                         .on_toggle(move |_| A(Toggle(i, m)))
                         .text_size(15),
                 )
@@ -444,11 +444,11 @@ impl App {
                 crate::typography::label("Manual")
                     .size(crate::typography::px(14))
                     .style(crate::appearance::paint(MUTED)),
-                button(crate::typography::button_text("-1"))
+                crate::keys::button(crate::typography::button_text("-1"))
                     .style(button::secondary)
                     .on_press_maybe((manual(t) > 0).then_some(A(Adjust(i, -1)))),
                 crate::typography::label(manual(t).to_string()),
-                button(crate::typography::button_text("+1"))
+                crate::keys::button(crate::typography::button_text("+1"))
                     .style(button::secondary)
                     .on_press(A(Adjust(i, 1))),
                 horizontal_space()
@@ -463,7 +463,7 @@ impl App {
             }
             item = item.push(
                 controls.push(link("Edit", Edit(Some(i)))).push(
-                    button(
+                    crate::keys::button(
                         crate::typography::button_text("Delete")
                             .size(crate::typography::px(15))
                             .style(crate::appearance::paint(iced::color!(0xf09d96))),
@@ -472,7 +472,7 @@ impl App {
                     .on_press(A(Delete(i))),
                 ),
             );
-            body = body.push(card(item))
+            body = body.push(find::context(card(item),10,s(t,"id"),false))
         }
         body.into()
     }

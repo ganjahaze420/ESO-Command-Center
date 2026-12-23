@@ -34,7 +34,7 @@ fn tile(s: &'static appearance::Scheme, active: bool) -> El<'static> {
                 .color(s.accent),
         )
     }
-    button(column![title, swatches(s)].spacing(11))
+    crate::keys::button(column![title, swatches(s)].spacing(11))
         .width(Fill)
         .padding(13)
         .on_press(P(Scheme(s.name.into())))
@@ -58,10 +58,10 @@ fn tile(s: &'static appearance::Scheme, active: bool) -> El<'static> {
 }
 fn buttons() -> El<'static> {
     row![
-        button(crate::typography::button_text("Cancel"))
+        crate::keys::button(crate::typography::button_text("Cancel"))
             .on_press(P(Cancel))
             .style(button::text),
-        button(crate::typography::button_text("Save preferences"))
+        crate::keys::button(crate::typography::button_text("Save preferences"))
             .padding([9, 13])
             .on_press(P(Save))
     ]
@@ -94,7 +94,7 @@ impl App {
                 row![
                     title("Appearance and preferences"),
                     horizontal_space(),
-                    button(crate::typography::button_text("Customize"))
+                    crate::keys::button(crate::typography::button_text("Customize"))
                         .padding([9, 15])
                         .on_press(P(Edit))
                 ]
@@ -126,8 +126,8 @@ impl App {
                     title("Discard unsaved preferences?"),
                     crate::typography::label("Leaving now restores your saved appearance and settings."),
                     row![
-                        button(crate::typography::button_text("Keep editing")).on_press(P(Keep)),
-                        button(crate::typography::button_text("Discard changes"))
+                        crate::keys::button(crate::typography::button_text("Keep editing")).on_press(P(Keep)),
+                        crate::keys::button(crate::typography::button_text("Discard changes"))
                             .on_press(P(Discard))
                             .style(button::danger)
                     ]
@@ -146,21 +146,21 @@ impl App {
             appearance = appearance.push(r)
         }
         appearance = appearance
-.push(checkbox("Use hardware acceleration when available", d.acceleration).on_toggle(|x| P(Acceleration(x))))
+.push(crate::keys::checkbox("Use hardware acceleration when available", d.acceleration).on_toggle(|x| P(Acceleration(x))))
 .push(crate::typography::label("Turn off to draw with the CPU. Save preferences and restart the app to apply.").size(crate::typography::px(14)))
-.push(checkbox("Compact sidebar and page margins", d.compact)
+.push(crate::keys::checkbox("Compact sidebar and page margins", d.compact)
                     .on_toggle(|x| P(Compact(x))),
             )
             .push(
-                checkbox("Pin Dashboard and Top below the sidebar menu", d.shortcuts)
+                crate::keys::checkbox("Pin Dashboard and Top below the sidebar menu", d.shortcuts)
                     .on_toggle(|x| P(Shortcuts(x))),
             )
             .push(
-                checkbox("Float Dashboard and Top at the bottom of the page",d.floating).on_toggle(|x|P(Floating(x))),
+                crate::keys::checkbox("Float Dashboard and Top at the bottom of the page",d.floating).on_toggle(|x|P(Floating(x))),
             )
             .push(crate::typography::label("Choose one shortcut location or leave both off. Notes uses its own navigation.").size(crate::typography::px(14)).style(appearance::paint(MUTED)))
             .push(
-                button(crate::typography::button_text("Restore original appearance"))
+                crate::keys::button(crate::typography::button_text("Restore original appearance"))
                     .style(button::text)
                     .on_press(P(Defaults)),
             );
@@ -172,15 +172,15 @@ impl App {
             .push(slider("Text size",d.text_percent,90,125,TextPercent))
             .push(slider("Interface scale",d.scale,90,125,Scale))
             .push(crate::typography::label("Preview changes here. Document formatting and printed sizes stay the same."))
-            .push(checkbox("Remember window size and position",d.remember).on_toggle(|x|P(Remember(x))))
-            .push(checkbox("Ask before exiting",d.confirm_exit).on_toggle(|x|P(ConfirmExit(x))));
+            .push(crate::keys::checkbox("Remember window size and position",d.remember).on_toggle(|x|P(Remember(x))))
+            .push(crate::keys::checkbox("Ask before exiting",d.confirm_exit).on_toggle(|x|P(ConfirmExit(x))));
         let mut sections=column![title("Visible sections"),
             crate::typography::label("Hidden sections keep their data and reset schedules. Related dashboard widgets return when you show the section again.")].spacing(10);
         for (i,key) in SECTIONS.iter().enumerate().filter(|(_,k)|!k.is_empty()) {
-            sections=sections.push(checkbox(PAGES[i].0,!d.hidden.iter().any(|k|k==*key))
+            sections=sections.push(crate::keys::checkbox(PAGES[i].0,!d.hidden.iter().any(|k|k==*key))
                 .on_toggle(move |v| P(Visible(i,v))));
         }
-        sections=sections.push(button(crate::typography::button_text("Show all sections")).on_press(P(ShowAll)));
+        sections=sections.push(crate::keys::button(crate::typography::button_text("Show all sections")).on_press(P(ShowAll)));
         let opts = &d.options.options;
         let hours = || (0..24).map(|h| format!("{h:02}:00")).collect();
         let mut zones = setup::ZONES
@@ -222,7 +222,7 @@ impl App {
         ]
         .spacing(14);
         let toggle = |i: usize, x: &'static str| {
-            checkbox(x, d.options.flags[i]).on_toggle(move |b| P(Toggle(i, b)))
+            crate::keys::checkbox(x, d.options.flags[i]).on_toggle(move |b| P(Toggle(i, b)))
         };
         schedule=schedule.push(toggle(0,"Reset daily and weekly tasks automatically")).push(crate::typography::label("Times use the selected time zone. Changing the schedule preserves current progress.").size(crate::typography::px(14)).style(appearance::paint(MUTED)));
         use crate::sounds::Cue;
@@ -235,7 +235,7 @@ impl App {
             "Fantasy effects are generated on this device."
         };
         let preview = |name: &'static str, cue| {
-            button(crate::typography::button_text(name))
+            crate::keys::button(crate::typography::button_text(name))
                 .style(button::secondary)
                 .on_press_maybe((active && d.preview(cue)>0).then_some(P(PreviewSound(cue))))
         };
@@ -255,19 +255,19 @@ impl App {
             slider("Economy",d.levels[3],0,100,|v|Level(3,v)),
             crate::typography::label(help).size(crate::typography::px(14)).style(appearance::paint(SAGE)),
             iced::widget::horizontal_rule(1),
-            checkbox(
+            crate::keys::checkbox(
                 "Play sounds for task progress and unchecking boxes",
                 d.task_sounds
             )
             .on_toggle(|x| P(TaskSounds(x))),
-            checkbox(
+            crate::keys::checkbox(
                 "Play sounds for saved Economy transactions",
                 d.economy_sounds
             )
             .on_toggle(|x| P(EconomySounds(x))),
             toggle(2, "Play harp and bells when an achievement is completed"),
             toggle(3, "Show confetti on completion"),
-            checkbox("Reduce motion (suppress confetti)", d.reduced).on_toggle(|v|P(Reduce(v))),
+            crate::keys::checkbox("Reduce motion (suppress confetti)", d.reduced).on_toggle(|v|P(Reduce(v))),
             slider("Confetti intensity",d.intensity,0,100,Intensity),
             iced::widget::horizontal_rule(1),
             label("PREVIEW SOUNDS"),

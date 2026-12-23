@@ -997,7 +997,7 @@ impl Editor {
             } else {
                 tip.to_string()
             };
-            let b = button(crate::typography::button_text(name).size(15))
+            let b = crate::keys::button(crate::typography::button_text(name).size(15))
                 .on_press(m)
                 .style(if on {
                     button::primary
@@ -1030,7 +1030,7 @@ impl Editor {
                 .on_input(move |x| Field(k, x))
         };
         let mut top = column![row![
-            button(crate::typography::button_text("Dashboard").size(15))
+            crate::keys::button(crate::typography::button_text("Dashboard").size(15))
                 .padding([8, 15])
                 .style(button::primary)
                 .on_press(Home),
@@ -1048,7 +1048,7 @@ impl Editor {
             btn("Import", Dialog(0)),
             btn("Export", Tools(3)),
             btn("Recovery", Ask(2)),
-            button(crate::typography::button_text("Save"))
+            crate::keys::button(crate::typography::button_text("Save"))
                 .on_press(Save)
                 .padding([6, 18])
         ]
@@ -1069,8 +1069,8 @@ impl Editor {
                     tag("ESO NOTES"),
                     text(question).size(23),
                     row![
-                        button(crate::typography::button_text("Cancel")).on_press(Ask(0)),
-                        button(crate::typography::button_text(if self.ask == 7 {
+                        crate::keys::button(crate::typography::button_text("Cancel")).on_press(Ask(0)),
+                        crate::keys::button(crate::typography::button_text(if self.ask == 7 {
                             "Export without missing images"
                         } else {
                             "Confirm"
@@ -1191,7 +1191,7 @@ impl Editor {
                 ]
                 .spacing(4);
                 list = list.push(
-                    button(line)
+                    crate::keys::button(line)
                         .style(if i == self.book.active {
                             button::primary
                         } else {
@@ -1215,7 +1215,7 @@ impl Editor {
                 row![
                     tag("NOTEBOOK"),
                     horizontal_space(),
-                    button(crate::typography::button_text("+ New")).on_press(New)
+                    crate::keys::button(crate::typography::button_text("+ New")).on_press(New)
                 ]
                 .align_y(Alignment::Center),
                 input("Search notes and tags", &self.query, 3),

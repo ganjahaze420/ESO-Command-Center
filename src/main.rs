@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+mod keys;
 mod achievements;
 mod appearance;
 mod placement;
@@ -457,7 +458,7 @@ impl App {
         if self.finder.open {
             match m {
                 Msg::ExitDecision(false)=>return self.find_action(ui::find::Action::Close),
-                Msg::Close(_)=>{self.finder.open=false;self.finder=Default::default();}
+                Msg::Close(_)=>{self.finder=Default::default();}
                 Msg::Notes(notes::Msg::Extra(notes::extra::Action::Drop(_)))=>return Task::none(),
                 _=>{}
             }

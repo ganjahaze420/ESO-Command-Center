@@ -2,8 +2,8 @@ use super::*;
 use crate::maintenance::{Action::*, Screen};
 use iced::widget::column;
 use Msg::Maintenance as M;
-fn action<'a>(label: &'static str, msg: maintenance::Action) -> iced::widget::Button<'a, Msg> {
-    button(crate::typography::button_text(label))
+fn action<'a>(label: &'static str, msg: maintenance::Action) -> crate::keys::KeyButton<'a, Msg> {
+    crate::keys::button(crate::typography::button_text(label))
         .padding(10)
         .on_press(M(msg))
 }
@@ -40,7 +40,7 @@ impl App {
                     .push("Only these unused media files will be removed. This cannot be undone.").push(buttons)
             }
             Screen::Phrase(s)=>{
-                let mut next=button(crate::typography::button_text("Continue")).padding(10);
+                let mut next=crate::keys::button(crate::typography::button_text("Continue")).padding(10);
                 if s=="DELETE"{next=next.on_press(M(Next))}
                 c.push("Delete all application data?").push("This permanently deletes your workspace, checklist, settings, setup, notes, drafts, attachments, images, history and recovery copies. There is no undo. The application will close and show setup on next launch.")
                 .push("The installed app, exported backups, documents and original import files stay on disk. This is ordinary deletion, not secure erasure.")

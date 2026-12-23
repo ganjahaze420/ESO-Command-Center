@@ -63,10 +63,11 @@ fn hit(k:Key,v:&Value)->Hit{
 }
 fn focus()->Task<Msg>{text_input::focus(text_input::Id::new("workspace-find"))}
 pub(super) fn control()->El<'static>{
- iced::widget::tooltip(button(bt("Search   Ctrl+Shift+F")).style(button::secondary).on_press(Msg::Find(Action::Open)),
+ iced::widget::tooltip(crate::keys::button(bt("Search   Ctrl+Shift+F")).style(button::secondary).on_press(Msg::Find(Action::Open)),
  txt("Search records and settings. F6 opens navigation."),iced::widget::tooltip::Position::Bottom).style(container::rounded_box).into()
 }
 pub(super) fn context<'a>(body:impl Into<El<'a>>,page:usize,id:&str,other:bool)->El<'a>{
+ if id.is_empty(){return body.into()}
  iced::widget::mouse_area(body).on_right_press(Msg::Find(Action::Context(page,id.into(),other))).into()
 }
 impl App {
@@ -158,6 +159,13 @@ impl App {
  }
  pub(crate) fn find_action(&mut self,a:Action)->Task<Msg>{
     use Action::*;
+    if let Context(p,ref id,c)=a {
+        if self.finder.open {
+            let k=Key(p,id.clone(),c);
+            if k.resolve(self).is_some(){self.finder.context=Some(k);self.finder.at=0}
+            return focus()
+        }
+    }
     if self.setup.is_some() || self.comp_drag.is_some() || self.dashboard_dragging.is_some() || self.dashboard_resize.is_some(){return Task::none()}
     match a{
         Open|Navigate|Settings|Query(_) |Context(..) if !self.finder.open || !matches!(a,Query(_))=>{
@@ -222,7 +230,7 @@ impl App {
  pub(super) fn find_view(&self)->El<'_>{
     let f=&self.finder;
     let mut body=column![
-        row![heading(if f.scope{"Search settings"}else{"Search workspace"}),horizontal_space(),button(bt("Back   Esc")).on_press(Msg::Find(Action::Close))].spacing(10),
+        row![heading(if f.scope{"Search settings"}else{"Search workspace"}),horizontal_space(),crate::keys::button(bt("Back   Esc")).on_press(Msg::Find(Action::Close))].spacing(10),
         text_input("Type to search…",&f.query).id(text_input::Id::new("workspace-find")).on_input(|q|Msg::Find(Action::Query(q))).on_submit(Msg::Find(Action::Activate)).padding(12),
         txt("Up / Down to select    ·    Enter to open    ·    Shift+F10 for record actions")
     ].spacing(10);
@@ -230,12 +238,12 @@ impl App {
     if let Some(k)=&f.context{
         if let Some((_,v))=k.resolve(self){body=body.push(txt(describe(v).0))}
         for (i,(name,_)) in self.commands(k).iter().enumerate(){
-            let b=button(bt(*name)).on_press(Msg::Find(Action::Run(i))).width(Fill);
+            let b=crate::keys::button(bt(*name)).on_press(Msg::Find(Action::Run(i))).width(Fill);
             body=body.push(if i==f.at{b}else{b.style(button::secondary)});
         }
     }else{
-        if f.query.is_empty() && !f.scope && !f.recent.is_empty(){
-            body=body.push(row![txt("Recent this session"),horizontal_space(),button(bt("Clear recent")).on_press(Msg::Find(Action::Clear))]);
+        if f.query.is_empty() && !f.scope && f.hits.first().is_some_and(|h|!h.key.1.is_empty()){
+            body=body.push(row![txt("Recent this session"),horizontal_space(),crate::keys::button(bt("Clear recent")).on_press(Msg::Find(Action::Clear))]);
         }
         if f.hits.is_empty(){body=body.push(txt("No matches. Try a shorter search."))}
         let start=f.at/PAGE*PAGE;
@@ -244,15 +252,15 @@ impl App {
             let p=h.key.0;
             if last!=Some(p){body=body.push(label(PAGES[p].0));last=Some(p)}
             let name=format!("{}{}{}",if i==f.at{"›  "}else{""},h.title,if self.section_hidden(p){"   (hidden from navigation)"}else{""});
-            let b=button(bt(name)).on_press(Msg::Find(Action::Pick(i))).width(Fill).padding(9);
+            let b=crate::keys::button(bt(name)).on_press(Msg::Find(Action::Pick(i))).width(Fill).padding(9);
             let b=if i==f.at{b}else{b.style(button::secondary)};
             body=body.push(if h.key.1.is_empty(){El::from(b)}else{iced::widget::mouse_area(b).on_right_press(Msg::Find(Action::Context(p,h.key.1.clone(),h.key.2))).into()});
         }
         if f.hits.len()>PAGE{
             body=body.push(row![
-                button(bt("Previous")).on_press_maybe((start>0).then_some(Msg::Find(Action::PickPage(start.saturating_sub(PAGE))))),
+                crate::keys::button(bt("Previous")).on_press_maybe((start>0).then_some(Msg::Find(Action::PickPage(start.saturating_sub(PAGE))))),
                 txt(format!("{}–{} of {}",start+1,(start+PAGE).min(f.hits.len()),f.hits.len())),
-                button(bt("Next")).on_press_maybe((start+PAGE<f.hits.len()).then_some(Msg::Find(Action::PickPage(start+PAGE))))
+                crate::keys::button(bt("Next")).on_press_maybe((start+PAGE<f.hits.len()).then_some(Msg::Find(Action::PickPage(start+PAGE))))
             ].spacing(12).align_y(Alignment::Center));
         }
     }

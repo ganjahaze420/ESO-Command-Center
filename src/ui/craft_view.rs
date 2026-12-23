@@ -8,13 +8,13 @@ use chrono::Utc;
 use iced::widget::{column, pick_list, progress_bar};
 use Msg::Craft as C;
 fn btn(x: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(x).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
         .padding([8, 12])
         .on_press(C(a))
         .into()
 }
 fn link(x: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(x).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(C(a))
         .into()
@@ -182,7 +182,7 @@ impl App {
                         crate::typography::label("Your unsaved edits will be lost."),
                         row![
                             btn("Keep editing", Keep),
-                            button(crate::typography::button_text("Discard"))
+                            crate::keys::button(crate::typography::button_text("Discard"))
                                 .style(button::danger)
                                 .on_press(C(Discard))
                         ]
@@ -207,7 +207,7 @@ impl App {
                         small("This removes the tracker entry from the native workspace."),
                         row![
                             btn("Cancel", Cancel),
-                            button(crate::typography::button_text("Remove"))
+                            crate::keys::button(crate::typography::button_text("Remove"))
                                 .style(button::danger)
                                 .on_press(C(Confirm))
                         ]
@@ -303,7 +303,7 @@ impl App {
                 .align_y(Alignment::Center),
             )
             .push(
-                checkbox(
+                crate::keys::checkbox(
                     "Auto-remove completed traits from the main list and Dashboard",
                     d["settings"]["nativeAutoRemoveResearch"] != false,
                 )
@@ -391,7 +391,7 @@ impl App {
                         .style(crate::appearance::paint(GOLD)),
                 )
             }
-            body = body.push(card(r))
+            body = body.push(find::context(card(r),9,s(v,"id"),false))
         }
         if !found {
             body=body.push(if rows(d,"research").is_empty(){card(column![head("Track your first trait"),small("Choose Add research and enter the start time and duration shown in game.")].spacing(8))}else{no_results()})

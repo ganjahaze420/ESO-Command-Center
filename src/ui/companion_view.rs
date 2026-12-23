@@ -10,7 +10,7 @@ fn grid(width: f32) -> (usize, f32) {
     (columns, (available + GAP) / columns as f32 - GAP)
 }
 fn btn(title: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(title).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(title).size(crate::typography::px(15)))
         .padding([7, 11])
         .on_press(C(a))
         .into()
@@ -29,13 +29,13 @@ fn link(title: &'static str, a: Action) -> El<'static> {
     ) {
         return card_action(title, C(a));
     }
-    button(crate::typography::button_text(title).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(title).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(C(a))
         .into()
 }
 fn danger(title: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(title).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(title).size(crate::typography::px(15)))
         .style(button::danger)
         .on_press(C(a))
         .into()
@@ -576,7 +576,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 crate::typography::label(format!("{} of {} companions", list.len(), cs.len()))
                     .style(crate::appearance::paint(MUTED)),
                 horizontal_space(),
-                button(crate::typography::button_text("Compare builds"))
+                crate::keys::button(crate::typography::button_text("Compare builds"))
                     .padding([7, 11])
                     .style(button::primary)
                     .on_press_maybe((choices(data).len() > 1).then_some(C(Compare(None)))),
@@ -588,7 +588,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 text_input("Search companions, weapons or builds…", q)
                     .padding(9)
                     .on_input(|s| C(Filter(0, s))),
-                checkbox("Favorites only", st.favorites).on_toggle(|v| C(Favorites(v)))
+                crate::keys::checkbox("Favorites only", st.favorites).on_toggle(|v| C(Favorites(v)))
             ]
             .align_y(Alignment::Center)
             .spacing(12),
@@ -968,7 +968,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
             }
             if let Some(i) = tests.iter().position(|x| std::ptr::eq(t, x)) {
                 record = record.push(
-                    button(crate::typography::button_text("View in journal"))
+                    crate::keys::button(crate::typography::button_text("View in journal"))
                         .on_press(Msg::ViewCompanionTest(i)),
                 )
             }

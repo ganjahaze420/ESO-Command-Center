@@ -625,8 +625,8 @@ impl Editor {
             .unwrap_or(COMMANDS[i].1)
     }
 }
-fn action<'a>(label: impl Into<String>, m: Msg) -> iced::widget::Button<'a, Msg> {
-    button(crate::typography::button_text(label.into()).size(15))
+fn action<'a>(label: impl Into<String>, m: Msg) -> crate::keys::KeyButton<'a, Msg> {
+    crate::keys::button(crate::typography::button_text(label.into()).size(15))
         .on_press(m)
         .padding([7, 11])
 }

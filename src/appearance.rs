@@ -373,6 +373,7 @@ impl App {
             return Task::none();
         }
         self.store.notice.clear();
+        if matches!(a, Save|Cancel|Discard){self.finder.group=None;}
         if matches!(a, Edit) {
             self.prefs = Some(Draft::new(&self.reference.data));
             self.confirm_restore = false;

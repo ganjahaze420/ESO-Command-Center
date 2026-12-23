@@ -4,8 +4,8 @@ use iced::widget::column;
 use Msg::Privacy as P;
 
 const SCOPE: &str = "This password controls opening the app on this device. Local saves, attachments and recovery files remain unencrypted. Anyone with file access can read them. Backup passwords are separate.";
-fn control<'a>(name: &'static str, action: privacy::Action) -> iced::widget::Button<'a, Msg> {
-    button(crate::typography::button_text(name)).padding(10).on_press(P(action))
+fn control<'a>(name: &'static str, action: privacy::Action) -> crate::keys::KeyButton<'a, Msg> {
+    crate::keys::button(crate::typography::button_text(name)).padding(10).on_press(P(action))
 }
 
 impl App {

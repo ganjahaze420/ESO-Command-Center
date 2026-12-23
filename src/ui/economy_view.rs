@@ -15,13 +15,13 @@ fn tint(n: i128) -> Color {
     }
 }
 fn btn(name: &'static str, action: Action) -> El<'static> {
-    button(crate::typography::button_text(name).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .padding([9, 14])
         .on_press(E(action))
         .into()
 }
 fn reset_button(name: &'static str, action: Action) -> El<'static> {
-    button(crate::typography::button_text(name).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .padding([9, 14])
         .style(|theme, status| {
             let mut style = button::danger(theme, status);
@@ -47,13 +47,13 @@ fn reset_button(name: &'static str, action: Action) -> El<'static> {
         .into()
 }
 fn link(name: &'static str, action: Action) -> El<'static> {
-    button(crate::typography::button_text(name).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(E(action))
         .into()
 }
 fn colored(name: &'static str, action: Action, c: Color) -> El<'static> {
-    button(crate::typography::button_text(name).size(crate::typography::px(15)))
+    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .padding([10, 12])
         .width(Fill)
         .style(move |theme, status| {
@@ -184,7 +184,7 @@ fn tx_line(t: &Value, date: String, i: Option<usize>) -> El<'static> {
     .align_y(Alignment::Center);
     if let Some(i) = i {
         bar = bar.push(link("Edit", Edit(i))).push(
-            button(
+            crate::keys::button(
                 crate::typography::button_text("Delete")
                     .size(crate::typography::px(15))
                     .style(crate::appearance::paint(RED)),
@@ -193,7 +193,8 @@ fn tx_line(t: &Value, date: String, i: Option<usize>) -> El<'static> {
             .on_press(E(Delete(i))),
         )
     }
-    card(x.push(bar))
+    let record=card(x.push(bar));
+    if i.is_some(){find::context(record,11,s(t,"id"),false)}else{record}
 }
 impl App {
     pub(super) fn gold_widget(&self) -> El<'_> {
@@ -266,7 +267,7 @@ impl App {
                         crate::typography::label("Leaving this screen will discard the open entry."),
                         row![
                             btn("Keep editing", Back),
-                            button(crate::typography::button_text("Discard"))
+                            crate::keys::button(crate::typography::button_text("Discard"))
                                 .style(button::danger)
                                 .on_press(E(Discard))
                         ]
@@ -340,7 +341,7 @@ impl App {
                         if f.mode == "reset" {
                             reset_button("Reset entire economy", Confirm)
                         } else {
-                            button(crate::typography::button_text("Confirm deletion"))
+                            crate::keys::button(crate::typography::button_text("Confirm deletion"))
                             .style(button::danger)
                             .on_press(E(Confirm))
                             .into()

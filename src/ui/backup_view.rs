@@ -45,8 +45,8 @@ impl App {
                     .push(crate::typography::label(&self.backups.status).style(crate::appearance::paint(GOLD)))
                     .push(
                         row![
-                            button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
-                            button(crate::typography::button_text(if creating {
+                            crate::keys::button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
+                            crate::keys::button(crate::typography::button_text(if creating {
                                 "Choose where to save"
                             } else {
                                 "Unlock and review"
@@ -61,7 +61,7 @@ impl App {
             return card(content.push(crate::typography::label("Clear local recovery history?").size(crate::typography::px(19)))
             .push("This permanently removes the previous workspace, the last import or reset snapshot, earlier note versions and the first notes recovery copy. You will lose those undo options.")
             .push("Current records, attachments, unsaved rescue files, external backups and original saves stay on disk.")
-            .push(row![button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),button(crate::typography::button_text("Clear recovery history")).style(button::danger).on_press(B(ClearHistory))].spacing(12)));
+            .push(row![crate::keys::button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),crate::keys::button(crate::typography::button_text("Clear recovery history")).style(button::danger).on_press(B(ClearHistory))].spacing(12)));
         }
         if self.backups.busy {
             return card(content.push(crate::typography::label(&self.backups.status)));
@@ -116,8 +116,8 @@ impl App {
                     .push("Recovery copies, existing media and your original save may remain on disk.")
                     .push(
                         row![
-                            button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
-                            button(crate::typography::button_text(confirm)).style(button::danger).on_press(B(Confirm))
+                            crate::keys::button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
+                            crate::keys::button(crate::typography::button_text(confirm)).style(button::danger).on_press(B(Confirm))
                         ]
                         .spacing(12),
                     ),
@@ -129,7 +129,7 @@ impl App {
         if self.store.native {
             let linked = crate::backup::linked_count(&self.reference.data);
             if linked > 0 {
-                content=content.push(crate::typography::label(format!("{linked} current attachment links still use the original save folder. Copy them before deleting it. Older recovery copies may still need the originals.")).style(crate::appearance::paint(GOLD))).push(button(crate::typography::button_text("Copy attachments to native storage")).on_press(B(CopyLinked)));
+                content=content.push(crate::typography::label(format!("{linked} current attachment links still use the original save folder. Copy them before deleting it. Older recovery copies may still need the originals.")).style(crate::appearance::paint(GOLD))).push(crate::keys::button(crate::typography::button_text("Copy attachments to native storage")).on_press(B(CopyLinked)));
             } else {
                 content = content.push(
                     crate::typography::label("No current note or journal attachments point to an older save folder.")
@@ -148,7 +148,7 @@ impl App {
             }
             content = content
                 .push("Back up your workspace, My checklist, current notes and drafts, pictures and linked files. Previous note versions stay on this device. New backups require a password. If you forget it, the backup cannot be recovered.")
-                .push(button(crate::typography::button_text("Create Backup")).on_press(B(Protect)));
+                .push(crate::keys::button(crate::typography::button_text("Create Backup")).on_press(B(Protect)));
         }
         content = content
             .push(
@@ -156,8 +156,8 @@ impl App {
             )
             .push(
                 row![
-                    button(crate::typography::button_text("Import backup")).on_press(B(Import)),
-                    button(crate::typography::button_text("Check storage"))
+                    crate::keys::button(crate::typography::button_text("Import backup")).on_press(B(Import)),
+                    crate::keys::button(crate::typography::button_text("Check storage"))
                         .style(button::secondary)
                         .on_press(B(Storage))
                 ]
@@ -165,17 +165,17 @@ impl App {
             );
         if self.undo_path().is_file() {
             content = content.push(
-                button(crate::typography::button_text("Undo last import or reset"))
+                crate::keys::button(crate::typography::button_text("Undo last import or reset"))
                     .on_press(B(Undo)),
             )
         }
         if self.store.native {
             content = content.push(iced::widget::horizontal_rule(1)).push(
                 row![
-                    button(crate::typography::button_text("Clear recovery history…"))
+                    crate::keys::button(crate::typography::button_text("Clear recovery history…"))
                         .style(button::secondary)
                         .on_press(B(ReviewHistory)),
-                    button(crate::typography::button_text("Reset workspace…"))
+                    crate::keys::button(crate::typography::button_text("Reset workspace…"))
                         .style(button::secondary)
                         .on_press(B(Reset))
                 ]
