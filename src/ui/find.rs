@@ -7,12 +7,12 @@ const SETTINGS: &[(&str,&str)] = &[
  ("Appearance and window","theme color contrast text font size scaling interface compact exit quit remember position navigation shortcuts acceleration"),
  ("Server and schedule","time zone timezone daily weekly automatic reset hour server region"),
  ("Sounds and celebrations","audio volume mute motion animation intensity confetti tasks achievements economy goals"),
- ("Visible sections","hide restore show sidebar navigation widgets"),
+ ("Visible sections","hide hidden restore show sidebar navigation widgets dailies weeklies goals achievements notes journal crafting economy player builds companions"),
  ("Privacy","lock unlock password security protection"),
  ("Workspace","characters setup storage starter"),
  ("Backups and recovery","export import backup restore recovery encrypted history"),
  ("Task resets","daily weekly reset progress"),
- ("Remove local data","danger zone wipe delete erase reset uninstall"),
+ ("Remove local data","danger zone wipe delete erase reset uninstall scan unused attachments files"),
 ];
 const PAGE:usize=7;
 
@@ -35,7 +35,7 @@ pub(crate) enum Action {
 #[derive(Default)]
 pub(crate) struct State {
  pub open:bool, scope:bool, query:String, recent:Vec<Key>, hits:Vec<Hit>, at:usize,
- context:Option<Key>, hint:String, pub group:Option<usize>,
+ context:Option<Key>, direct:bool, hint:String, pub group:Option<usize>,
 }
 struct Hit { key:Key, title:String, setting:Option<usize> }
 
@@ -57,6 +57,7 @@ fn matches_record(v:&Value,q:&str)->bool{
 fn hit(k:Key,v:&Value)->Hit{
  let (title,detail)=describe(v);
  let mut name:String=title.chars().take(90).collect();
+ if matches!(k.0,2..=5|9..=11) && !k.1.is_empty(){name.insert_str(0,"Edit  ·  ")}
  if k.0==8 { name.push_str(if k.2{" (companion)"}else{" (player)"}) }
  if !detail.is_empty(){name.push_str("   ·   ");name.extend(detail.chars().take(65))}
  Hit{key:k,title:name,setting:None}
@@ -81,7 +82,7 @@ impl App {
     }
     self.finder.recent=recent;
     for (p,(title,kind)) in PAGES.iter().copied().enumerate(){
-        if !self.finder.scope && title.to_lowercase().contains(&q){
+        if !self.finder.scope && title.to_lowercase().contains(&q) && (!q.is_empty() || !self.section_hidden(p)){
             hits.push(Hit{key:Key(p,String::new(),false),title:format!("Go to {title}"),setting:None});
         }
         if p==13 && (self.finder.scope||!q.is_empty()) && self.store.native {
@@ -150,7 +151,13 @@ impl App {
         9=>vec![("Edit research",Msg::Craft(crafting::Action::Edit(Some(i))))],
         10=>vec![("Edit achievement",Msg::Achievement(achievements::Action::Edit(Some(i))))],
         11=>vec![("Edit entry",Msg::Economy(economy::Action::Edit(i)))],
-        12=>vec![("Open note",Msg::Notes(notes::Msg::Select(i)))],
+        12=>{
+            let index=match &self.editor{
+                Some(e)=>match e.find_note(&id){Some(j)=>j,None=>return vec![]},
+                None=>i,
+            };
+            vec![("Open note",Msg::Notes(notes::Msg::Select(index)))]
+        }
         _=>vec![]
     }
  }
@@ -169,6 +176,7 @@ impl App {
     if self.setup.is_some() || self.comp_drag.is_some() || self.dashboard_dragging.is_some() || self.dashboard_resize.is_some(){return Task::none()}
     match a{
         Open|Navigate|Settings|Query(_) |Context(..) if !self.finder.open || !matches!(a,Query(_))=>{
+            self.finder.direct=matches!(a,Context(..));
             self.finder.open=true;
             self.finder.scope=matches!(a,Settings|Query(_));
             self.finder.query=if let Query(q)=&a{q.clone()}else{String::new()};
@@ -181,9 +189,12 @@ impl App {
             }
         }
         _ if !self.finder.open=>return Task::none(),
-        Close=>{if self.finder.context.take().is_some() {self.finder.at=0;}else{self.dismiss_find();return Task::none()} }
+        Close=>{
+            if self.finder.direct || self.finder.context.take().is_none(){self.dismiss_find();return Task::none()}
+            self.finder.at=0;
+        }
         Clear=>{self.finder.recent.clear();self.refresh_hits()}
-        Query(q)=>{self.finder.query=q;self.finder.context=None;self.refresh_hits()}
+        Query(q)=>{self.finder.direct=false;self.finder.query=q;self.finder.context=None;self.refresh_hits()}
         PickPage(i)=>{if i<self.finder.hits.len(){self.finder.at=i}}
         Step(delta)=>{
             let n=self.finder.context.as_ref().map_or(self.finder.hits.len(),|k|self.commands(k).len());
@@ -201,7 +212,7 @@ impl App {
                 Run(i)=>{let Some(k)=self.finder.context.clone()else{return Task::none()};(k,None,i)}
                 _=>unreachable!()
             };
-            if self.form.is_some() || matches!(self.companions.screen,companions::Screen::Identity|companions::Screen::Build) ||
+            if (self.page==5 && self.form.is_some()) || (self.page==6 && matches!(self.companions.screen,companions::Screen::Identity|companions::Screen::Build)) ||
                 (self.page==k.0 && (self.prefs.is_some()||self.tasks.draft.is_some()||self.player.page==player::Page::Editor||self.achievements.editing()||self.crafting.editing()||self.economy.form.is_some()||self.journal.editing())){
                 self.finder.hint="Finish or cancel the current edit first. Press Escape to go back.".into();
                 return focus()
@@ -210,6 +221,10 @@ impl App {
                 self.finder.hint="Close the Notes dialog or exit Focus before changing sections.".into();return focus()
             }
             if !k.1.is_empty() && k.resolve(self).is_none(){self.finder.context=None;self.refresh_hits();return focus()}
+            if self.page==12 && k.0==12 && !self.save_notes(){
+                self.finder.hint="The current note could not be saved. Return to Notes and try again.".into();
+                return focus()
+            }
             self.dismiss_find();
             let nav=if self.page!=k.0 || k.1.is_empty(){self.update(Msg::Page(k.0))}else{Task::none()};
             if self.page!=k.0 {return nav}
@@ -232,7 +247,8 @@ impl App {
     let mut body=column![
         row![heading(if f.scope{"Search settings"}else{"Search workspace"}),horizontal_space(),crate::keys::button(bt("Back   Esc")).on_press(Msg::Find(Action::Close))].spacing(10),
         text_input("Type to search…",&f.query).id(text_input::Id::new("workspace-find")).on_input(|q|Msg::Find(Action::Query(q))).on_submit(Msg::Find(Action::Activate)).padding(12),
-        txt("Up / Down to select    ·    Enter to open    ·    Shift+F10 for record actions")
+        txt("Up / Down to select    ·    Enter to open    ·    Shift+F10 for record actions"),
+        txt("F6 opens navigation. Use Tab to move between controls and arrows to adjust choices.").size(crate::typography::px(14))
     ].spacing(10);
     if !f.hint.is_empty(){body=body.push(txt(&f.hint).style(appearance::paint(GOLD)))}
     if let Some(k)=&f.context{
@@ -305,4 +321,51 @@ mod tests{
     app.refresh_hits();
     assert!(app.finder.hits.is_empty() && app.finder.recent.is_empty());
  }
+}
+
+#[test]
+fn settings_and_keyboard_navigation(){
+    let mut app=App::default();
+    app.setup=None;
+    app.store.native=true;
+    app.store.blocked=false;
+    app.reference.data=crate::setup::fresh();
+    let _=app.update(Msg::Find(Action::Settings));
+    let _=app.update(Msg::Find(Action::Query("mute".into())));
+    assert!(app.finder.open);
+    assert_eq!(app.finder.hits.len(),1);
+    assert_eq!(app.finder.hits[0].setting,Some(2));
+    let _=app.update(Msg::Find(Action::Activate));
+    assert_eq!(app.page,13);
+    assert!(app.prefs.is_some());
+    assert_eq!(app.finder.group,Some(2));
+    let _=app.update(Msg::Pref(appearance::Action::Cancel));
+    let _=app.update(Msg::Find(Action::Navigate));
+    let _=app.update(Msg::Find(Action::Step(-1)));
+    assert_eq!(app.finder.hits[app.finder.at].key.0,13);
+    let _=app.update(Msg::ExitDecision(false));
+    assert!(!app.finder.open);
+}
+#[test]
+fn large_search_and_draft_protection(){
+    use serde_json::json;
+    let mut app=App::default();
+    app.setup=None;
+    app.store.native=true;
+    app.page=2;
+    let items:Vec<_>=(0..5000).map(|n|json!({"id":format!("d{n}"),"title":format!("Test entry {n}"),"type":"daily"})).collect();
+    app.reference.data=json!({"items":items,"settings":{}});
+    app.tasks.draft=Some(json!({"title":"Unsaved"}));
+    let _=app.update(Msg::Find(Action::Open));
+    let _=app.update(Msg::Find(Action::Query("test entry".into())));
+    assert_eq!(app.finder.hits.len(),5000);
+    let _=app.update(Msg::Find(Action::Step(-1)));
+    assert_eq!(app.finder.at,4999);
+    let _=app.update(Msg::Find(Action::Activate));
+    assert!(app.finder.open);
+    assert_eq!(app.tasks.draft.as_ref().unwrap()["title"],"Unsaved");
+    let _=app.update(Msg::Find(Action::Query("nothing matches".into())));
+    assert!(app.finder.hits.is_empty());
+    let _=app.update(Msg::Find(Action::Activate));
+    assert!(app.finder.open);
 }

@@ -48,6 +48,7 @@ pub(crate) enum Msg {
     Inspect(usize),
     Detach(usize),
     Home,
+    WorkspaceSearch,
     Archive,
     Filter(String),
     Sort(String),
@@ -213,6 +214,9 @@ impl Editor {
         };
         app.activate();
         app
+    }
+    pub(crate) fn find_note(&self,id:&str)->Option<usize>{
+        self.book.notes.iter().position(|n|n.original["id"]==id)
     }
     pub(crate) fn search_ready(&self)->bool {self.ask==0 && !self.locked}
     fn note(&self) -> &Note {
@@ -970,6 +974,7 @@ impl Editor {
                 ClearStyle => "Clear inline styles · Ctrl+Shift+B",
                 Undo => "Undo · Ctrl+Z",
                 Redo => "Redo · Ctrl+Y",
+                WorkspaceSearch => "Search workspace · Ctrl+Shift+F",
                 Tools(1) if name == "Find" => "Find and replace · Ctrl+F",
                 Tools(2) if name == "Link" => "Edit link · Ctrl+K",
                 Fmt(Format::Gap) => "Cycle paragraph spacing",
@@ -1110,6 +1115,7 @@ impl Editor {
                     text(n.title.clone()).size(19),
                     horizontal_space(),
                     btn("Save", Save),
+                    btn("Search", WorkspaceSearch),
                     btn("Exit focus", Extra(extra::Action::ExitFocus))
                 ]
                 .align_y(Alignment::Center)

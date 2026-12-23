@@ -401,7 +401,7 @@ impl App {
     }
     fn update(&mut self, m: Msg) -> Task<Msg> {
         if let Msg::Tab(reverse)=m {
-            return if reverse {iced::widget::focus_previous()}else{iced::widget::focus_next()}
+            return (if reverse {iced::widget::focus_previous()}else{iced::widget::focus_next()}).chain(keys::reveal())
         }
         if let Msg::Privacy(a) = m {
             return self.privacy_action(a);
@@ -619,6 +619,7 @@ impl App {
                 }
                 return Task::none();
             }
+            Msg::Notes(notes::Msg::WorkspaceSearch) => return self.find_action(ui::find::Action::Open),
             Msg::Notes(notes::Msg::Home) => return self.update(Msg::Page(0)),
             Msg::Notes(action) => return self.note_action(action),
             Msg::Page(i) if self.editor.is_some() => {

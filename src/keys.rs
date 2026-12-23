@@ -16,12 +16,12 @@ impl Focusable for Focus {
 pub(crate) struct Control<W,M>{
     widget:W,
     action:Option<M>,
-    checked:bool,
+    checked:Option<bool>,
     arrows:Option<Box<(M,M)>>,
 }
 pub(crate) type KeyButton<'a,M>=Control<Button<'a,M>,M>;
 pub(crate) fn button<'a,M:Clone+'a>(body:impl Into<Element<'a,M>>)->KeyButton<'a,M>{
-    Control{widget:btn(body),action:None,arrows:None,checked:false}
+    Control{widget:btn(body),action:None,arrows:None,checked:None}
 }
 impl<'a,M:Clone+'a> Control<Button<'a,M>,M>{
     pub fn on_press(self,m:M)->Self{self.on_press_maybe(Some(m))}
@@ -31,18 +31,17 @@ impl<'a,M:Clone+'a> Control<Button<'a,M>,M>{
         self
     }
     pub fn width(mut self,w:impl Into<Length>)->Self{self.widget=self.widget.width(w);self}
-    pub fn height(mut self,h:impl Into<Length>)->Self{self.widget=self.widget.height(h);self}
     pub fn padding(mut self,p:impl Into<Padding>)->Self{self.widget=self.widget.padding(p);self}
     pub fn style(mut self,s:impl Fn(&Theme,btn::Status)->btn::Style+'a)->Self{
         self.widget=self.widget.style(s);self
     }
 }
 pub(crate) fn checkbox<'a,M:Clone+'a>(name:impl Into<String>,checked:bool)->Control<Checkbox<'a,M>,M>{
-    Control{widget:iced::widget::checkbox(name,checked).text_size(crate::typography::px(16)),action:None,arrows:None,checked}
+    Control{widget:iced::widget::checkbox(name,checked).text_size(crate::typography::px(16)),action:None,arrows:None,checked:Some(checked)}
 }
 impl<'a,M:Clone+'a> Control<Checkbox<'a,M>,M>{
     pub fn on_toggle(mut self,f:impl Fn(bool)->M+'a)->Self{
-        self.action=Some(f(!self.checked));
+        self.action=Some(f(!self.checked.unwrap_or_default()));
         self.widget=self.widget.on_toggle(f);self
     }
     pub fn width(mut self,w:impl Into<Length>)->Self{self.widget=self.widget.width(w);self}
@@ -88,7 +87,7 @@ impl<M:Clone,W:Widget<M,Theme,Renderer>> Widget<M,Theme,Renderer> for Control<W,
             if let Event::Keyboard(KeyEvent::KeyPressed{key:Key::Named(Named::Enter|Named::Space),modifiers,..})=&e{
                 if modifiers.is_empty(){
                     if let Some(m)=self.action.clone(){
-                        f.0=false;
+                        if self.arrows.is_none() && self.checked.is_none() {f.0=false}
                         shell.publish(m);
                         return event::Status::Captured
                     }
@@ -161,7 +160,7 @@ where T:Clone+ToString+PartialEq+'a,L:Borrow<[T]>+'a,M:Clone+'a{
         let next=at.map_or(0,|i|(i+1)%n);
         Box::new((choose(list[previous].clone()),choose(list[next].clone())))
     });
-    Control{widget:PickList::new(options,selected,choose).text_size(crate::typography::px(16)),checked:false,arrows,action:None}
+    Control{widget:PickList::new(options,selected,choose).text_size(crate::typography::px(16)),checked:None,arrows,action:None}
 }
 impl<'a,T,L,M> Control<PickList<'a,T,L,T,M>,M>
 where T:Clone+ToString+PartialEq+'a,L:Borrow<[T]>+'a,M:Clone+'a{
@@ -172,5 +171,59 @@ where T:Clone+ToString+PartialEq+'a,L:Borrow<[T]>+'a,M:Clone+'a{
 }
 pub fn level<'a,M:Clone+'a>(min:u8,max:u8,value:u8,change:impl Fn(u8)->M+'a)->Element<'a,M>{
     let arrows=Some(Box::new((change(value.saturating_sub(5).max(min)),change(value.saturating_add(5).min(max)))));
-    Control{widget:iced::widget::slider(min..=max,value,change).step(5u8).width(Length::Fill),action:None,checked:false,arrows}.into()
+    Control{widget:iced::widget::slider(min..=max,value,change).step(5u8).width(Length::Fill),action:None,checked:None,arrows}.into()
+}
+
+// First locate the new focus, then scroll the containing viewport only.
+use iced::advanced::widget::{Id, operation::{Outcome,Scrollable,scrollable::AbsoluteOffset}};
+#[derive(Default)]
+struct Reveal {
+    index:usize,
+    region:Option<usize>,
+    pending:Option<usize>,
+    bounds:Rectangle,
+    found:Option<(usize,Rectangle)>,
+    target:Option<(usize,Rectangle)>,
+}
+fn offset(start:f32,length:f32,edge:f32,extent:f32)->f32{
+    if length>extent{return 0.}
+    if start<edge+5. {start-edge-5.}
+    else {(start+length-edge-extent+5.).max(0.)}
+}
+impl Operation<crate::Msg> for Reveal {
+    fn container(&mut self,_:Option<&Id>,bounds:Rectangle,visit:&mut dyn FnMut(&mut dyn Operation<crate::Msg>)){
+        let parent=(self.bounds,self.region);
+        self.bounds=bounds;
+        if let Some(n)=self.pending.take(){self.region=Some(n)}
+        visit(self);
+        (self.bounds,self.region)=parent;
+    }
+    fn scrollable(&mut self,s:&mut dyn Scrollable,_:Option<&Id>,b:Rectangle,content:Rectangle,translation:iced::Vector){
+        self.index+=1;
+        self.pending=Some(self.index);
+        if let Some((n,r))=self.target{
+            if n==self.index{
+                let x=offset(r.x-translation.x,r.width,b.x,b.width);
+                let y=offset(r.y-translation.y,r.height,b.y,b.height);
+                if x!=0. || y!=0.{s.scroll_by(AbsoluteOffset{x,y},b,content)}
+            }
+        }
+    }
+    fn focusable(&mut self,state:&mut dyn Focusable,_:Option<&Id>){
+        if state.is_focused(){self.found=self.region.map(|n|(n,self.bounds))}
+    }
+    fn finish(&self)->Outcome<crate::Msg>{
+        if self.target.is_none() && self.found.is_some(){
+            Outcome::Chain(Box::new(Self{target:self.found,..Default::default()}))
+        }else{Outcome::None}
+    }
+}
+pub fn reveal()->iced::Task<crate::Msg>{
+    iced::advanced::widget::operate(Reveal::default())
+}
+#[test]
+fn reveal_only_if_outside(){
+    assert_eq!(offset(80.,40.,50.,90.),0.);
+    assert_eq!(offset(130.,40.,50.,90.),35.);
+    assert_eq!(offset(20.,40.,50.,90.),-35.);
 }

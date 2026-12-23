@@ -704,6 +704,7 @@ mod tests {
                     Edit,
                     Scheme(s.name.into()),
                     Compact(index % 2 == 1),
+                    TextPercent(if index%2==0 {125}else{100}),
                     Shortcuts(true),
                 ],
             );
