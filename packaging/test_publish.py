@@ -12,6 +12,18 @@ with patch.dict(os.environ, GITHUB_SHA="a"*40, GITHUB_RUN_ID="123", GITHUB_REPOS
     spec.loader.exec_module(beta)
 
 
+class Platforms(unittest.TestCase):
+    def test_release_targets(self):
+        linux = {"name": "ESO-Command-Center-linux-amd64"}
+        windows = {"name": "ESO-Command-Center-windows-x64"}
+        retired = {"name": "ESO-Command-Center-macos-intel"}
+        beta.validate_targets([windows, linux])
+        for files in ([], [linux], [windows], [linux, linux], [linux, retired],
+                      [windows, linux, retired], [linux, windows, windows]):
+            with self.subTest(files=files), self.assertRaises(RuntimeError):
+                beta.validate_targets(files)
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -90,14 +102,6 @@ class Recovery(unittest.TestCase):
         self.assertEqual(self.draft["body"], "Notes")
         with self.assertRaisesRegex(RuntimeError, "Already published"):
             beta.publish(self.packages, "Notes")
-
-    def test_beta10_targets(self):
-        names = beta.expected_artifacts("v1.0.0-beta.10", True)
-        self.assertEqual(names, {"ESO-Command-Center-" + p for p in
-                                 ("linux-amd64", "windows-x64", "macos-intel")})
-        self.assertEqual(len(beta.expected_artifacts("v1.0.0-beta.10", False)), 4)
-        with self.assertRaisesRegex(RuntimeError, "Unexpected partial"):
-            beta.expected_artifacts("v1.0.0-beta.11", True)
 
     def test_source_conflict(self):
         self.interrupt("tag")

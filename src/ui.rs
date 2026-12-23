@@ -5,6 +5,7 @@ mod craft_view;
 mod economy_view;
 mod journal_view;
 mod maintenance_view;
+mod navigation;
 mod player_view;
 mod preferences;
 mod privacy_view;
@@ -116,10 +117,32 @@ fn heading(s: &str) -> iced::widget::Text<'_> {
 fn label(s: &str) -> iced::widget::Text<'_> {
     text(s).size(13).style(crate::appearance::paint(GOLD))
 }
-fn nav(i: usize, active: bool, compact: bool) -> El<'static> {
-    button(crate::typography::button_text(PAGES[i].0).size(16))
+fn destination(page: usize, title: &'static str, color: Color, compact: bool) -> El<'static> {
+    let side: u16 = if compact { 16 } else { 20 };
+    row![
+        image(navigation::icon(page, color)).width(side).height(side),
+        crate::typography::button_text(title).size(if compact { 16 } else { 17 })
+    ]
+    .spacing(if compact { 7 } else { 10 })
+    .align_y(Alignment::Center)
+    .into()
+}
+
+impl App {
+    fn dashboard_link(&self, page: usize, title: &'static str) -> El<'static> {
+        button(destination(page, title, self.scheme().accent, self.compact()))
+            .padding(if self.compact() { [4, 6] } else { [7, 8] })
+            .style(button::text)
+            .on_press(Msg::Page(page))
+            .into()
+    }
+}
+
+fn nav(i: usize, active: bool, compact: bool, scheme: &appearance::Scheme) -> El<'static> {
+    let tint = if active { scheme.accent } else { scheme.ink };
+    button(destination(i, PAGES[i].0, tint, compact))
         .width(Fill)
-        .padding([if compact { 4 } else { 8 }, 14])
+        .padding([if compact { 4 } else { 10 }, 12])
         .on_press(Msg::Page(i))
         .style(move |theme, status| {
             let p = crate::appearance::palette(theme);
@@ -255,7 +278,7 @@ impl App {
         if let Some(w) = &self.setup {
             return self.setup_view(w);
         }
-        let mut menu = column![].spacing(3);
+        let mut menu = column![].spacing(if self.compact() { 3 } else { 6 });
         for i in 0..PAGES.len() {
             if i == 5 && self.store.native {
                 continue;
@@ -268,7 +291,7 @@ impl App {
             } {
                 menu = menu.push(container(label(t)).padding([10, 14]))
             }
-            menu = menu.push(nav(i, i == self.page, self.compact()))
+            menu = menu.push(nav(i, i == self.page, self.compact(), self.scheme()))
         }
         let mut rail_body = column![
             row![
@@ -286,7 +309,7 @@ impl App {
         if self.shortcuts() && self.page != 12 {
             rail_body = rail_body.push(
                 row![
-                    button(crate::typography::button_text("Dashboard"))
+                    button(destination(0, "Dashboard", self.scheme().theme().extended_palette().secondary.base.text, self.compact()))
                         .on_press(Msg::Page(0))
                         .style(button::secondary),
                     button(crate::typography::button_text("Top"))
@@ -367,7 +390,7 @@ impl App {
         }
         let navigation = container(
             row![
-                button(crate::typography::button_text("Dashboard")).on_press(Msg::Page(0)),
+                button(destination(0, "Dashboard", self.scheme().theme().extended_palette().primary.base.text, self.compact())).on_press(Msg::Page(0)),
                 button(crate::typography::button_text("Go to top"))
                     .style(button::secondary)
                     .on_press(Msg::Pref(appearance::Action::Top))
@@ -448,9 +471,7 @@ impl App {
         }
         card(
             body.push(
-                button(crate::typography::button_text("Manage characters"))
-                    .style(button::text)
-                    .on_press(Msg::Page(5)),
+                self.dashboard_link(5, "Manage characters"),
             ),
         )
     }
@@ -474,10 +495,7 @@ impl App {
                 setup::zone(settings)
             ))
             .style(crate::appearance::paint(MUTED)),
-            horizontal_space(),
-            button(crate::typography::button_text("Data sources"))
-                .on_press(Msg::Page(13))
-                .style(button::text)
+            horizontal_space()
         ]
         .spacing(12)
         .align_y(Alignment::Center);
@@ -635,9 +653,7 @@ impl App {
         let mut tasks = column![row![
             text("Daily checklist").size(21),
             horizontal_space(),
-            button(crate::typography::button_text("View all"))
-                .style(button::text)
-                .on_press(Msg::Page(2))
+            self.dashboard_link(2, "View all")
         ]
         .align_y(Alignment::Center)]
         .spacing(14);
@@ -674,9 +690,7 @@ impl App {
         for i in [5, 6, 7, 8] {
             roster = roster.push(
                 row![
-                    button(crate::typography::button_text(PAGES[i].0))
-                        .style(button::text)
-                        .on_press(Msg::Page(i)),
+                    self.dashboard_link(i, PAGES[i].0),
                     horizontal_space(),
                     text(self.records(i).len().to_string()).style(crate::appearance::paint(GOLD))
                 ]
@@ -743,9 +757,7 @@ impl App {
                             .size(14)
                             .style(crate::appearance::paint(MUTED)),
                         iced::widget::progress_bar(0.0..=100.0, percent).height(8),
-                        button(crate::typography::button_text("View all"))
-                            .style(button::text)
-                            .on_press(Msg::Page(page))
+                        self.dashboard_link(page, "View all")
                     ]
                     .spacing(8),
                 ),
@@ -794,7 +806,7 @@ impl App {
                     text(format!("{n} open tasks"))
                         .size(15)
                         .style(crate::appearance::paint(MUTED)),
-                    button(crate::typography::button_text("Open checklist")).on_press(Msg::Page(1))
+                    self.dashboard_link(1, "Open checklist")
                 ]
                 .spacing(10),
             ),
