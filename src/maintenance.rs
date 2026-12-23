@@ -75,7 +75,7 @@ fn owned(dir: &str, n: &str) -> bool {
     if dir.contains('/') {
         return media(dir, n);
     }
-    if dir.is_empty() && n == "setup-skipped" {
+    if dir.is_empty() && (n == "setup-skipped" || n == crate::privacy::FILE) {
         return true;
     }
     let Some(s) = n.strip_suffix(".json") else {
@@ -100,7 +100,7 @@ fn temporary(dir: &str, n: &str) -> bool {
     };
     owned(dir, &format!("{stem}.json"))
         || owned(dir, &format!("{stem}.png"))
-        || (dir.is_empty() && stem == "setup-skipped")
+        || (dir.is_empty() && matches!(stem, "setup-skipped" | "app-lock-v1" | "deletion-pending-v1"))
 }
 type Plan = BTreeMap<PathBuf, u64>;
 // A conservative union across every JSON string also covers drafts, embedded
@@ -290,7 +290,7 @@ impl State {
     pub fn active(&self) -> bool {
         !matches!(self.screen, Screen::Idle)
     }
-    fn exclusive<T>(&mut self, store: &Store, f: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
+    pub(crate) fn exclusive<T>(&mut self, store: &Store, f: impl FnOnce(&Path) -> Result<T>) -> Result<T> {
         let root = store.path.parent().ok_or("Missing storage")?;
         real(root)?;
         let _guard = store.lock()?;

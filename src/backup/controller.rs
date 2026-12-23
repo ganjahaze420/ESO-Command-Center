@@ -180,6 +180,7 @@ impl App {
                             let width = self.window_width;
                             *self = App::default();
                             self.window_width = width;
+                            if welcome { self.privacy.offer(); }
                             self.page = if welcome { 0 } else { 13 };
                             self.backups.status=if p.reset{"Workspace reset. Use Undo last import or reset to recover your records."}else if p.undo{"Previous workspace and checklist restored."}else{"Import complete. Open the Dashboard to review your data."}.into();
                         }

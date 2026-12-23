@@ -749,3 +749,19 @@ fn multi_year_recovery() {
 fn decade_at_task_limit() {
     years_of_use(3653, 5000)
 }
+
+#[test]
+fn import_preserves_device_password_settings() {
+    let root = Temp::new();
+    let (store, old) = start(&root.0);
+    let local = root.0.join(crate::privacy::FILE);
+    fs::write(&local, b"device-only sentinel").unwrap();
+    let archive = collect(&root.0, sample(&root.0), Some(&Planner::default())).unwrap();
+    assert!(!archive.contains_key(crate::privacy::FILE));
+    assert!(!archive.values().any(|s| s.windows(20).any(|b| b == b"device-only sentinel")));
+    let source = root.0.join("import.json");
+    fs::write(&source, encode(&crate::setup::fresh()).unwrap()).unwrap();
+    let incoming = prepare(&source, false).unwrap();
+    install(&store, &old.data, &Planner::default(), &incoming).unwrap();
+    assert_eq!(fs::read(local).unwrap(), b"device-only sentinel");
+}

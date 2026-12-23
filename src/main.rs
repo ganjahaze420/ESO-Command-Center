@@ -21,6 +21,7 @@ mod offline;
 )]
 mod platform;
 mod player;
+mod privacy;
 #[cfg(test)]
 mod render;
 mod setup;
@@ -142,13 +143,14 @@ fn main() -> iced::Result {
         })
         .run_with(move || {
             let mut app = initial;
-            if !app.maintenance.active() {
+            if !app.maintenance.active() && !app.privacy.active() {
                 app.monitor(false);
             }
             (app, Task::none())
         })
 }
 struct App {
+    privacy: privacy::State,
     maintenance: maintenance::State,
     task_queries: [String; 3],
     pinned_done: [bool; 3],
@@ -189,6 +191,7 @@ struct App {
 }
 #[derive(Debug, Clone)]
 enum Msg {
+    Privacy(privacy::Action),
     Maintenance(maintenance::Action),
     PinnedView(usize, bool),
     CompStart(usize),
@@ -253,12 +256,28 @@ impl Default for App {
                 maintenance::State::start(p.parent().ok_or("Missing application directory")?)
             })
             .unwrap_or_else(maintenance::State::stopped);
-        let recovery = if maintenance.active() {
+        #[cfg(test)]
+        let privacy = privacy::State::default();
+        #[cfg(not(test))]
+        let privacy = if maintenance.active() {
+            privacy::State::default()
+        } else {
+            data::location().ok().and_then(|p| p.parent().map(privacy::State::start)).unwrap_or_default()
+        };
+        Self::load_session(maintenance, privacy)
+    }
+}
+impl App {
+    fn load_session(maintenance: maintenance::State, privacy: privacy::State) -> Self {
+        let blocked = maintenance.active() || privacy.active();
+        let recovery = if blocked {
             Some("Storage maintenance pending.".into())
         } else {
             data::location().ok().and_then(|p| backup::resume(&p).err())
         };
-        let (planner, mut path, error) =
+        let (planner, mut path, error) = if blocked {
+            (Planner::default(), None, String::new())
+        } else {
             match data::location().and_then(|p| Ok((Planner::load(&p)?, p))) {
                 Ok((a, p)) => (a, Some(p), String::new()),
                 Err(e) => (
@@ -266,14 +285,17 @@ impl Default for App {
                     None,
                     format!("Planner locked. Could not load local data ({e})."),
                 ),
-            };
+            }
+        };
         let mut reference = Reference::load();
-        let mut store = store::Store::open(
-            data::location()
-                .map(|p| p.with_file_name("workspace-v1.json"))
-                .unwrap_or_default(),
-            &mut reference,
-        );
+        let store_path = data::location()
+            .map(|p| p.with_file_name("workspace-v1.json"))
+            .unwrap_or_default();
+        let mut store = if blocked {
+            store::Store { path: store_path, native: false, blocked: true, notice: String::new() }
+        } else {
+            store::Store::open(store_path, &mut reference)
+        };
         if let Some(e) = recovery {
             store.native = false;
             store.blocked = true;
@@ -282,6 +304,7 @@ impl Default for App {
             path = None;
         }
         App {
+            privacy,
             maintenance,
             backups: Default::default(),
             editor: None,
@@ -343,6 +366,12 @@ impl App {
         }
     }
     fn update(&mut self, m: Msg) -> Task<Msg> {
+        if let Msg::Privacy(a) = m {
+            return self.privacy_action(a);
+        }
+        if self.privacy.active() && !self.maintenance.active() {
+            return if matches!(m, Msg::Close(_)) { iced::exit() } else { Task::none() };
+        }
         if let Msg::Maintenance(a) = m {
             return self.maintain(a);
         }
@@ -714,9 +743,11 @@ impl App {
             );
             self.store.notice.clear();
             let finished = matches!(action, setup::Action::Finish);
+            let first = !self.store.native;
             if let Err(e) = self.setup_action(action) {
                 self.store.notice = e
-            } else if finished {
+            } else if finished && self.setup.is_none() {
+                if first { self.privacy.offer(); }
                 self.monitor(false)
             }
             if snap || !self.store.notice.is_empty() {

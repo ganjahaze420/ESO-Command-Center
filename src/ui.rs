@@ -7,6 +7,7 @@ mod journal_view;
 mod maintenance_view;
 mod player_view;
 mod preferences;
+mod privacy_view;
 mod task_view;
 use super::*;
 use iced::{
@@ -227,6 +228,9 @@ impl App {
     pub fn view(&self) -> El<'_> {
         if self.maintenance.active() {
             return self.maintenance_view();
+        }
+        if self.privacy.active() {
+            return self.privacy_view();
         }
         let base = self.base_view();
         if let Some(at) = self.achievements.celebration {
@@ -1275,6 +1279,7 @@ column![text("Replace the native workspace with the previous saved version? Your
         }
         column![
             self.preference_summary(),
+            self.privacy_controls(),
             self.workspace_controls(),
             self.backups_panel(),
             self.reset_controls(),

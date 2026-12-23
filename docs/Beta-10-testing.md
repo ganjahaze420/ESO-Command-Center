@@ -41,3 +41,11 @@ Close older versions first. The new maintenance lock coordinates updated instanc
 ## Long-term recovery tests (#43)
 
 Run `cargo test --locked` for the 1,095-day reset simulation, 120 tasks, ledger history, duplicate attachment bytes, wrong password, import recovery and simulated disk-full write. Run `cargo test --locked decade_at_task_limit -- --ignored` for the 3,653-day case with 5,000 tasks. Both use synthetic workspaces and advance a simulated clock before populating the full ledger and task list. No real disk is filled. Record the platform, result, elapsed time and peak memory when available.
+
+## Optional application password (#22)
+
+Complete first-run setup with a new workspace or by importing a backup. Choose whether to set an application password. The default is off. Skipping setup leaves it off. Rerunning setup preserves the existing choice. In **Settings → Privacy & Security**, enabling requires a matching password of at least 12 characters. Changing or disabling requires the current password.
+
+This is a local opening prompt. It does not encrypt workspace files, images, notes, the checklist, attachments or recovery copies. People who can access your files can read them or remove the lock. Use your operating system account and disk encryption for file protection. There is no online account, password escrow or in-app password recovery. The app saves a salted Argon2id verifier separately from workspace data. The password itself is never exported. Exported backup passwords are independent.
+
+Test cancel, mismatch, wrong password, restart, change, disable and re-enable in a disposable profile. Try a backup restore and check the local lock remains enabled. Confirm a locked startup cannot navigate, show personal records or run automatic resets until unlocked. Confirm permanent deletion removes the local verifier with the other managed files.
