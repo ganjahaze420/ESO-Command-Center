@@ -1,0 +1,20 @@
+name: Resolve Beta 11 dependency subset
+on:
+  push:
+    branches: [beta11/resolve-lock-48]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          cargo update -p libc --precise 0.2.192
+          cargo metadata --locked --format-version 1 --no-deps >/dev/null
+          sha256sum Cargo.lock
+          echo BEGIN_LOCK
+          cat Cargo.lock
+          echo END_LOCK

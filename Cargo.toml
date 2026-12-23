@@ -9,25 +9,25 @@ license = "GPL-3.0-only"
 aes-gcm = "0.10.3"
 argon2 = {version="0.5.3",features=["zeroize"]}
 zeroize = "1"
-getrandom = "0.3"
-skrifa = "0.22.3"
+getrandom = "0.4"
+skrifa = "0.50.0"
 libc = "0.2"
 zip = {version="9.10",default-features=false,features=["deflate-flate2-zlib-rs"]}
 sha2="0.10"
 rustix={version="1",features=["fs"]}
 iced = { version = "=0.13.1", features = ["image-without-codecs","tokio","advanced"] }
-image = { version = "=0.25.6", default-features = false, features = ["png","jpeg","webp"] }
+image = { version = "=0.25.10", default-features = false, features = ["png","jpeg","webp"] }
 serde = {version="1", features=["derive"]}
 serde_json = { version="1", features=["arbitrary_precision"] }
-dirs = "6"
-base64 = "0.22"
+dirs = "7"
+base64 = "0.23"
 chrono = {version="0.4", default-features=false, features=["now"]}
 chrono-tz = "0.10"
 rfd = "0.18"
 unicode-segmentation = "1"
 pulldown-cmark="0.13"
-scraper={version="0.24",default-features=false}
-ego-tree="0.10"
+scraper={version="0.29",default-features=false}
+ego-tree="0.11"
 
 [profile.dev]
 debug = 0
@@ -52,4 +52,4 @@ iced_core = "0.13"
 iced_glyphon = { path = "vendor/iced_glyphon" }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version="=0.61.2", features=["Win32_Graphics_Gdi","Win32_Graphics_Printing","Win32_Storage_Xps"] }
+windows-sys = { version="=0.101.0", features=["Win32_Graphics_Gdi","Win32_Graphics_Printing","Win32_Storage_Xps"] }
