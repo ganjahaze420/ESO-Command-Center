@@ -207,9 +207,7 @@ impl App {
                 text(format!("Bank   {}", gold(b.bank))),
                 text(format!("Net profit   {}", gold(b.net())))
                     .style(crate::appearance::paint(tint(b.net()))),
-                button(crate::typography::button_text("Open ledger"))
-                    .style(button::text)
-                    .on_press(Msg::Page(11))
+                self.dashboard_link(11, "Open ledger")
             ]
             .spacing(8),
         )
@@ -247,9 +245,7 @@ impl App {
         }
         card(
             v.push(
-                button(crate::typography::button_text("View goals"))
-                    .style(button::text)
-                    .on_press(Msg::Page(4)),
+                self.dashboard_link(4, "View goals"),
             ),
         )
     }
