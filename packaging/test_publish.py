@@ -12,6 +12,18 @@ with patch.dict(os.environ, GITHUB_SHA="a"*40, GITHUB_RUN_ID="123", GITHUB_REPOS
     spec.loader.exec_module(beta)
 
 
+class Platforms(unittest.TestCase):
+    def test_release_targets(self):
+        linux = {"name": "ESO-Command-Center-linux-amd64"}
+        windows = {"name": "ESO-Command-Center-windows-x64"}
+        retired = {"name": "ESO-Command-Center-macos-intel"}
+        beta.validate_targets([windows, linux])
+        for files in ([], [linux], [windows], [linux, linux], [linux, retired],
+                      [windows, linux, retired], [linux, windows, windows]):
+            with self.subTest(files=files), self.assertRaises(RuntimeError):
+                beta.validate_targets(files)
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

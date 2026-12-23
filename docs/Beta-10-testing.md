@@ -1,6 +1,6 @@
 # Beta 10 testing notes
 
-Beta 10 is available for Linux, Windows and Intel Mac. Apple silicon remains on Beta 9. Use a separate test account and fictional records. Keep original saves and backups private.
+Use a separate test account and fictional records. Keep original saves and backups private.
 
 ## Duplicate attachments (#13)
 
@@ -13,7 +13,7 @@ Beta 10 is available for Linux, Windows and Intel Mac. Apple silicon remains on 
 
 In Settings, choose **Import backup** and select the original file directly. A protected backup renamed to .bin can trigger the password prompt when its header matches. The app still checks the password and the full archive. Avoid expanding or recompressing the backup.
 
-On Intel macOS, try an unchanged ZIP from Linux through setup and Settings. Compare file digests privately before testing. If import fails, report only the application version, platform, steps and error category. The cause of the original Mac report remains unconfirmed.
+On Windows, try an unchanged ZIP from Linux through setup and Settings. Compare file digests privately before testing. If import fails, report only the application version, platform, steps and error category.
 
 ## Character filters (#14)
 
@@ -31,7 +31,7 @@ Close all earlier versions before testing. A clean profile starts with setup. Sk
 
 ## Local storage and removal (#16, #41)
 
-Close older versions first. The new maintenance lock coordinates updated instances only. Use a disposable OS account with fictional records. The local folder is `eso-command-center-native` under the platform’s local data directory, normally Linux `~/.local/share`, Windows `%LOCALAPPDATA%` or macOS `~/Library/Application Support`.
+Close older versions first. The new maintenance lock coordinates updated instances only. Use a disposable OS account with fictional records. The local folder is `eso-command-center-native` under the platform’s local data directory, normally Linux `~/.local/share` or Windows `%LOCALAPPDATA%`.
 
 - **Scan for unused files** lists a count and estimated size. Cancel first. Check a second open instance blocks cleanup. Save a draft with pictures, restore a backup with shared attachments and check recovery after cleanup. Current, previous, undo, draft and history references must survive. An unreadable snapshot or pending import must block cleanup.
 - **Reset workspace** changes the workspace. **Clear recovery history** removes specific recovery copies. Neither is a complete uninstall or data wipe.
