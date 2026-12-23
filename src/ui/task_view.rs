@@ -602,12 +602,9 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         let done = self.pinned_done[page - 2];
         let mut group = column![
             row![
-                text(title).style(crate::appearance::paint(SAGE)),
-                horizontal_space(),
-                button(crate::typography::button_text("View all"))
-                    .style(button::text)
-                    .on_press(Msg::Page(page))
-            ],
+                text(title).width(Fill).style(crate::appearance::paint(SAGE)),
+                self.dashboard_link(page, "View all")
+            ].spacing(6).align_y(Alignment::Center),
             row![
                 button(crate::typography::button_text("Open").size(15))
                     .padding([3, 9])
