@@ -53,16 +53,23 @@ def check_sources():
         print(kind, len(files), "files verified against", sha, flush=True)
 
 
+def expected_artifacts(release_tag, defer_arm):
+    platforms = {"linux-amd64", "windows-x64", "macos-intel", "macos-arm64"}
+    if defer_arm:
+        require(release_tag == "v1.0.0-beta.10", "Unexpected partial release")
+        platforms.remove("macos-arm64")
+    return {"ESO-Command-Center-" + p for p in platforms}
+
+
 def main():
     require(subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip() == sha,
             "Wrong checkout")
     require(re.fullmatch(r"v\d+\.\d+\.\d+-beta\.\d+", tag), "Expected a beta version")
     notes = Path("RELEASE-NOTES.md").read_text().split("\n# ESO Command Center ")[0]
     require(notes.startswith("# ESO Command Center " + version + " "), "Missing current release notes")
-    names = {"ESO-Command-Center-" + p for p in
-             ("linux-amd64", "windows-x64", "macos-intel", "macos-arm64")}
+    names = expected_artifacts(tag, os.getenv("BETA10_DEFER_ARM") == "true")
     artifacts = api("/actions/runs/" + run + "/artifacts")["artifacts"]
-    require(len(artifacts) == 4 and {a["name"] for a in artifacts} == names, "Missing builds")
+    require(len(artifacts) == len(names) and {a["name"] for a in artifacts} == names, "Missing builds")
     packages = {}
     for a in artifacts:
         require(a["workflow_run"]["head_sha"] == sha, "Wrong build commit")

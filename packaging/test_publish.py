@@ -91,6 +91,14 @@ class Recovery(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Already published"):
             beta.publish(self.packages, "Notes")
 
+    def test_beta10_targets(self):
+        names = beta.expected_artifacts("v1.0.0-beta.10", True)
+        self.assertEqual(names, {"ESO-Command-Center-" + p for p in
+                                 ("linux-amd64", "windows-x64", "macos-intel")})
+        self.assertEqual(len(beta.expected_artifacts("v1.0.0-beta.10", False)), 4)
+        with self.assertRaisesRegex(RuntimeError, "Unexpected partial"):
+            beta.expected_artifacts("v1.0.0-beta.11", True)
+
     def test_source_conflict(self):
         self.interrupt("tag")
         self.same_tree = False

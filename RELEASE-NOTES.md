@@ -1,5 +1,7 @@
 # ESO Command Center 1.0.0-beta.10 · Open beta
 
+**Linux, Windows and Intel Mac** · The Apple silicon build is pending a native test runner. Apple silicon users should stay on [Beta 9](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.9) and retain a Beta 9 backup. Follow [#19](https://github.com/ganjahaze420/ESO-Command-Center/issues/19) for updates. The Intel Mac preview is unsigned. Hardware testing is still welcome, particularly Windows file dialogs and cross-platform backup transfers.
+
 **Back up your workspace before upgrading.** Keep the original file until you have verified the restore. Close all earlier app versions before running Beta 10.
 
 ## Backups and recovery
@@ -20,7 +22,7 @@
 
 - Deleting a character clears its selected task filter.
 - Notes warns before exporting HTML with unavailable images.
-- Build checks now test both Mac architectures separately. Both Mac packages remain unsigned previews. Desktop feedback is welcome.
+- Build checks now test both Mac architectures separately.
 
 # ESO Command Center 1.0.0-beta.9 · Open beta
 
