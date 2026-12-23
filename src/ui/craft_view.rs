@@ -5,28 +5,28 @@ use crate::{
     economy::timezone,
 };
 use chrono::Utc;
-use iced::widget::{column, pick_list, progress_bar};
+use iced::widget::{column, progress_bar};
 use Msg::Craft as C;
 fn btn(x: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(x).size(15))
+    crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
         .padding([8, 12])
         .on_press(C(a))
         .into()
 }
 fn link(x: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(x).size(15))
+    crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(C(a))
         .into()
 }
 fn head(x: impl Into<String>) -> iced::widget::Text<'static> {
-    text(x.into())
-        .size(20)
+    crate::typography::label(x.into())
+        .size(crate::typography::px(20))
         .style(crate::appearance::paint(SAGE))
 }
 fn small(x: impl Into<String>) -> iced::widget::Text<'static> {
-    text(x.into())
-        .size(14)
+    crate::typography::label(x.into())
+        .size(crate::typography::px(14))
         .style(crate::appearance::paint(MUTED))
 }
 fn options<const N: usize>(items: [&str; N]) -> Vec<(String, String)> {
@@ -64,7 +64,7 @@ fn menu(
         .unwrap_or_else(|| Choice(value.to_string(), value.to_string()));
     column![
         label(l),
-        pick_list(opts, Some(current), move |v| C(if edit {
+        crate::keys::picker(opts, Some(current), move |v| C(if edit {
             Set(k, v.0)
         } else {
             Filter(k, v.0)
@@ -126,7 +126,7 @@ fn show_time(t: &Timer) -> String {
 }
 fn no_results() -> El<'static> {
     card(
-        text("No matches. Try a different search or reset the filters.")
+        crate::typography::label("No matches. Try a different search or reset the filters.")
             .style(crate::appearance::paint(MUTED)),
     )
 }
@@ -156,9 +156,9 @@ impl App {
         }
         for (v, t) in active.iter().take(4) {
             out = out
-                .push(text(line(v)))
+                .push(crate::typography::label(line(v)))
                 .push(small(format!("{}   ·   {}", owner(v, d), s(v, "craft"))))
-                .push(text(show_time(t)).style(crate::appearance::paint(SAGE)))
+                .push(crate::typography::label(show_time(t)).style(crate::appearance::paint(SAGE)))
                 .push(progress_bar(0.0..=100.0, t.progress).height(5))
         }
         if active.len() > 4 {
@@ -172,17 +172,17 @@ impl App {
         let tz = timezone(d);
         let mut body = Column::new().spacing(15);
         if !st.error.is_empty() {
-            body = body.push(text(&st.error).style(crate::appearance::paint(GOLD)))
+            body = body.push(crate::typography::label(&st.error).style(crate::appearance::paint(GOLD)))
         }
         if st.leave.is_some() {
             return body
                 .push(card(
                     column![
                         head("Discard research changes?"),
-                        text("Your unsaved edits will be lost."),
+                        crate::typography::label("Your unsaved edits will be lost."),
                         row![
                             btn("Keep editing", Keep),
-                            button(crate::typography::button_text("Discard"))
+                            crate::keys::button(crate::typography::button_text("Discard"))
                                 .style(button::danger)
                                 .on_press(C(Discard))
                         ]
@@ -198,7 +198,7 @@ impl App {
                 .push(card(
                     column![
                         head("Remove research?"),
-                        text(format!(
+                        crate::typography::label(format!(
                             "{}   ·   {}   ·   {}",
                             owner(v, d),
                             s(v, "craft"),
@@ -207,7 +207,7 @@ impl App {
                         small("This removes the tracker entry from the native workspace."),
                         row![
                             btn("Cancel", Cancel),
-                            button(crate::typography::button_text("Remove"))
+                            crate::keys::button(crate::typography::button_text("Remove"))
                                 .style(button::danger)
                                 .on_press(C(Confirm))
                         ]
@@ -251,7 +251,7 @@ impl App {
             .spacing(16);
             if let Some(t) = timer(v, tz, Utc::now()) {
                 f = f.push(
-                    text(format!(
+                    crate::typography::label(format!(
                         "Estimated finish   {}   ·   {}",
                         local_time(t.end, tz),
                         show_time(&t)
@@ -303,13 +303,13 @@ impl App {
                 .align_y(Alignment::Center),
             )
             .push(
-                checkbox(
+                crate::keys::checkbox(
                     "Auto-remove completed traits from the main list and Dashboard",
                     d["settings"]["nativeAutoRemoveResearch"] != false,
                 )
                 .on_toggle(|v| C(AutoRemove(v))),
             )
-            .push(text("Completed research stays available under Completed.").size(14))
+            .push(crate::typography::label("Completed research stays available under Completed.").size(crate::typography::px(14)))
             .push(search(st, "Search trait, item or character…"))
             .push(
                 row![
@@ -380,18 +380,18 @@ impl App {
                                 local_time(t.end, tz)
                             )),
                             horizontal_space(),
-                            text(show_time(&t)).style(crate::appearance::paint(GOLD))
+                            crate::typography::label(show_time(&t)).style(crate::appearance::paint(GOLD))
                         ]
                         .align_y(Alignment::Center),
                     )
                     .push(progress_bar(0.0..=100.0, t.progress).height(7))
             } else {
                 r = r.push(
-                    text("Edit the start time or duration to resume tracking.")
+                    crate::typography::label("Edit the start time or duration to resume tracking.")
                         .style(crate::appearance::paint(GOLD)),
                 )
             }
-            body = body.push(card(r))
+            body = body.push(find::context(card(r),9,s(v,"id"),false))
         }
         if !found {
             body=body.push(if rows(d,"research").is_empty(){card(column![head("Track your first trait"),small("Choose Add research and enter the start time and duration shown in game.")].spacing(8))}else{no_results()})
@@ -422,14 +422,14 @@ fn alchemy(st: &State) -> El<'static> {
         let mut left = column![head("Potion solvents")].spacing(10);
         let mut right = column![head("Poison solvents")].spacing(10);
         for x in rows(&DATA, "potion") {
-            left = left.push(text(format!(
+            left = left.push(crate::typography::label(format!(
                 "{}   ·   {}",
                 x[0].as_str().unwrap(),
                 x[1].as_str().unwrap()
             )))
         }
         for x in rows(&DATA, "poison") {
-            right = right.push(text(format!(
+            right = right.push(crate::typography::label(format!(
                 "{}   ·   {}",
                 x[0].as_str().unwrap(),
                 x[1].as_str().unwrap()
@@ -448,7 +448,7 @@ fn alchemy(st: &State) -> El<'static> {
             b = b.push(card(
                 column![
                     head(r[0].as_str().unwrap()),
-                    text(names(&r[1]).join("   ·   "))
+                    crate::typography::label(names(&r[1]).join("   ·   "))
                 ]
                 .spacing(7),
             ))
@@ -489,7 +489,7 @@ fn alchemy(st: &State) -> El<'static> {
         );
         if chosen.is_empty() {
             return b
-                .push(card(text("Choose one to three reagents to find recipes.")))
+                .push(card(crate::typography::label("Choose one to three reagents to find recipes.")))
                 .into();
         }
         if chosen
@@ -499,7 +499,7 @@ fn alchemy(st: &State) -> El<'static> {
         {
             return b
                 .push(
-                    text("Choose a different reagent in each slot.")
+                    crate::typography::label("Choose a different reagent in each slot.")
                         .style(crate::appearance::paint(GOLD)),
                 )
                 .into();
@@ -509,7 +509,7 @@ fn alchemy(st: &State) -> El<'static> {
             b = b.push(card(
                 column![
                     label("TRAITS SHARED BY ALL SELECTED REAGENTS"),
-                    text(if shared.is_empty() {
+                    crate::typography::label(if shared.is_empty() {
                         "None".to_owned()
                     } else {
                         shared.join("   ·   ")
@@ -523,7 +523,7 @@ fn alchemy(st: &State) -> El<'static> {
         b = b.push(
             row![
                 search(st, "Search name, effect or ingredient…"),
-                pick_list(
+                crate::keys::picker(
                     ["All products", "Potion", "Poison"],
                     Some(match st.filter("product") {
                         "Potion" => "Potion",
@@ -579,7 +579,7 @@ fn alchemy(st: &State) -> El<'static> {
                 matches.len(),
                 if matches.len() == 1 { "" } else { "s" }
             )),
-            text(effects.join("   ·   ")).size(15)
+            crate::typography::label(effects.join("   ·   ")).size(crate::typography::px(15))
         ]
         .spacing(8);
         if show {
@@ -588,9 +588,9 @@ fn alchemy(st: &State) -> El<'static> {
                 item = item.push(
                     container(
                         column![
-                            text(names(&r["reagents"]).join("  +  "))
+                            crate::typography::label(names(&r["reagents"]).join("  +  "))
                                 .style(crate::appearance::paint(GOLD)),
-                            text(names(&r["effects"]).join("   ·   ")).size(15),
+                            crate::typography::label(names(&r["effects"]).join("   ·   ")).size(crate::typography::px(15)),
                             small(s(r, "description"))
                         ]
                         .spacing(6),
@@ -632,16 +632,16 @@ fn enchant(st: &State) -> El<'static> {
         ]
         .spacing(10);
         for x in rows(runes, "potency") {
-            p = p.push(text(names(x).join("   /   ")).size(15))
+            p = p.push(crate::typography::label(names(x).join("   /   ")).size(crate::typography::px(15)))
         }
         let mut e = column![head("Essence")].spacing(9);
         for x in rows(runes, "essence") {
-            e = e.push(text(names(x).join("   ·   ")).size(15))
+            e = e.push(crate::typography::label(names(x).join("   ·   ")).size(crate::typography::px(15)))
         }
         let mut a = column![head("Aspect")].spacing(9);
         for x in aspects {
             a = a.push(
-                text(names(x).join("   ·   ")).style(crate::appearance::paint(
+                crate::typography::label(names(x).join("   ·   ")).style(crate::appearance::paint(
                     super::companion_view::tone(&quality(x)),
                 )),
             )
@@ -747,7 +747,7 @@ fn enchant(st: &State) -> El<'static> {
         any = true;
         b = b.push(card(
             column![
-                text(s(g, "name")).size(20).style(crate::appearance::paint(
+                crate::typography::label(s(g, "name")).size(crate::typography::px(20)).style(crate::appearance::paint(
                     super::companion_view::tone(&quality(aspect))
                 )),
                 small(format!(
@@ -756,12 +756,12 @@ fn enchant(st: &State) -> El<'static> {
                     s(g, "polarity"),
                     quality(aspect)
                 )),
-                text(format!(
+                crate::typography::label(format!(
                     "{}  +  {aspect_name}",
                     names(&g["runes"]).join("  +  ")
                 ))
                 .style(crate::appearance::paint(GOLD)),
-                text(s(g, "effect")).size(15)
+                crate::typography::label(s(g, "effect")).size(crate::typography::px(15))
             ]
             .spacing(8),
         ))

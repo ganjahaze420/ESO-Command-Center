@@ -11,7 +11,7 @@ mod paper;
 pub(crate) mod store;
 use iced::{
     widget::{
-        button, column, container, horizontal_space, pick_list, row, scrollable, text, text_input,
+        button, column, container, horizontal_space, row, scrollable, text, text_input,
     },
     Alignment, Color, Element, Fill, Task,
 };
@@ -48,6 +48,7 @@ pub(crate) enum Msg {
     Inspect(usize),
     Detach(usize),
     Home,
+    WorkspaceSearch,
     Archive,
     Filter(String),
     Sort(String),
@@ -214,6 +215,10 @@ impl Editor {
         app.activate();
         app
     }
+    pub(crate) fn find_note(&self,id:&str)->Option<usize>{
+        self.book.notes.iter().position(|n|n.original["id"]==id)
+    }
+    pub(crate) fn search_ready(&self)->bool {self.ask==0 && !self.locked}
     fn note(&self) -> &Note {
         &self.book.notes[self.book.active]
     }
@@ -969,6 +974,7 @@ impl Editor {
                 ClearStyle => "Clear inline styles · Ctrl+Shift+B",
                 Undo => "Undo · Ctrl+Z",
                 Redo => "Redo · Ctrl+Y",
+                WorkspaceSearch => "Search workspace · Ctrl+Shift+F",
                 Tools(1) if name == "Find" => "Find and replace · Ctrl+F",
                 Tools(2) if name == "Link" => "Edit link · Ctrl+K",
                 Fmt(Format::Gap) => "Cycle paragraph spacing",
@@ -996,7 +1002,7 @@ impl Editor {
             } else {
                 tip.to_string()
             };
-            let b = button(crate::typography::button_text(name).size(15))
+            let b = crate::keys::button(crate::typography::button_text(name).size(15))
                 .on_press(m)
                 .style(if on {
                     button::primary
@@ -1029,7 +1035,7 @@ impl Editor {
                 .on_input(move |x| Field(k, x))
         };
         let mut top = column![row![
-            button(crate::typography::button_text("Dashboard").size(15))
+            crate::keys::button(crate::typography::button_text("Dashboard").size(15))
                 .padding([8, 15])
                 .style(button::primary)
                 .on_press(Home),
@@ -1047,7 +1053,7 @@ impl Editor {
             btn("Import", Dialog(0)),
             btn("Export", Tools(3)),
             btn("Recovery", Ask(2)),
-            button(crate::typography::button_text("Save"))
+            crate::keys::button(crate::typography::button_text("Save"))
                 .on_press(Save)
                 .padding([6, 18])
         ]
@@ -1068,8 +1074,8 @@ impl Editor {
                     tag("ESO NOTES"),
                     text(question).size(23),
                     row![
-                        button(crate::typography::button_text("Cancel")).on_press(Ask(0)),
-                        button(crate::typography::button_text(if self.ask == 7 {
+                        crate::keys::button(crate::typography::button_text("Cancel")).on_press(Ask(0)),
+                        crate::keys::button(crate::typography::button_text(if self.ask == 7 {
                             "Export without missing images"
                         } else {
                             "Confirm"
@@ -1109,6 +1115,7 @@ impl Editor {
                     text(n.title.clone()).size(19),
                     horizontal_space(),
                     btn("Save", Save),
+                    btn("Search", WorkspaceSearch),
                     btn("Exit focus", Extra(extra::Action::ExitFocus))
                 ]
                 .align_y(Alignment::Center)
@@ -1190,7 +1197,7 @@ impl Editor {
                 ]
                 .spacing(4);
                 list = list.push(
-                    button(line)
+                    crate::keys::button(line)
                         .style(if i == self.book.active {
                             button::primary
                         } else {
@@ -1214,11 +1221,11 @@ impl Editor {
                 row![
                     tag("NOTEBOOK"),
                     horizontal_space(),
-                    button(crate::typography::button_text("+ New")).on_press(New)
+                    crate::keys::button(crate::typography::button_text("+ New")).on_press(New)
                 ]
                 .align_y(Alignment::Center),
                 input("Search notes and tags", &self.query, 3),
-                pick_list(
+                crate::keys::picker(
                     cats,
                     Some(
                         self.extra
@@ -1234,19 +1241,19 @@ impl Editor {
                 )
                 .width(Fill)
                 .padding(7),
-                pick_list(locations, Some(Browse(self.extra.folder.clone())), |b| {
+                crate::keys::picker(locations, Some(Browse(self.extra.folder.clone())), |b| {
                     Extra(extra::Action::Folder(b.0))
                 })
                 .width(Fill)
                 .padding(7),
-                pick_list(
+                crate::keys::picker(
                     ["Active", "Pinned", "Archived", "All notes"].map(String::from),
                     Some(self.filter.clone()),
                     Filter
                 )
                 .width(Fill)
                 .padding(7),
-                pick_list(
+                crate::keys::picker(
                     ["Manual", "Recent", "Title", "Category"].map(String::from),
                     Some(self.sort.clone()),
                     Sort
@@ -1283,7 +1290,7 @@ impl Editor {
             .align_y(Alignment::Center),
             row![
                 tag("Category"),
-                pick_list(
+                crate::keys::picker(
                     categories,
                     Some(Choice::Name(n.category.clone())),
                     |c| match c {
@@ -1320,7 +1327,7 @@ impl Editor {
             )
         } else {
             let picker = |items: &'static [&'static str], current: u8, k: u8| {
-                pick_list(items, Some(items[current as usize]), move |s| {
+                crate::keys::picker(items, Some(items[current as usize]), move |s| {
                     let i = items.iter().position(|x| *x == s).unwrap() as u8;
                     Fmt(match k {
                         0 => Format::Font(i),
@@ -1409,7 +1416,7 @@ impl Editor {
             page = page.push(
                 row![
                     tag("IMAGE"),
-                    pick_list(
+                    crate::keys::picker(
                         widths,
                         Some(widths[(block.image_width / 25).min(4) as usize]),
                         move |x| Fmt(Format::ImageWidth(

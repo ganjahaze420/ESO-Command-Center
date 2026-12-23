@@ -19,7 +19,8 @@ const DIRS: [&str; 5] = [
     "notes-v1/images",
     "journal-v1/files",
 ];
-const DOCS: [&str; 5] = [
+const DOCS: [&str; 6] = [
+    "placement-v1",
     "workspace-v1",
     "previous-v1",
     "before-import-v1",

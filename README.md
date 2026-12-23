@@ -1,24 +1,30 @@
 # ESO Command Center
 
-**Open beta · Beta 10 · Linux and Windows**
+**Open beta · Beta 11 · Linux and Windows**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
 ## Join the open beta
 
-Anyone can download and test Beta 10. No invitation or GitHub account is needed to download the app.
+Anyone can download and test Beta 11. No invitation or GitHub account is needed to download the app.
 
-**[Download Beta 10](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.10)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
+**[Download Beta 11](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.11)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
 
 **Platform support** — Starting with Beta 11, we build and test Linux AMD64 and Windows x64 only. Earlier macOS previews remain in the release history and will receive no further updates.
 
 Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debian package. Extract both ZIP layers on Windows.
 
-**Upgrading from Beta 9?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. See the [Beta 10 storage and testing guide](docs/Beta-10-testing.md).
+**Upgrading from an earlier beta?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. See the [storage and recovery guide](docs/Beta-10-testing.md).
 
-## New in Beta 10
+## New in Beta 11
 
-The [Beta 10 testing guide](docs/Beta-10-testing.md) covers encrypted backup exports, the optional application password and storage cleanup. Use a disposable profile when testing deletion or recovery. See the [release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/21) for verification status.
+- Search across your workspace with **Ctrl+Shift+F**. Notes keeps **Ctrl+F** for Find and **Ctrl+K** for links.
+- Search Settings, reopen recent records from this session and hide unused sections without deleting saved data.
+- Use **F6** for navigation, **Tab** to move between controls and **Shift+F10** for actions on a search result.
+- Adjust text size and interface scale separately. Choose whether the app remembers window placement or asks before exiting.
+- Reduce motion, change confetti intensity and set separate sound levels for tasks, goals, achievements and economy.
+
+[Beta 11 testing guide](docs/Beta-11-workspace-checks.md) · [Release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/50)
 
 ## What you can do
 

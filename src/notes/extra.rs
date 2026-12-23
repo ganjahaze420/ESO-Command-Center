@@ -625,8 +625,8 @@ impl Editor {
             .unwrap_or(COMMANDS[i].1)
     }
 }
-fn action<'a>(label: impl Into<String>, m: Msg) -> iced::widget::Button<'a, Msg> {
-    button(crate::typography::button_text(label.into()).size(15))
+fn action<'a>(label: impl Into<String>, m: Msg) -> crate::keys::KeyButton<'a, Msg> {
+    crate::keys::button(crate::typography::button_text(label.into()).size(15))
         .on_press(m)
         .padding([7, 11])
 }
@@ -932,7 +932,7 @@ impl Editor {
                         row![
                             text(*name).width(180),
                             text(format!("{} +", command_label())),
-                            pick_list(
+                            crate::keys::picker(
                                 KEYS.map(String::from),
                                 Some(self.key(i).to_owned()),
                                 move |k| Extra(Bind(i, k))

@@ -4,22 +4,22 @@ use crate::{
     cycles,
     tasks::{Action::*, *},
 };
-use iced::widget::{column, horizontal_rule, pick_list, progress_bar, Row};
+use iced::widget::{column, horizontal_rule, progress_bar, Row};
 use Msg::Tracker as T;
 fn btn(t: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(t).size(15))
+    crate::keys::button(crate::typography::button_text(t).size(crate::typography::px(15)))
         .padding([8, 11])
         .on_press(T(a))
         .into()
 }
 fn link(t: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(t).size(15))
+    crate::keys::button(crate::typography::button_text(t).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(T(a))
         .into()
 }
 fn red(t: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(t).size(15))
+    crate::keys::button(crate::typography::button_text(t).size(crate::typography::px(15)))
         .style(button::danger)
         .on_press(T(a))
         .into()
@@ -27,7 +27,7 @@ fn red(t: &'static str, a: Action) -> El<'static> {
 fn input<'a>(v: &'a str, path: String, hint: &str) -> El<'a> {
     text_input(hint, v)
         .padding(9)
-        .size(15)
+        .size(crate::typography::px(15))
         .on_input(move |s| T(Set(path.clone(), s)))
         .into()
 }
@@ -50,7 +50,7 @@ fn picker(
         opts.push(OptionLabel(key.into(), key.into()))
     }
     let current = opts.iter().find(|v| v.0 == key).cloned();
-    pick_list(opts, current, move |v| T(action(v.0)))
+    crate::keys::picker(opts, current, move |v| T(action(v.0)))
         .padding(9)
         .width(Fill)
         .text_size(14)
@@ -106,7 +106,7 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
     };
     let mut fields = column![
         row![
-            text(heading).size(21).style(crate::appearance::paint(SAGE)),
+            crate::typography::label(heading).size(crate::typography::px(21)).style(crate::appearance::paint(SAGE)),
             horizontal_space(),
             btn("Cancel", Cancel),
             btn("Save changes", Save)
@@ -131,7 +131,7 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
     .spacing(14);
     {
         fields = fields.push(
-            checkbox("Pin to Dashboard", t["pinned"] == true)
+            crate::keys::checkbox("Pin to Dashboard", t["pinned"] == true)
                 .on_toggle(|b| T(Flag("pinned".into(), b))),
         )
     }
@@ -145,13 +145,13 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
                 .spacing(12),
             )
             .push(
-                text("Progress uses transactions in this native workspace.")
+                crate::typography::label("Progress uses transactions in this native workspace.")
                     .style(crate::appearance::paint(MUTED))
-                    .size(14),
+                    .size(crate::typography::px(14)),
             )
     } else {
         fields = fields.push(
-            checkbox("Track a number", numeric).on_toggle(|b| T(Flag("useNumeric".into(), b))),
+            crate::keys::checkbox("Track a number", numeric).on_toggle(|b| T(Flag("useNumeric".into(), b))),
         );
         if numeric {
             fields = fields.push(
@@ -165,12 +165,12 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
         }
     }
     let subs = rows(t, "subtasks");
-    let mut steps = column![text(if goal { "Milestones" } else { "Subtasks" })
-        .size(19)
+    let mut steps = column![crate::typography::label(if goal { "Milestones" } else { "Subtasks" })
+        .size(crate::typography::px(19))
         .style(crate::appearance::paint(SAGE))]
     .spacing(10);
     if numeric && !eco {
-        steps=steps.push(text("Set a step’s value to add that amount when checked. Unchecking subtracts it. Zero keeps it independent. Finish all steps and reach the target to complete automatically.").size(14).style(crate::appearance::paint(MUTED)))
+        steps=steps.push(crate::typography::label("Set a step’s value to add that amount when checked. Unchecking subtracts it. Zero keeps it independent. Finish all steps and reach the target to complete automatically.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)))
     }
     for (i, part) in subs.iter().enumerate() {
         let mut line = Row::new().spacing(6).align_y(Alignment::Center).push(input(
@@ -216,7 +216,7 @@ fn task_card<'a>(
     let goal = t["type"] == "goal";
     let key = id.clone();
     let mut title = row![
-        checkbox(s(t, "title"), done)
+        crate::keys::checkbox(s(t, "title"), done)
             .width(Fill)
             .text_size(18)
             .on_toggle(move |_| T(Done(key.clone()))),
@@ -233,8 +233,8 @@ fn task_card<'a>(
     let mut body = column![title].spacing(10);
     if !s(t, "subtitle").is_empty() {
         body = body.push(
-            text(s(t, "subtitle"))
-                .size(15)
+            crate::typography::label(s(t, "subtitle"))
+                .size(crate::typography::px(15))
                 .style(crate::appearance::paint(MUTED)),
         )
     }
@@ -244,9 +244,9 @@ fn task_card<'a>(
         let pct = percent(v, t);
         let mut progress = row![
             progress_bar(0.0..=100., pct).height(9),
-            text(format!("{}%", pct.floor()))
+            crate::typography::label(format!("{}%", pct.floor()))
                 .style(crate::appearance::paint(SAGE))
-                .size(14)
+                .size(crate::typography::px(14))
         ]
         .align_y(Alignment::Center)
         .spacing(12);
@@ -259,19 +259,19 @@ fn task_card<'a>(
                 total(t),
                 s(t, "unit")
             );
-            progress = progress.push(text(line).size(15).style(crate::appearance::paint(GOLD)));
+            progress = progress.push(crate::typography::label(line).size(crate::typography::px(15)).style(crate::appearance::paint(GOLD)));
             if !economy(t) && !(goal && done) {
                 progress = progress
                     .push(
-                        button(
-                            crate::typography::button_text(format!("-{}", increment(t))).size(15),
+                        crate::keys::button(
+                            crate::typography::button_text(format!("-{}", increment(t))).size(crate::typography::px(15)),
                         )
                         .style(button::secondary)
                         .on_press(T(Adjust(id.clone(), -1))),
                     )
                     .push(
-                        button(
-                            crate::typography::button_text(format!("+{}", increment(t))).size(15),
+                        crate::keys::button(
+                            crate::typography::button_text(format!("+{}", increment(t))).size(crate::typography::px(15)),
                         )
                         .on_press(T(Adjust(id.clone(), 1))),
                     )
@@ -282,14 +282,14 @@ fn task_card<'a>(
     if !subs.is_empty() {
         let checked = subs.iter().filter(|sub| sub["completed"] == true).count();
         body = body.push(
-            button(
+            crate::keys::button(
                 crate::typography::button_text(format!(
                     "{} steps ({}/{})",
                     if collapsed { "▸" } else { "▾" },
                     checked,
                     subs.len()
                 ))
-                .size(15),
+                .size(crate::typography::px(15)),
             )
             .style(button::text)
             .on_press(T(ToggleSteps(id.clone()))),
@@ -299,16 +299,16 @@ fn task_card<'a>(
             for (i, sub) in subs.iter().enumerate() {
                 let key = id.clone();
                 let n = num(&sub["contribution"]);
-                let mut line = row![checkbox(s(sub, "title"), sub["completed"] == true)
-                    .size(16)
+                let mut line = row![crate::keys::checkbox(s(sub, "title"), sub["completed"] == true)
+                    .size(crate::typography::px(16))
                     .text_size(15)
                     .width(Fill)
                     .on_toggle(move |_| T(Sub(key.clone(), i)))];
                 if n > 0 {
                     line = line.push(
-                        text(format!("+{n}"))
+                        crate::typography::label(format!("+{n}"))
                             .style(crate::appearance::paint(SAGE))
-                            .size(14),
+                            .size(crate::typography::px(14)),
                     )
                 }
                 body = body.push(container(line).padding([0, 14]))
@@ -320,12 +320,12 @@ fn task_card<'a>(
         .find(|c| c["id"] == t["characterId"])
         .map(|c| s(c, "name"))
         .unwrap_or(s(t, "characterName"));
-    let mut controls = row![text(if name.is_empty() {
+    let mut controls = row![crate::typography::label(if name.is_empty() {
         "All characters".to_owned()
     } else {
         name.to_owned()
     })
-    .size(14)
+    .size(crate::typography::px(14))
     .style(crate::appearance::paint(MUTED))
     .width(Fill)]
     .align_y(Alignment::Center);
@@ -362,12 +362,12 @@ impl App {
         let v = &self.reference.data;
         if st.leave.is_some() {
             return card(column![
-                text("Discard unsaved task changes?").size(22),
-                text("You’ll lose your changes to this task and its subtasks."),
+                crate::typography::label("Discard unsaved task changes?").size(crate::typography::px(22)),
+                crate::typography::label("You’ll lose your changes to this task and its subtasks."),
                 row![
-                    button(crate::typography::button_text("Keep editing")).on_press(Msg::KeepTask),
+                    crate::keys::button(crate::typography::button_text("Keep editing")).on_press(Msg::KeepTask),
                     horizontal_space(),
-                    button(crate::typography::button_text("Discard changes"))
+                    crate::keys::button(crate::typography::button_text("Discard changes"))
                         .style(button::danger)
                         .on_press(Msg::DiscardTask)
                 ].spacing(12)
@@ -378,8 +378,8 @@ impl App {
         }
         if let Some(id) = &st.deleting {
             if let Some(t) = rows(v, "items").iter().find(|t| t["id"] == id.as_str()) {
-                return card(column![text(format!("Delete “{}”?",s(t,"title"))).style(crate::appearance::paint(GOLD)).size(22),
-text(format!("This removes the entry, its progress and {} linked steps from this workspace.",rows(t,"subtasks").len())),
+                return card(column![crate::typography::label(format!("Delete “{}”?",s(t,"title"))).style(crate::appearance::paint(GOLD)).size(crate::typography::px(22)),
+crate::typography::label(format!("This removes the entry, its progress and {} linked steps from this workspace.",rows(t,"subtasks").len())),
 row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone()))]].spacing(16));
             }
         }
@@ -428,13 +428,13 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                     link("Archive", Archive(true))
                 })
                 .push(
-                    text(format!("{archive} archived"))
-                        .size(14)
+                    crate::typography::label(format!("{archive} archived"))
+                        .size(crate::typography::px(14))
                         .style(crate::appearance::paint(MUTED)),
                 )
         } else {
             tools = tools.push(
-                text(format!("{} of {} complete", archive, all.len()))
+                crate::typography::label(format!("{} of {} complete", archive, all.len()))
                     .style(crate::appearance::paint(SAGE)),
             )
         }
@@ -444,7 +444,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         let mut filters = row![
             text_input("Search title or category…", &st.q)
                 .padding(9)
-                .size(15)
+                .size(crate::typography::px(15))
                 .on_input(|s| T(Search(s))),
             chars(v, &st.who, false)
         ]
@@ -475,8 +475,8 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
 
         let summary = row![
             progress_bar(0.0..=100.0, percentage).height(8),
-            text(format!("{:.0}%", percentage))
-                .size(14)
+            crate::typography::label(format!("{:.0}%", percentage))
+                .size(crate::typography::px(14))
                 .style(crate::appearance::paint(SAGE))
         ]
         .spacing(12)
@@ -485,7 +485,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         let mut body = column![tools, summary, filters].spacing(14);
         if items.is_empty() {
             body = body.push(card(
-                text(if goal && st.archive {
+                crate::typography::label(if goal && st.archive {
                     "No completed goals match this view."
                 } else {
                     "No matching entries."
@@ -522,7 +522,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
 
             let col = i % count;
             let previous = std::mem::replace(&mut columns[col], Column::new());
-            columns[col] = previous.push(item);
+            columns[col] = previous.push(find::context(item,self.page,s(t,"id"),false));
         }
 
         let mut layout = Row::new().spacing(14);
@@ -542,7 +542,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
     pub(super) fn dashboard_task<'a>(&self, t: &'a Value, pinned: bool) -> El<'a> {
         let id = s(t, "id");
         let data = &self.reference.data;
-        let mut line = row![checkbox(s(t, "title"), completed(data, t))
+        let mut line = row![crate::keys::checkbox(s(t, "title"), completed(data, t))
             .width(Fill)
             .on_toggle(move |_| T(Done(id.into())))]
         .align_y(Alignment::Center)
@@ -566,8 +566,8 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         } else {
             "Hide subtasks"
         };
-        let mut list = column![button(
-            crate::typography::button_text(format!("{action}  ({count}/{})", steps.len())).size(15)
+        let mut list = column![crate::keys::button(
+            crate::typography::button_text(format!("{action}  ({count}/{})", steps.len())).size(crate::typography::px(15))
         )
         .padding([3, 7])
         .style(button::secondary)
@@ -576,9 +576,9 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         if !hidden {
             for (index, step) in steps.iter().enumerate() {
                 list = list.push(
-                    checkbox(s(step, "title"), step["completed"] == true)
+                    crate::keys::checkbox(s(step, "title"), step["completed"] == true)
                         .width(Fill)
-                        .size(15)
+                        .size(crate::typography::px(15))
                         .text_size(14)
                         .on_toggle(move |_| T(Sub(id.into(), index))),
                 );
@@ -602,11 +602,11 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         let done = self.pinned_done[page - 2];
         let mut group = column![
             row![
-                text(title).width(Fill).style(crate::appearance::paint(SAGE)),
+                crate::typography::label(title).width(Fill).style(crate::appearance::paint(SAGE)),
                 self.dashboard_link(page, "View all")
             ].spacing(6).align_y(Alignment::Center),
             row![
-                button(crate::typography::button_text("Open").size(15))
+                crate::keys::button(crate::typography::button_text("Open").size(crate::typography::px(15)))
                     .padding([3, 9])
                     .style(if done {
                         button::secondary
@@ -614,7 +614,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                         button::primary
                     })
                     .on_press(Msg::PinnedView(page - 2, false)),
-                button(crate::typography::button_text("Completed").size(15))
+                crate::keys::button(crate::typography::button_text("Completed").size(crate::typography::px(15)))
                     .padding([3, 9])
                     .style(if done {
                         button::primary
@@ -640,12 +640,12 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
 
         if n == 0 {
             group = group.push(
-                text(if done {
+                crate::typography::label(if done {
                     "No completed pins."
                 } else {
                     "No open pins."
                 })
-                .size(14)
+                .size(crate::typography::px(14))
                 .style(crate::appearance::paint(MUTED)),
             );
         }
@@ -658,16 +658,16 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         }
         let p = &self.reference.data["settings"];
         let Ok((_, [d, w, h])) = cycles::schedule(p) else {
-            return text("Select a supported time zone in setup.").into();
+            return crate::typography::label("Select a supported time zone in setup.").into();
         };
         let mut body = column![
             label("TASK RESETS"),
-            text(format!(
+            crate::typography::label(format!(
                 "{}   •   Automatic resets {}",
                 setup::zone(p),
                 if p["autoReset"] == false { "off" } else { "on" }
             )),
-            text(format!(
+            crate::typography::label(format!(
                 "Daily at {d:02}:00    •    Weekly on {} at {h:02}:00",
                 setup::DAYS[w as usize]
             ))
@@ -675,7 +675,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         ]
         .spacing(12);
         if let Some(i) = self.tasks.reset {
-            body=body.push(text(format!("Reset all {} tasks for every character? Progress and subtask checks will clear. Pins and goals stay unchanged.",cycles::KINDS[i])).style(crate::appearance::paint(GOLD))).push(row![btn("Cancel",Cancel),red("Confirm reset",Confirm(i))].spacing(12))
+            body=body.push(crate::typography::label(format!("Reset all {} tasks for every character? Progress and subtask checks will clear. Pins and goals stay unchanged.",cycles::KINDS[i])).style(crate::appearance::paint(GOLD))).push(row![btn("Cancel",Cancel),red("Confirm reset",Confirm(i))].spacing(12))
         } else {
             body = body.push(
                 row![

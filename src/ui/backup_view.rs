@@ -5,8 +5,8 @@ use Msg::Backup as B;
 
 impl App {
     pub(super) fn backups_panel(&self) -> El<'_> {
-        let mut content = column![text("Backups and recovery")
-            .size(22)
+        let mut content = column![crate::typography::label("Backups and recovery")
+            .size(crate::typography::px(22))
             .style(crate::appearance::paint(SAGE))]
         .spacing(12);
         if let Some(prompt) = &self.backups.prompt {
@@ -19,15 +19,15 @@ impl App {
                     .on_input(move |v| B(Enter(repeat, Secret(v.into()))))
             };
             content = content.push(
-                text(if creating {
+                crate::typography::label(if creating {
                     "Protect this backup"
                 } else {
                     "Unlock backup"
                 })
-                .size(20),
+                .size(crate::typography::px(20)),
             );
             if let Prompt::Open(path) = prompt {
-                content = content.push(text(
+                content = content.push(crate::typography::label(
                     path.file_name()
                         .unwrap_or_default()
                         .to_string_lossy()
@@ -42,11 +42,11 @@ impl App {
             }
             return card(
                 content
-                    .push(text(&self.backups.status).style(crate::appearance::paint(GOLD)))
+                    .push(crate::typography::label(&self.backups.status).style(crate::appearance::paint(GOLD)))
                     .push(
                         row![
-                            button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
-                            button(crate::typography::button_text(if creating {
+                            crate::keys::button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
+                            crate::keys::button(crate::typography::button_text(if creating {
                                 "Choose where to save"
                             } else {
                                 "Unlock and review"
@@ -58,13 +58,13 @@ impl App {
             );
         }
         if self.backups.reviewing_history {
-            return card(content.push(text("Clear local recovery history?").size(19))
+            return card(content.push(crate::typography::label("Clear local recovery history?").size(crate::typography::px(19)))
             .push("This permanently removes the previous workspace, the last import or reset snapshot, earlier note versions and the first notes recovery copy. You will lose those undo options.")
             .push("Current records, attachments, unsaved rescue files, external backups and original saves stay on disk.")
-            .push(row![button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),button(crate::typography::button_text("Clear recovery history")).style(button::danger).on_press(B(ClearHistory))].spacing(12)));
+            .push(row![crate::keys::button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),crate::keys::button(crate::typography::button_text("Clear recovery history")).style(button::danger).on_press(B(ClearHistory))].spacing(12)));
         }
         if self.backups.busy {
-            return card(content.push(text(&self.backups.status)));
+            return card(content.push(crate::typography::label(&self.backups.status)));
         }
         if let Some(p) = &self.backups.pending {
             let count = |k: &str| p.data[k].as_array().map(Vec::len).unwrap_or(0);
@@ -76,12 +76,12 @@ impl App {
                 ("Replace your native workspace?", "Import and replace")
             };
             content = content
-                .push(text(title).size(21))
-                .push(text(&p.source).size(14));
+                .push(crate::typography::label(title).size(crate::typography::px(21)))
+                .push(crate::typography::label(&p.source).size(crate::typography::px(14)));
             if p.reset {
                 content=content.push("This removes your characters, tasks, builds, test records, notes, research, achievements and economy history from the active workspace. Settings return to defaults. The original companion roster returns.")
             } else {
-                content = content.push(text(format!(
+                content = content.push(crate::typography::label(format!(
                     "{} characters    •    {} tasks and goals    •    {} notes    •    {} tests",
                     count("characters"),
                     count("items"),
@@ -90,18 +90,18 @@ impl App {
                 )))
             }
             if let Some(planner) = &p.planner {
-                content = content.push(text(format!(
+                content = content.push(crate::typography::label(format!(
                     "My checklist will be replaced with {} saved entries.",
                     planner.tasks.len()
                 )));
                 if !p.undo {
-                    content = content.push(text(format!(
+                    content = content.push(crate::typography::label(format!(
                         "{} verified media files will be installed.",
                         p.media.len()
                     )))
                 }
             } else if !p.media.is_empty() {
-                content = content.push(text(format!(
+                content = content.push(crate::typography::label(format!(
                     "{} verified media files will be installed. My checklist stays unchanged.",
                     p.media.len()
                 )));
@@ -116,24 +116,24 @@ impl App {
                     .push("Recovery copies, existing media and your original save may remain on disk.")
                     .push(
                         row![
-                            button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
-                            button(crate::typography::button_text(confirm)).style(button::danger).on_press(B(Confirm))
+                            crate::keys::button(crate::typography::button_text("Cancel")).on_press(B(Cancel)),
+                            crate::keys::button(crate::typography::button_text(confirm)).style(button::danger).on_press(B(Confirm))
                         ]
                         .spacing(12),
                     ),
             );
         }
         if !self.backups.status.is_empty() {
-            content = content.push(text(&self.backups.status).style(crate::appearance::paint(GOLD)))
+            content = content.push(crate::typography::label(&self.backups.status).style(crate::appearance::paint(GOLD)))
         }
         if self.store.native {
             let linked = crate::backup::linked_count(&self.reference.data);
             if linked > 0 {
-                content=content.push(text(format!("{linked} current attachment links still use the original save folder. Copy them before deleting it. Older recovery copies may still need the originals.")).style(crate::appearance::paint(GOLD))).push(button(crate::typography::button_text("Copy attachments to native storage")).on_press(B(CopyLinked)));
+                content=content.push(crate::typography::label(format!("{linked} current attachment links still use the original save folder. Copy them before deleting it. Older recovery copies may still need the originals.")).style(crate::appearance::paint(GOLD))).push(crate::keys::button(crate::typography::button_text("Copy attachments to native storage")).on_press(B(CopyLinked)));
             } else {
                 content = content.push(
-                    text("No current note or journal attachments point to an older save folder.")
-                        .size(14),
+                    crate::typography::label("No current note or journal attachments point to an older save folder.")
+                        .size(crate::typography::px(14)),
                 );
             }
             let count = self.reference.rows("items").len();
@@ -144,11 +144,11 @@ impl App {
                 .map(|x| x.len())
                 .unwrap_or_default();
             if count >= 4500 || size >= 45 * 1024 * 1024 {
-                content=content.push(text(format!("Near the backup limit — {count} of 5,000 tasks, {:.1} of 50 MiB. Copy the entire data folder before reducing an oversized workspace.",size as f64/1048576.)).style(crate::appearance::paint(GOLD)))
+                content=content.push(crate::typography::label(format!("Near the backup limit — {count} of 5,000 tasks, {:.1} of 50 MiB. Copy the entire data folder before reducing an oversized workspace.",size as f64/1048576.)).style(crate::appearance::paint(GOLD)))
             }
             content = content
                 .push("Back up your workspace, My checklist, current notes and drafts, pictures and linked files. Previous note versions stay on this device. New backups require a password. If you forget it, the backup cannot be recovered.")
-                .push(button(crate::typography::button_text("Create Backup")).on_press(B(Protect)));
+                .push(crate::keys::button(crate::typography::button_text("Create Backup")).on_press(B(Protect)));
         }
         content = content
             .push(
@@ -156,8 +156,8 @@ impl App {
             )
             .push(
                 row![
-                    button(crate::typography::button_text("Import backup")).on_press(B(Import)),
-                    button(crate::typography::button_text("Check storage"))
+                    crate::keys::button(crate::typography::button_text("Import backup")).on_press(B(Import)),
+                    crate::keys::button(crate::typography::button_text("Check storage"))
                         .style(button::secondary)
                         .on_press(B(Storage))
                 ]
@@ -165,17 +165,17 @@ impl App {
             );
         if self.undo_path().is_file() {
             content = content.push(
-                button(crate::typography::button_text("Undo last import or reset"))
+                crate::keys::button(crate::typography::button_text("Undo last import or reset"))
                     .on_press(B(Undo)),
             )
         }
         if self.store.native {
             content = content.push(iced::widget::horizontal_rule(1)).push(
                 row![
-                    button(crate::typography::button_text("Clear recovery history…"))
+                    crate::keys::button(crate::typography::button_text("Clear recovery history…"))
                         .style(button::secondary)
                         .on_press(B(ReviewHistory)),
-                    button(crate::typography::button_text("Reset workspace…"))
+                    crate::keys::button(crate::typography::button_text("Reset workspace…"))
                         .style(button::secondary)
                         .on_press(B(Reset))
                 ]

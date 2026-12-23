@@ -48,8 +48,8 @@ impl Editor {
     pub(super) fn files_view(&self) -> Element<'_, Msg> {
         let mut list = column![
             row![
-                button(crate::typography::button_text("Back to editor")).on_press(Tools(4)),
-                button(crate::typography::button_text("Add file")).on_press(Dialog(5))
+                crate::keys::button(crate::typography::button_text("Back to editor")).on_press(Tools(4)),
+                crate::keys::button(crate::typography::button_text("Add file")).on_press(Dialog(5))
             ]
             .spacing(10),
             text(format!(
@@ -69,8 +69,8 @@ impl Editor {
                 text_input("Optional caption", a["caption"].as_str().unwrap_or(""))
                     .on_input(move |x| Caption(i, x)),
                 row![
-                    button(crate::typography::button_text("Preview")).on_press(Inspect(i)),
-                    button(crate::typography::button_text("Remove"))
+                    crate::keys::button(crate::typography::button_text("Preview")).on_press(Inspect(i)),
+                    crate::keys::button(crate::typography::button_text("Remove"))
                         .style(button::danger)
                         .on_press(Detach(i))
                 ]

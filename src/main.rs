@@ -1,6 +1,8 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+mod keys;
 mod achievements;
 mod appearance;
+mod placement;
 mod backup;
 mod characters;
 mod companions;
@@ -52,11 +54,13 @@ fn main() -> iced::Result {
     }
     let logo = image::load_from_memory(ICON).expect("compass").into_rgba8();
     let icon = window::icon::from_rgba(logo.into_raw(), 128, 128).ok();
+    let (size,position)=placement::initial(&initial);
     let app = iced::application("ESO Command Center", App::update, App::view);
     typography::FACES
         .into_iter()
         .fold(app, |app, face| app.font(face))
         .default_font(typography::BODY)
+        .scale_factor(App::scale)
         .theme(|app: &App| app.scheme().theme())
         .subscription(|app: &App| {
             iced::Subscription::batch([
@@ -70,7 +74,14 @@ fn main() -> iced::Result {
                 iced::time::every(std::time::Duration::from_secs(1))
                     .map(|_| Msg::Notes(notes::Msg::Tick)),
                 iced::time::every(std::time::Duration::from_secs(30)).map(|_| Msg::Tick),
-                iced::event::listen_with(|event, _, id| match event {
+                iced::event::listen_with(|event, status, id| match event {
+                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {key:iced::keyboard::Key::Character(ref k),modifiers,..})
+                        if ui::find::shortcut(k,modifiers)=>Some(Msg::Find(ui::find::Action::Open)),
+                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {key:iced::keyboard::Key::Named(iced::keyboard::key::Named::F6),..})=>Some(Msg::Find(ui::find::Action::Navigate)),
+                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {key:iced::keyboard::Key::Named(iced::keyboard::key::Named::Tab),modifiers,..}) if status==iced::event::Status::Ignored=>Some(Msg::Tab(modifiers.shift())),
+                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {key:iced::keyboard::Key::Character(ref k),modifiers,..})
+                        if modifiers.control() && !modifiers.shift() && !modifiers.alt() && k.eq_ignore_ascii_case("q")=>Some(Msg::Quit),
+                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {key:iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),..})=>Some(Msg::ExitDecision(false)),
                     iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
                         key: iced::keyboard::Key::Named(iced::keyboard::key::Named::F11),
                         ..
@@ -84,7 +95,21 @@ fn main() -> iced::Result {
                     iced::Event::Window(window::Event::Focused) => Some(Msg::Tick),
                     _ => None,
                 }),
-                if app.editor.as_ref().is_some_and(|e| e.focused()) {
+                if app.finder.open {
+                    iced::event::listen_with(|event,status,_|{
+                        use iced::keyboard::{Event,Key,key::Named};
+                        use ui::find::Action::*;
+                        if let iced::Event::Keyboard(Event::KeyPressed{key:Key::Named(n), modifiers,..})=event {
+                            return Some(Msg::Find(match n {
+                                Named::ArrowDown=>Step(1), Named::ArrowUp=>Step(-1),
+                                Named::Enter if status==iced::event::Status::Ignored=>Activate,
+                                Named::F10 if modifiers.shift()=>Menu,
+                                _=>return None
+                            }))
+                        }
+                        None
+                    })
+                } else if app.editor.as_ref().is_some_and(|e| e.focused()) {
                     iced::event::listen_with(|event, _, _| match event {
                         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
                             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
@@ -135,7 +160,7 @@ fn main() -> iced::Result {
             ])
         })
         .window(window::Settings {
-            size: Size::new(1440., 900.),
+            size, position,
             min_size: Some(Size::new(900., 660.)),
             exit_on_close_request: false,
             icon,
@@ -150,6 +175,8 @@ fn main() -> iced::Result {
         })
 }
 struct App {
+    finder: ui::find::State,
+    exit_prompt: Option<window::Id>,
     privacy: privacy::State,
     maintenance: maintenance::State,
     task_queries: [String; 3],
@@ -191,6 +218,11 @@ struct App {
 }
 #[derive(Debug, Clone)]
 enum Msg {
+    Find(ui::find::Action),
+    Tab(bool),
+    ExitDecision(bool),
+    Quit,
+    Remember(window::Id,Size,Option<iced::Point>),
     Privacy(privacy::Action),
     Maintenance(maintenance::Action),
     PinnedView(usize, bool),
@@ -304,6 +336,8 @@ impl App {
             path = None;
         }
         App {
+            finder: Default::default(),
+            exit_prompt: None,
             privacy,
             maintenance,
             backups: Default::default(),
@@ -366,6 +400,9 @@ impl App {
         }
     }
     fn update(&mut self, m: Msg) -> Task<Msg> {
+        if let Msg::Tab(reverse)=m {
+            return (if reverse {iced::widget::focus_previous()}else{iced::widget::focus_next()}).chain(keys::reveal())
+        }
         if let Msg::Privacy(a) = m {
             return self.privacy_action(a);
         }
@@ -381,6 +418,23 @@ impl App {
             } else {
                 Task::none()
             };
+        }
+        if let Msg::Remember(id,size,pos)=m {
+            if self.exit_prompt.is_none() && self.store.native && !self.store.blocked {
+                placement::remember(self,size,pos);
+            }
+            return window::close(id)
+        }
+        if let Some(id)=self.exit_prompt {
+            match m {
+                Msg::ExitDecision(true)=>{self.exit_prompt=None;return self.finish_exit(id)}
+                Msg::ExitDecision(false)=>self.exit_prompt=None,
+                _=>{}
+            }
+            return Task::none();
+        }
+        if matches!(m,Msg::Quit) {
+            return window::get_latest().and_then(|id|Task::done(Msg::Close(id)));
         }
         if let Msg::RestoreWindow(id) = m {
             if self.editor.as_ref().is_some_and(|e| e.focused()) {
@@ -400,6 +454,16 @@ impl App {
                 return Task::none();
             }
         }
+        if let Msg::Find(a)=m {return self.find_action(a)}
+        if self.finder.open {
+            match m {
+                Msg::ExitDecision(false)=>return self.find_action(ui::find::Action::Close),
+                Msg::Close(_)=>{self.finder=Default::default();}
+                Msg::Notes(notes::Msg::Extra(notes::extra::Action::Drop(_)))=>return Task::none(),
+                _=>{}
+            }
+        }
+        self.track(&m);
         match m {
             Msg::PinnedView(i, b) => {
                 self.pinned_done[i] = b;
@@ -469,6 +533,7 @@ impl App {
                 if let Some(next) = self.tasks.leave.take() {
                     self.tasks.draft = None;
                     self.tasks.original = None;
+                    if let Msg::Close(id)=*next {return self.finish_exit(id);}
                     return self.update(*next);
                 }
                 return Task::none();
@@ -501,6 +566,7 @@ impl App {
                         return self.player_update(player::Action::Cancel);
                     }
                     self.player = Default::default();
+                    if let Msg::Close(id)=*next {return self.finish_exit(id);}
                     return self.update(*next);
                 }
                 return Task::none();
@@ -545,10 +611,15 @@ impl App {
             }
             Msg::Close(id) => {
                 if self.save_notes() {
-                    return window::close(id);
+                    if self.reference.data["settings"]["confirmExit"] == true {
+                        self.exit_prompt=Some(id);
+                        return Task::none();
+                    }
+                    return self.finish_exit(id);
                 }
                 return Task::none();
             }
+            Msg::Notes(notes::Msg::WorkspaceSearch) => return self.find_action(ui::find::Action::Open),
             Msg::Notes(notes::Msg::Home) => return self.update(Msg::Page(0)),
             Msg::Notes(action) => return self.note_action(action),
             Msg::Page(i) if self.editor.is_some() => {
@@ -783,7 +854,7 @@ impl App {
             Msg::ConfirmRestore if self.confirm_restore => {
                 self.confirm_restore = false;
                 self.form = None;
-                self.store.restore(&mut self.reference).map(|_| {self.companions=companions::State::default();self.player=Default::default();self.tasks=Default::default();self.monitor(true)})
+                self.store.restore(&mut self.reference).map(|_| {self.finder=Default::default();self.companions=companions::State::default();self.player=Default::default();self.tasks=Default::default();self.monitor(true)})
             }
             Msg::Edit(id) if self.store.native => {
                 self.form = characters::Form::new(&self.reference.data, id.clone());
@@ -826,6 +897,7 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
+                self.finder.group=None;
                 self.comp_drag = None;
                 self.comp_target = None;
                 if (2..=4).contains(&self.page) {

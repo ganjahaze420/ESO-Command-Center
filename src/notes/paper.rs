@@ -405,12 +405,20 @@ impl State {
         result
     }
 }
+impl iced::advanced::widget::operation::Focusable for State {
+    fn is_focused(&self)->bool{self.focus}
+    fn focus(&mut self){self.focus=true}
+    fn unfocus(&mut self){self.focus=false}
+}
 impl Widget<Msg, Theme, Renderer> for Paper<'_> {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
     }
     fn state(&self) -> tree::State {
         tree::State::new(State::default())
+    }
+    fn operate(&self,tree:&mut Tree,_:Layout<'_>,_:&Renderer,op:&mut dyn iced::advanced::widget::Operation){
+        if !self.preview{op.focusable(tree.state.downcast_mut::<State>(),None)}
     }
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Fill)
@@ -607,6 +615,7 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                 let jump = modifiers.command();
                 let i = f.cursor;
                 if let Key::Character(k) = key.as_ref() {
+                    if crate::ui::find::shortcut(k,modifiers){return iced::event::Status::Ignored}
                     if jump {
                         if !shift {
                             if let Some(a) = super::extra::command(self.keys, &k.to_lowercase()) {
@@ -708,6 +717,7 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                         Grid(crate::notes::model::Grid::Row)
                     }
                     Key::Named(Named::Enter) => Insert("\n".into()),
+                    Key::Named(Named::Tab) if shift || jump => return ignored,
                     Key::Named(Named::Tab) => Insert("\t".into()),
                     Key::Named(Named::Backspace) if jump => DeleteWord(true),
                     Key::Named(Named::Delete) if jump => DeleteWord(false),

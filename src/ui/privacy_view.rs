@@ -4,8 +4,8 @@ use iced::widget::column;
 use Msg::Privacy as P;
 
 const SCOPE: &str = "This password controls opening the app on this device. Local saves, attachments and recovery files remain unencrypted. Anyone with file access can read them. Backup passwords are separate.";
-fn control<'a>(name: &'static str, action: privacy::Action) -> iced::widget::Button<'a, Msg> {
-    button(crate::typography::button_text(name)).padding(10).on_press(P(action))
+fn control<'a>(name: &'static str, action: privacy::Action) -> crate::keys::KeyButton<'a, Msg> {
+    crate::keys::button(crate::typography::button_text(name)).padding(10).on_press(P(action))
 }
 
 impl App {
@@ -13,7 +13,7 @@ impl App {
         if !self.store.native || self.store.blocked {
             return column![].into();
         }
-        let c = column![text("Privacy & Security").size(22), text(SCOPE)].spacing(10);
+        let c = column![crate::typography::label("Privacy & Security").size(crate::typography::px(22)), crate::typography::label(SCOPE)].spacing(10);
         if self.privacy.enabled {
             card(c.push("Application password on").push(row![
                 control("Change password", Change),
@@ -25,7 +25,7 @@ impl App {
     }
     pub(super) fn privacy_view(&self) -> El<'_> {
         let state = &self.privacy;
-        let mut c = column![text("ESO Command Center").size(26)].spacing(14);
+        let mut c = column![crate::typography::label("ESO Command Center").size(crate::typography::px(26))].spacing(14);
         let field = |label: &'static str, value: &backup::Secret, action: fn(backup::Secret) -> privacy::Action| {
             text_input(label, value.0.as_str()).secure(true).padding(10)
                 .on_input(move |v| P(action(backup::Secret(v.into()))))
@@ -36,10 +36,10 @@ impl App {
                 .push(control("No, continue without a password", Cancel))
                 .push(control("Yes, set a password", Set).style(button::secondary));
         } else if state.screen == Screen::Blocked {
-            c = c.push(text(&state.status)).push(control("Close", Exit));
+            c = c.push(crate::typography::label(&state.status)).push(control("Close", Exit));
         } else if state.screen == Screen::Unlock {
             c = c.push(field("Application password", &state.current, Current).on_submit(P(Submit)))
-                .push(text(&state.status))
+                .push(crate::typography::label(&state.status))
                 .push(row![control("Close", Exit).style(button::secondary),control("Unlock", Submit)].spacing(10));
         } else {
             c = c.push(SCOPE);
@@ -54,7 +54,7 @@ impl App {
                     .push(field("Confirm new password", &state.repeat, Repeat));
                 "Save password"
             };
-            c = c.push(text(&state.status)).push(row![control("Cancel", Cancel).style(button::secondary),control(label, Submit)].spacing(10));
+            c = c.push(crate::typography::label(&state.status)).push(row![control("Cancel", Cancel).style(button::secondary),control(label, Submit)].spacing(10));
         }
         scrollable(container(card(c)).padding(32).max_width(740)).into()
     }

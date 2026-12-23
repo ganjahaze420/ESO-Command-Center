@@ -106,7 +106,7 @@ impl Editor {
         ]
         .spacing(14);
         let action = |label: &'static str, m| {
-            button(crate::typography::button_text(label))
+            crate::keys::button(crate::typography::button_text(label))
                 .padding([10, 16])
                 .on_press(m)
         };
@@ -120,7 +120,7 @@ impl Editor {
                 ("HTML", "A page you can open in a browser", 4),
             ] {
                 body = body.push(
-                    button(
+                    crate::keys::button(
                         row![
                             crate::typography::button_text(name).width(130),
                             text(info).size(15)
@@ -153,7 +153,7 @@ impl Editor {
                     )))
                     .push("Move to")
                     .push(
-                        pick_list(
+                        crate::keys::picker(
                             self.locations(),
                             Some(Location(self.extra.destination.clone())),
                             |v| Extra(A::Destination(v.0)),

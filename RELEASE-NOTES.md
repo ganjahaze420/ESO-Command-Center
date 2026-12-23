@@ -1,3 +1,26 @@
+# ESO Command Center 1.0.0-beta.11 · Open beta
+
+**Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.11/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.11/docs/Beta-11-workspace-checks.md)
+
+Create a password-protected backup in Settings and close the previous version before upgrading. Keep your original backup and password until you have checked your data.
+
+## What's new
+
+- Search across your workspace with **Ctrl+Shift+F**. Notes keeps **Ctrl+F** for Find and **Ctrl+K** for links.
+- Search Settings, reopen recent records from this session and hide unused sections without deleting saved data.
+- Use **F6** for navigation, **Tab** to move between controls and **Shift+F10** for actions on a search result.
+- Adjust text size and interface scale separately. Choose whether the app remembers window placement or asks before exiting.
+- Reduce motion, change confetti intensity and set separate sound levels for tasks, goals, achievements and economy.
+
+## Installation and feedback
+
+- **Linux** — Extract the Linux ZIP and install the included DEB.
+- **Windows** — Extract the Windows ZIP, then extract the inner ZIP into a new folder and run `eso-command-center-native.exe`.
+
+Earlier macOS previews remain available in the release history. Beta 11 has no macOS build.
+
+Please test keyboard navigation, display scaling, multiple monitors, audio and restart behavior. [Report issues](https://github.com/ganjahaze420/ESO-Command-Center/issues) with your operating system and reproduction steps. Keep personal backups and workspace files private.
+
 # ESO Command Center 1.0.0-beta.10 · Open beta
 
 **Linux, Windows and Intel Mac** · The Apple silicon build is pending a native test runner. Apple silicon users should stay on [Beta 9](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.9) and retain a Beta 9 backup. Follow [#19](https://github.com/ganjahaze420/ESO-Command-Center/issues/19) for updates. The Intel Mac preview is unsigned. Hardware testing is still welcome, particularly Windows file dialogs and cross-platform backup transfers.

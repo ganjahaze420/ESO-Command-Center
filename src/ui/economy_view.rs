@@ -1,7 +1,7 @@
 use super::*;
 use crate::companions::rows;
 use crate::economy::{Action::*, *};
-use iced::widget::{column, pick_list, progress_bar};
+use iced::widget::{column, progress_bar};
 use Msg::Economy as E;
 const GREEN: Color = iced::color!(0x9ad19a);
 const RED: Color = iced::color!(0xf09d96);
@@ -15,13 +15,13 @@ fn tint(n: i128) -> Color {
     }
 }
 fn btn(name: &'static str, action: Action) -> El<'static> {
-    button(crate::typography::button_text(name).size(15))
+    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .padding([9, 14])
         .on_press(E(action))
         .into()
 }
 fn reset_button(name: &'static str, action: Action) -> El<'static> {
-    button(crate::typography::button_text(name).size(15))
+    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .padding([9, 14])
         .style(|theme, status| {
             let mut style = button::danger(theme, status);
@@ -47,13 +47,13 @@ fn reset_button(name: &'static str, action: Action) -> El<'static> {
         .into()
 }
 fn link(name: &'static str, action: Action) -> El<'static> {
-    button(crate::typography::button_text(name).size(15))
+    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(E(action))
         .into()
 }
 fn colored(name: &'static str, action: Action, c: Color) -> El<'static> {
-    button(crate::typography::button_text(name).size(15))
+    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .padding([10, 12])
         .width(Fill)
         .style(move |theme, status| {
@@ -77,13 +77,13 @@ fn colored(name: &'static str, action: Action, c: Color) -> El<'static> {
         .into()
 }
 fn title(x: impl Into<String>) -> iced::widget::Text<'static> {
-    text(x.into()).size(20).style(crate::appearance::paint(INK))
+    crate::typography::label(x.into()).size(crate::typography::px(20)).style(crate::appearance::paint(INK))
 }
 fn amount(l: &'static str, n: Option<i128>, c: Color) -> El<'static> {
     container(
         column![
             label(l),
-            text(display(n)).size(23).style(crate::appearance::paint(
+            crate::typography::label(display(n)).size(crate::typography::px(23)).style(crate::appearance::paint(
                 if n.is_some_and(|x| x < 0) { RED } else { c }
             ))
         ]
@@ -117,7 +117,7 @@ fn field(k: &'static str, l: &'static str, s: &str) -> El<'static> {
 fn menu(k: &'static str, l: &'static str, opts: Vec<String>, x: &str) -> El<'static> {
     column![
         label(l),
-        pick_list(opts, Some(x.to_owned()), move |x| E(Field(k, x)))
+        crate::keys::picker(opts, Some(x.to_owned()), move |x| E(Field(k, x)))
             .padding(10)
             .width(Fill)
     ]
@@ -153,11 +153,11 @@ fn tx_line(t: &Value, date: String, i: Option<usize>) -> El<'static> {
         _ => ("+", GREEN),
     };
     let mut x = column![row![
-        text(kind(t)).size(16).style(crate::appearance::paint(c)),
-        text(category(t).to_owned()).size(16),
+        crate::typography::label(kind(t)).size(crate::typography::px(16)).style(crate::appearance::paint(c)),
+        crate::typography::label(category(t).to_owned()).size(crate::typography::px(16)),
         horizontal_space(),
-        text(format!("{sign}{}", gold(n)))
-            .size(19)
+        crate::typography::label(format!("{sign}{}", gold(n)))
+            .size(crate::typography::px(19))
             .style(crate::appearance::paint(c))
     ]
     .spacing(12)
@@ -165,7 +165,7 @@ fn tx_line(t: &Value, date: String, i: Option<usize>) -> El<'static> {
     .spacing(7);
     let desc = description(t);
     if !desc.is_empty() {
-        x = x.push(text(desc).style(crate::appearance::paint(INK)).size(15))
+        x = x.push(crate::typography::label(desc).style(crate::appearance::paint(INK)).size(crate::typography::px(15)))
     }
     let info = format!(
         "{}    ·    {}{}",
@@ -178,22 +178,23 @@ fn tx_line(t: &Value, date: String, i: Option<usize>) -> El<'static> {
         }
     );
     let mut bar = row![
-        text(info).size(14).style(crate::appearance::paint(MUTED)),
+        crate::typography::label(info).size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)),
         horizontal_space()
     ]
     .align_y(Alignment::Center);
     if let Some(i) = i {
         bar = bar.push(link("Edit", Edit(i))).push(
-            button(
+            crate::keys::button(
                 crate::typography::button_text("Delete")
-                    .size(15)
+                    .size(crate::typography::px(15))
                     .style(crate::appearance::paint(RED)),
             )
             .style(button::text)
             .on_press(E(Delete(i))),
         )
     }
-    card(x.push(bar))
+    let record=card(x.push(bar));
+    if i.is_some(){find::context(record,11,s(t,"id"),false)}else{record}
 }
 impl App {
     pub(super) fn gold_widget(&self) -> El<'_> {
@@ -201,11 +202,11 @@ impl App {
         card(
             column![
                 label("ECONOMY"),
-                text(display(b.total()))
-                    .size(24)
+                crate::typography::label(display(b.total()))
+                    .size(crate::typography::px(24))
                     .style(crate::appearance::paint(GOLD)),
-                text(format!("Bank   {}", gold(b.bank))),
-                text(format!("Net profit   {}", gold(b.net())))
+                crate::typography::label(format!("Bank   {}", gold(b.bank))),
+                crate::typography::label(format!("Net profit   {}", gold(b.net())))
                     .style(crate::appearance::paint(tint(b.net()))),
                 self.dashboard_link(11, "Open ledger")
             ]
@@ -228,20 +229,20 @@ impl App {
             let p = tasks::percent(d, t);
             v = v
                 .push(title(s(t, "title")))
-                .push(text(format!("{m}   ·   {p:.0}%")).style(crate::appearance::paint(SAGE)))
+                .push(crate::typography::label(format!("{m}   ·   {p:.0}%")).style(crate::appearance::paint(SAGE)))
                 .push(progress_bar(0.0..=100.0, p).height(8))
                 .push(
-                    text(format!(
+                    crate::typography::label(format!(
                         "{} / {}",
                         display(tasks::amount(d, t).map(i128::from)),
                         gold(tasks::total(t) as i128)
                     ))
-                    .size(15),
+                    .size(crate::typography::px(15)),
                 )
         } else {
             v = v
-                .push(text("No active gold goal").style(crate::appearance::paint(MUTED)))
-                .push(text("Create a long-term goal in the Economy category.").size(14))
+                .push(crate::typography::label("No active gold goal").style(crate::appearance::paint(MUTED)))
+                .push(crate::typography::label("Create a long-term goal in the Economy category.").size(crate::typography::px(14)))
         }
         card(
             v.push(
@@ -256,17 +257,17 @@ impl App {
         let b = balances(d);
         let mut body = Column::new().spacing(14);
         if !st.error.is_empty() {
-            body = body.push(text(&st.error).style(crate::appearance::paint(RED)))
+            body = body.push(crate::typography::label(&st.error).style(crate::appearance::paint(RED)))
         }
         if st.leave.is_some() {
             return body
                 .push(card(
                     column![
                         title("Discard unsaved changes?"),
-                        text("Leaving this screen will discard the open entry."),
+                        crate::typography::label("Leaving this screen will discard the open entry."),
                         row![
                             btn("Keep editing", Back),
-                            button(crate::typography::button_text("Discard"))
+                            crate::keys::button(crate::typography::button_text("Discard"))
                                 .style(button::danger)
                                 .on_press(E(Discard))
                         ]
@@ -305,13 +306,13 @@ impl App {
                 .push(totals(b));
             if f.review {
                 if f.mode == "reset" {
-                    body=body.push(card(text(format!("This clears all {} transactions (including hidden entries), starting balances and trade history. Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
+                    body=body.push(card(crate::typography::label(format!("This clears all {} transactions (including hidden entries), starting balances and trade history. Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
                 } else if f.mode == "reconcile" {
-                    body = body.push(card(text(f.breakdown(d).unwrap_or_default())));
+                    body = body.push(card(crate::typography::label(f.breakdown(d).unwrap_or_default())));
                 } else if f.mode == "delete" {
-                    body=body.push(tx_line(&f.original,local(s(&f.original,"date"),tz),None)).push(text("This removes the transaction and recalculates your balances and goals.").style(crate::appearance::paint(RED)))
+                    body=body.push(tx_line(&f.original,local(s(&f.original,"date"),tz),None)).push(crate::typography::label("This removes the transaction and recalculates your balances and goals.").style(crate::appearance::paint(RED)))
                 } else if f.mode == "opening" {
-                    body=body.push(card(text(format!("Starting amounts    ·    Carried {}g    ·    Bank {}g\nAll transactions will be applied to these starting amounts.",s(x,"carried"),s(x,"bank")))))
+                    body=body.push(card(crate::typography::label(format!("Starting amounts    ·    Carried {}g    ·    Bank {}g\nAll transactions will be applied to these starting amounts.",s(x,"carried"),s(x,"bank")))))
                 } else {
                     let mut t = x.clone();
                     t["kind"] = f.mode.clone().into();
@@ -324,12 +325,12 @@ impl App {
                             .push(label("BALANCES AFTER THIS CHANGE"))
                             .push(totals(next));
                         if next.bank < 0 || next.carried.is_some_and(|n| n < 0) {
-                            body=body.push(text("This leaves a negative balance. Check your starting amounts and any missing transactions.").style(crate::appearance::paint(RED)))
+                            body=body.push(crate::typography::label("This leaves a negative balance. Check your starting amounts and any missing transactions.").style(crate::appearance::paint(RED)))
                         }
                     }
                     Err(err) => {
                         return body
-                            .push(text(err).style(crate::appearance::paint(RED)))
+                            .push(crate::typography::label(err).style(crate::appearance::paint(RED)))
                             .into()
                     }
                 }
@@ -340,7 +341,7 @@ impl App {
                         if f.mode == "reset" {
                             reset_button("Reset entire economy", Confirm)
                         } else {
-                            button(crate::typography::button_text("Confirm deletion"))
+                            crate::keys::button(crate::typography::button_text("Confirm deletion"))
                             .style(button::danger)
                             .on_press(E(Confirm))
                             .into()
@@ -359,19 +360,19 @@ impl App {
             let mut form = Column::new().spacing(16);
             let mut submit = "Review";
             match f.mode.as_str(){
- "opening"=>{form=form.push(text("Enter the amounts you held before the first transaction. Changing these amounts keeps your transaction history.").style(crate::appearance::paint(MUTED))).push(row![input("carried","Starting carried gold"),input("bank","Starting bank gold")].spacing(14))}
- "reconcile"=>{form=form.push(text("How much gold are you carrying right now? Leave out bank gold.").style(crate::appearance::paint(MUTED))).push(input("amount","Gold in your bag now")).push(input("repair","Repair cost (optional)")).push(text("Already paid for repairs? Enter the cost only if you haven’t logged it yet. We won’t subtract it twice.").size(14));
- if f.repairs().unwrap_or_default()>0 {if let Ok(line)=f.breakdown(d){form=form.push(text(line));}} else if let Ok(diff)=f.difference(d){let msg=if diff<0{submit="Enter expense";format!("You spent {}. Choose a category next.",gold(-diff))}else if diff>0{submit="Review income";format!("You gained {}.",gold(diff))}else{submit="Done";"Your balance matches.".into()};form=form.push(text(msg).style(crate::appearance::paint(tint(diff))))}}
+ "opening"=>{form=form.push(crate::typography::label("Enter the amounts you held before the first transaction. Changing these amounts keeps your transaction history.").style(crate::appearance::paint(MUTED))).push(row![input("carried","Starting carried gold"),input("bank","Starting bank gold")].spacing(14))}
+ "reconcile"=>{form=form.push(crate::typography::label("How much gold are you carrying right now? Leave out bank gold.").style(crate::appearance::paint(MUTED))).push(input("amount","Gold in your bag now")).push(input("repair","Repair cost (optional)")).push(crate::typography::label("Already paid for repairs? Enter the cost only if you haven’t logged it yet. We won’t subtract it twice.").size(crate::typography::px(14)));
+ if f.repairs().unwrap_or_default()>0 {if let Ok(line)=f.breakdown(d){form=form.push(crate::typography::label(line));}} else if let Ok(diff)=f.difference(d){let msg=if diff<0{submit="Enter expense";format!("You spent {}. Choose a category next.",gold(-diff))}else if diff>0{submit="Review income";format!("You gained {}.",gold(diff))}else{submit="Done";"Your balance matches.".into()};form=form.push(crate::typography::label(msg).style(crate::appearance::paint(tint(diff))))}}
  _=>{
- if x["reconciliation"]==true{form=form.push(text("Carried gold reconciliation").style(crate::appearance::paint(PURPLE)))}else{
+ if x["reconciliation"]==true{form=form.push(crate::typography::label("Carried gold reconciliation").style(crate::appearance::paint(PURPLE)))}else{
  form=form.push(menu("kind","Transaction type",options(&KINDS[1..]),if f.mode=="transfer"{"Transfer"}else{name}))}
  let transfer=f.mode=="transfer";let k=if transfer{"fromAccount"}else{"account"};
  let direction=if transfer{["Carried to Bank","Bank to Carried"]}else{["Carried","Bank"]};
- let choice=pick_list(direction,Some(direction[(x[k]=="bank")as usize]),move|a|E(Field(k,if a==direction[0]{"carried"}else{"bank"}.into()))).width(Fill).padding(10);
+ let choice=crate::keys::picker(direction,Some(direction[(x[k]=="bank")as usize]),move|a|E(Field(k,if a==direction[0]{"carried"}else{"bank"}.into()))).width(Fill).padding(10);
  form=form.push(row![input("amount","Gold amount"),column![label(if transfer{"Direction"}else{"Account"}),choice].width(Fill).spacing(6)].spacing(14))
  .push(row![menu("category","Category",categories(d),category(x)),input("date","Date & time   ·   YYYY-MM-DD HH:MM")].spacing(14))
  .push(input("description","Description  ·  optional"))
- .push(text(format!("Times use {}.",crate::setup::zone(&d["settings"]))).size(14).style(crate::appearance::paint(MUTED)))
+ .push(crate::typography::label(format!("Times use {}.",crate::setup::zone(&d["settings"]))).size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)))
  }}
             return body
                 .push(card(form))
@@ -400,7 +401,7 @@ impl App {
             )
             .push(totals(b));
         if b.carried.is_none() {
-            body=body.push(text("Set your starting gold to see your carried and total balances. All existing transactions will be included.").style(crate::appearance::paint(GOLD)))
+            body=body.push(crate::typography::label("Set your starting gold to see your carried and total balances. All existing transactions will be included.").style(crate::appearance::paint(GOLD)))
         }
         body = body.push(
             row![
@@ -462,7 +463,7 @@ impl App {
             Ok(r) => r,
             Err(e) => {
                 return body
-                    .push(text(e).style(crate::appearance::paint(GOLD)))
+                    .push(crate::typography::label(e).style(crate::appearance::paint(GOLD)))
                     .into()
             }
         };
@@ -478,18 +479,18 @@ impl App {
                 .spacing(12),
             )
             .push(
-                text(format!(
+                crate::typography::label(format!(
                     "Transactions   {}     /     Transfers   {}     /     {}",
                     report.list.len(),
                     r.transfers,
                     crate::setup::zone(&d["settings"])
                 ))
-                .size(14)
+                .size(crate::typography::px(14))
                 .style(crate::appearance::paint(MUTED)),
             );
         if report.list.is_empty() {
             body = body.push(card(
-                text("No transactions match this view.").style(crate::appearance::paint(MUTED)),
+                crate::typography::label("No transactions match this view.").style(crate::appearance::paint(MUTED)),
             ))
         }
         for (i, t, stamp) in report.list.iter().take(limit) {
