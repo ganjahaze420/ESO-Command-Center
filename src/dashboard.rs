@@ -34,7 +34,20 @@ fn prototype_key(key: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
+pub fn section_hidden(settings:&Value,key:&str)->bool {
+    let section=match key {
+        "daily_reset"|"daily_summary"|"pinned_daily"|"checklist"=>"daily",
+        "weekly_reset"|"weekly_summary"|"pinned_weekly"=>"weekly",
+        "goal_summary"|"pinned_goals"=>"goals",
+        "research"=>"crafting",
+        "personal"=>"personal",
+        "economy"|"gold_goal"=>"economy",
+        _=>return false,
+    };
+    crate::appearance::hidden(settings, section)
+}
 pub fn visible(settings: &Value, key: &str) -> bool {
+    if section_hidden(settings,key) {return false;}
     if let Some(value) = settings["nativeWidgets"][key].as_bool() {
         return value;
     }

@@ -19,6 +19,20 @@ pub fn volume(settings: &Value) -> u8 {
         .unwrap_or(75)
         .min(100) as u8
 }
+pub fn channel(cue: Cue) -> usize {
+    match cue {
+        Task | Step | Undo => 0,
+        Goal => 1,
+        Achievement => 2,
+        Income | Expense | Reconcile | Transfer => 3,
+    }
+}
+pub fn levels(settings: &Value) -> [u8; 4] {
+    std::array::from_fn(|i| settings["cueLevels"][i].as_u64().unwrap_or(100).min(100) as u8)
+}
+pub fn gain(master: u8, levels: [u8; 4], cue: Cue) -> u8 {
+    ((u16::from(master.min(100)) * u16::from(levels[channel(cue)].min(100)) + 50) / 100) as u8
+}
 pub fn audible(master: bool, volume: u8) -> bool {
     master && volume > 0
 }
@@ -30,12 +44,12 @@ pub fn enabled(data: &Value, cue: Cue) -> bool {
         _ => "nativeTaskSounds",
     };
     let s = &data["settings"];
-    audible(data["soundEnabled"] != false, volume(s)) && s[key] != false
+    audible(data["soundEnabled"] != false, gain(volume(s), levels(s), cue)) && s[key] != false
 }
 pub fn notify(data: &Value, cue: Cue) {
     if enabled(data, cue) {
         let s = &data["settings"];
-        play(cue, volume(s))
+        play(cue, gain(volume(s), levels(s), cue))
     }
 }
 

@@ -10,7 +10,7 @@ fn grid(width: f32) -> (usize, f32) {
     (columns, (available + GAP) / columns as f32 - GAP)
 }
 fn btn(title: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(title).size(15))
+    button(crate::typography::button_text(title).size(crate::typography::px(15)))
         .padding([7, 11])
         .on_press(C(a))
         .into()
@@ -29,13 +29,13 @@ fn link(title: &'static str, a: Action) -> El<'static> {
     ) {
         return card_action(title, C(a));
     }
-    button(crate::typography::button_text(title).size(15))
+    button(crate::typography::button_text(title).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(C(a))
         .into()
 }
 fn danger(title: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(title).size(15))
+    button(crate::typography::button_text(title).size(crate::typography::px(15)))
         .style(button::danger)
         .on_press(C(a))
         .into()
@@ -67,8 +67,8 @@ fn show(t: &str) -> &str {
 fn badge(title: &str, t: &str) -> El<'static> {
     let color = tone(t);
     container(
-        text(format!("{title}  {}", show(t)))
-            .size(13)
+        crate::typography::label(format!("{title}  {}", show(t)))
+            .size(crate::typography::px(13))
             .style(crate::appearance::paint(color)),
     )
     .padding([4, 7])
@@ -83,7 +83,7 @@ fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'static> {
             .content_fit(iced::ContentFit::Cover)
             .into()
     } else {
-        text(
+        crate::typography::label(
             val(c, "name")
                 .split([' ', '-'])
                 .filter_map(|s| s.chars().next())
@@ -118,7 +118,7 @@ fn input<'a>(d: &'a Value, k: &'static str, title: &'static str) -> El<'a> {
         label(title),
         text_input(title, val(d, k))
             .on_input(move |v| C(Field(k.into(), v)))
-            .size(15)
+            .size(crate::typography::px(15))
             .padding(9)
     ]
     .spacing(5)
@@ -140,10 +140,10 @@ fn choice(d: &Value, k: &'static str, title: &'static str, opts: &[&str]) -> El<
 }
 fn info(title: &str, v: &str) -> El<'static> {
     column![
-        text(title.to_owned())
+        crate::typography::label(title.to_owned())
             .style(crate::appearance::paint(MUTED))
-            .size(13),
-        text(show(v).to_owned()).size(16)
+            .size(crate::typography::px(13)),
+        crate::typography::label(show(v).to_owned()).size(crate::typography::px(16))
     ]
     .spacing(3)
     .width(Fill)
@@ -229,8 +229,8 @@ fn profile_fields(c: &Value) -> El<'_> {
 fn gear(v: &Value, index: usize) -> El<'static> {
     let armor = index < 7;
     let quality = val(v, "quality");
-    let mut fields = row![text(SLOTS[index])
-        .size(15)
+    let mut fields = row![crate::typography::label(SLOTS[index])
+        .size(crate::typography::px(15))
         .width(86)
         .style(crate::appearance::paint(if quality.is_empty() {
             INK
@@ -281,9 +281,9 @@ fn editor(b: &Value) -> El<'_> {
             };
             line = line.push(
                 column![
-                    text(title.clone())
+                    crate::typography::label(title.clone())
                         .style(crate::appearance::paint(if j == 5 { GOLD } else { MUTED }))
-                        .size(14),
+                        .size(crate::typography::px(14)),
                     text_input(&title, b["skills"][j].as_str().unwrap_or(""))
                         .padding(8)
                         .on_input(move |v| C(Field(format!("/skills/{j}"), v)))
@@ -418,11 +418,11 @@ fn build_overview<'a>(b: &Value, width: f32) -> El<'a> {
             }
             col = col.push(
                 column![
-                    text(name.clone())
-                        .size(13)
+                    crate::typography::label(name.clone())
+                        .size(crate::typography::px(13))
                         .style(crate::appearance::paint(MUTED)),
-                    text(value.clone())
-                        .size(15)
+                    crate::typography::label(value.clone())
+                        .size(crate::typography::px(15))
                         .style(crate::appearance::paint(*color))
                 ]
                 .spacing(2),
@@ -453,11 +453,11 @@ fn build_overview<'a>(b: &Value, width: f32) -> El<'a> {
         if !value.is_empty() && value != "—" {
             notes = notes
                 .push(
-                    text(title.clone())
+                    crate::typography::label(title.clone())
                         .style(crate::appearance::paint(GOLD))
-                        .size(14),
+                        .size(crate::typography::px(14)),
                 )
-                .push(text(value.clone()).width(Fill).align_x(Alignment::Center));
+                .push(crate::typography::label(value.clone()).width(Fill).align_x(Alignment::Center));
         }
     }
     layout.push(horizontal_rule(1)).push(notes).into()
@@ -471,22 +471,22 @@ fn table<'a>(a: &Value, b: Option<&Value>) -> El<'a> {
             continue;
         }
         let mut r = row![
-            text(name)
-                .size(14)
+            crate::typography::label(name)
+                .size(crate::typography::px(14))
                 .style(crate::appearance::paint(MUTED))
                 .width(124),
-            text(v)
-                .size(15)
+            crate::typography::label(v)
+                .size(crate::typography::px(15))
                 .style(crate::appearance::paint(color))
                 .width(Fill)
         ]
         .spacing(10);
         if let Some(right) = &other {
             r = r.push(
-                text(right[i].1.clone())
+                crate::typography::label(right[i].1.clone())
                     .style(crate::appearance::paint(right[i].2))
                     .width(Fill)
-                    .size(15),
+                    .size(crate::typography::px(15)),
             )
         }
         list = list.push(r).push(horizontal_rule(1))
@@ -502,7 +502,7 @@ impl App {
             Screen::Roster => self.roster(),
             Screen::Profile => self.profile(c),
             Screen::Build => column![
-                text(format!(
+                crate::typography::label(format!(
                     "{}   /   {}",
                     val(c, "name"),
                     if st.build.is_some() {
@@ -511,7 +511,7 @@ impl App {
                         "New build"
                     }
                 ))
-                .size(22)
+                .size(crate::typography::px(22))
                 .style(crate::appearance::paint(SAGE)),
                 editor(&st.draft)
             ]
@@ -519,13 +519,13 @@ impl App {
             .into(),
             Screen::Identity => card(
                 column![
-                    text(if st.adding {
+                    crate::typography::label(if st.adding {
                         "New companion"
                     } else {
                         "Edit companion"
                     })
                     .style(crate::appearance::paint(SAGE))
-                    .size(21),
+                    .size(crate::typography::px(21)),
                     row![
                         face(&st.draft, st.preview.as_ref(), 84.),
                         column![
@@ -534,8 +534,8 @@ impl App {
                                 link("Remove photo", ClearPhoto)
                             ]
                             .spacing(6),
-                            text("PNG, JPEG or WebP   •   Up to 25 MiB")
-                                .size(14)
+                            crate::typography::label("PNG, JPEG or WebP   •   Up to 25 MiB")
+                                .size(crate::typography::px(14))
                                 .style(crate::appearance::paint(MUTED))
                         ]
                         .spacing(8)
@@ -555,9 +555,9 @@ impl App {
                     .filter(|t| linked(t, c, b))
                     .collect::<Vec<_>>();
                 let files: usize = tests.iter().map(|t| rows(t, "attachments").len()).sum();
-                card(column![text(format!("Delete {}?",val(b.unwrap_or(c),"name"))).size(23).style(crate::appearance::paint(GOLD)),
-text(format!("This removes {} build(s), {} linked test(s) and {files} attachment reference(s) from the native workspace.",if b.is_some(){1}else{rows(c,"builds").len()},tests.len())),
-text("The original files stay untouched. This replaces your previous recovery copy.").style(crate::appearance::paint(MUTED)),
+                card(column![crate::typography::label(format!("Delete {}?",val(b.unwrap_or(c),"name"))).size(crate::typography::px(23)).style(crate::appearance::paint(GOLD)),
+crate::typography::label(format!("This removes {} build(s), {} linked test(s) and {files} attachment reference(s) from the native workspace.",if b.is_some(){1}else{rows(c,"builds").len()},tests.len())),
+crate::typography::label("The original files stay untouched. This replaces your previous recovery copy.").style(crate::appearance::paint(MUTED)),
 row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete companion"},Confirm)].spacing(16)].spacing(16))
             }
         }
@@ -573,7 +573,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
         let manual = (sort.is_empty() || sort == "Manual") && list.len() == cs.len();
         let mut body = column![
             row![
-                text(format!("{} of {} companions", list.len(), cs.len()))
+                crate::typography::label(format!("{} of {} companions", list.len(), cs.len()))
                     .style(crate::appearance::paint(MUTED)),
                 horizontal_space(),
                 button(crate::typography::button_text("Compare builds"))
@@ -657,37 +657,37 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                     } else {
                         "Drag to move"
                     };
-                    foot = foot.push(text(hint).size(14).style(crate::appearance::paint(SAGE)));
+                    foot = foot.push(crate::typography::label(hint).size(crate::typography::px(14)).style(crate::appearance::paint(SAGE)));
                 }
                 let mut summary = column![
-                    text(val(c, "name"))
-                        .size(20)
+                    crate::typography::label(val(c, "name"))
+                        .size(crate::typography::px(20))
                         .style(crate::appearance::paint(if c["favorite"] == true {
                             GOLD
                         } else {
                             INK
                         })),
-                    text(format!(
+                    crate::typography::label(format!(
                         "{}   ·   Lv. {}",
                         show(val(c, "className")),
                         show(val(c, "level"))
                     ))
                     .style(crate::appearance::paint(MUTED))
-                    .size(14),
-                    text(show(&w).to_owned())
-                        .size(15)
+                    .size(crate::typography::px(14)),
+                    crate::typography::label(show(&w).to_owned())
+                        .size(crate::typography::px(15))
                         .style(crate::appearance::paint(SAGE))
                 ]
                 .width(Fill)
                 .spacing(4);
                 if a.is_null() {
                     summary = summary.push(
-                        text("No active build")
+                        crate::typography::label("No active build")
                             .style(crate::appearance::paint(MUTED))
-                            .size(14),
+                            .size(crate::typography::px(14)),
                     )
                 } else {
-                    summary = summary.push(text(val(a, "name")).size(14))
+                    summary = summary.push(crate::typography::label(val(a, "name")).size(crate::typography::px(14)))
                 }
                 let active_drag = self.comp_drag == Some(i) || self.comp_target == Some(i);
                 let tile = container(
@@ -722,7 +722,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                                     .spacing(6),
                                     row![
                                         label("Keepsake"),
-                                        text(show(val(c, "keepsake")).to_owned()).size(14)
+                                        crate::typography::label(show(val(c, "keepsake")).to_owned()).size(crate::typography::px(14))
                                     ]
                                     .spacing(9)
                                 ]
@@ -781,7 +781,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 face(c, st.photos.get(val(c, "id")), 94.),
                 column![
                     heading(val(c, "name")),
-                    text(format!(
+                    crate::typography::label(format!(
                         "{}    •    Level {}",
                         show(val(c, "className")),
                         show(val(c, "level"))
@@ -808,7 +808,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
         ]
         .spacing(14);
         if !val(c, "notes").is_empty() {
-            summary = summary.push(text(val(c, "notes")))
+            summary = summary.push(crate::typography::label(val(c, "notes")))
         }
         let mut body = column![
             row![
@@ -828,8 +828,8 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
             .spacing(8),
             card(summary),
             row![
-                text(format!("Saved builds   {}", rows(c, "builds").len()))
-                    .size(22)
+                crate::typography::label(format!("Saved builds   {}", rows(c, "builds").len()))
+                    .size(crate::typography::px(22))
                     .style(crate::appearance::paint(GOLD)),
                 horizontal_space(),
                 btn("New build", Build(None))
@@ -856,8 +856,8 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
             let open = st.expanded == Some(j);
             let mut block = column![
                 row![
-                    text(val(b, "name"))
-                        .size(20)
+                    crate::typography::label(val(b, "name"))
+                        .size(crate::typography::px(20))
                         .width(Fill)
                         .style(crate::appearance::paint(if selected { SAGE } else { INK })),
                     label(if selected { "ACTIVE" } else { "" }),
@@ -866,10 +866,10 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 .align_y(Alignment::Center)
                 .spacing(8),
                 row![
-                    text(show(&pair(b)).to_owned())
+                    crate::typography::label(show(&pair(b)).to_owned())
                         .style(crate::appearance::paint(tone(val(b, "weaponQuality")))),
-                    text(show(val(b, "status"))).style(crate::appearance::paint(MUTED)),
-                    text(format!(
+                    crate::typography::label(show(val(b, "status"))).style(crate::appearance::paint(MUTED)),
+                    crate::typography::label(format!(
                         "{count} {}",
                         if count == 1 { "test" } else { "tests" }
                     ))
@@ -907,8 +907,8 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
             .collect::<Vec<_>>();
         history.sort_by_key(|v| std::cmp::Reverse(val(v, "date")));
         body = body.push(
-            text(format!("Testing history   {}", history.len()))
-                .size(22)
+            crate::typography::label(format!("Testing history   {}", history.len()))
+                .size(crate::typography::px(22))
                 .style(crate::appearance::paint(GOLD)),
         );
         for t in history {
@@ -923,10 +923,10 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 name
             };
             let mut record = column![
-                text(show(val(t, "title")))
+                crate::typography::label(show(val(t, "title")))
                     .style(crate::appearance::paint(SAGE))
-                    .size(18),
-                text(format!(
+                    .size(crate::typography::px(18)),
+                crate::typography::label(format!(
                     "{}    •    {}    •    {}",
                     show(val(t, "date")),
                     build,
@@ -940,7 +940,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                     let x = if v.is_object() { &v["value"] } else { v };
                     if x.is_number() || !x.as_str().unwrap_or("").is_empty() {
                         record = record.push(
-                            text(format!(
+                            crate::typography::label(format!(
                                 "{}    {} {}",
                                 if val(v, "label").is_empty() {
                                     k
@@ -952,7 +952,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                                     .unwrap_or_else(|| x.to_string()),
                                 val(v, "unit")
                             ))
-                            .size(14),
+                            .size(crate::typography::px(14)),
                         )
                     }
                 }
@@ -963,7 +963,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 val(t, "notes")
             };
             if !note.is_empty() {
-                record = record.push(text(note))
+                record = record.push(crate::typography::label(note))
             }
             if let Some(i) = tests.iter().position(|x| std::ptr::eq(t, x)) {
                 record = record.push(
@@ -1014,9 +1014,9 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
         column![
             row![
                 btn("Back", Cancel),
-                text("Compare builds")
+                crate::typography::label("Compare builds")
                     .style(crate::appearance::paint(GOLD))
-                    .size(22)
+                    .size(crate::typography::px(22))
             ]
             .align_y(Alignment::Center)
             .spacing(18),
@@ -1024,13 +1024,13 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 column![
                     row![pick(0, left), pick(1, right)].spacing(10),
                     row![
-                        text("Build")
+                        crate::typography::label("Build")
                             .width(124)
                             .style(crate::appearance::paint(GOLD)),
-                        text(names[left].clone())
+                        crate::typography::label(names[left].clone())
                             .width(Fill)
                             .style(crate::appearance::paint(SAGE)),
-                        text(names[right].clone())
+                        crate::typography::label(names[right].clone())
                             .width(Fill)
                             .style(crate::appearance::paint(SAGE))
                     ]

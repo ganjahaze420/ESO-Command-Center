@@ -25,10 +25,25 @@ pub const BUTTON: Font = Font {
 pub fn button_text<'a>(label: impl iced::widget::text::IntoFragment<'a>) -> iced::widget::Text<'a> {
     iced::widget::text(label)
         .font(BUTTON)
-        .size(16)
-        .line_height(iced::widget::text::LineHeight::Absolute(iced::Pixels(20.)))
+        .size(px(16))
+        .line_height(iced::widget::text::LineHeight::Absolute(iced::Pixels(px(20))))
 }
 
+thread_local! {static PERCENT: std::cell::Cell<u8> = const {std::cell::Cell::new(100)};}
+pub fn with_size<T>(value:u8, draw:impl FnOnce()->T)->T {
+    PERCENT.with(|p|{
+        let old=p.replace(value);
+        let result=draw();
+        p.set(old);
+        result
+    })
+}
+pub fn px(size:u16)->f32 {
+    PERCENT.with(|p|(size as f32 * p.get() as f32 / 100.).round().max(12.))
+}
+pub fn label<'a>(value: impl iced::widget::text::IntoFragment<'a>)->iced::widget::Text<'a> {
+    iced::widget::text(value).size(px(16))
+}
 pub const FACES: [&[u8]; 13] = [
     include_bytes!("../assets/fonts/ECCSans-SemiBold.ttf"),
     include_bytes!("../assets/fonts/ECCSans-Medium.ttf"),

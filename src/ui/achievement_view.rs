@@ -6,25 +6,25 @@ use crate::{
 use iced::widget::{column, pick_list, progress_bar, text_editor};
 use Msg::Achievement as A;
 fn btn<'b>(x: &'static str, a: Action) -> El<'b> {
-    button(crate::typography::button_text(x).size(15))
+    button(crate::typography::button_text(x).size(crate::typography::px(15)))
         .padding([8, 12])
         .on_press(A(a))
         .into()
 }
 fn link<'b>(x: &'static str, a: Action) -> El<'b> {
-    button(crate::typography::button_text(x).size(15))
+    button(crate::typography::button_text(x).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(A(a))
         .into()
 }
 fn head<'b>(x: impl Into<String>) -> iced::widget::Text<'b> {
-    text(x.into())
-        .size(20)
+    crate::typography::label(x.into())
+        .size(crate::typography::px(20))
         .style(crate::appearance::paint(SAGE))
 }
 fn small<'b>(x: impl Into<String>) -> iced::widget::Text<'b> {
-    text(x.into())
-        .size(14)
+    crate::typography::label(x.into())
+        .size(crate::typography::px(14))
         .style(crate::appearance::paint(MUTED))
 }
 fn field<'b>(v: &Value, k: &'static str, l: &'static str) -> El<'b> {
@@ -76,7 +76,7 @@ fn indicator<'b>(l: &'static str, n: String, color: Color) -> El<'b> {
     container(
         column![
             label(l),
-            text(n).size(24).style(crate::appearance::paint(color))
+            crate::typography::label(n).size(crate::typography::px(24)).style(crate::appearance::paint(color))
         ]
         .spacing(5),
     )
@@ -99,11 +99,11 @@ fn progress<'b>(v: &Value) -> El<'b> {
     }
     column![
         row![
-            text(desc)
-                .size(15)
+            crate::typography::label(desc)
+                .size(crate::typography::px(15))
                 .style(crate::appearance::paint(INK))
                 .width(Fill),
-            text(format!("{pct:.0}%")).style(crate::appearance::paint(if done(v) {
+            crate::typography::label(format!("{pct:.0}%")).style(crate::appearance::paint(if done(v) {
                 SAGE
             } else {
                 GOLD
@@ -229,7 +229,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
     }
     column![card(form), card(ms)].spacing(14).into()
 }
-pub(super) fn confetti<'b>(elapsed: f32) -> El<'b> {
+pub(super) fn confetti<'b>(elapsed: f32, intensity:u8) -> El<'b> {
     let mut bytes = vec![0u8; 640 * 360 * 4];
     let colors = [
         [239, 183, 78, 255],
@@ -237,7 +237,7 @@ pub(super) fn confetti<'b>(elapsed: f32) -> El<'b> {
         [134, 191, 252, 255],
         [219, 158, 250, 255],
     ];
-    for i in 0..230 {
+    for i in 0..(230 * usize::from(intensity) / 100) {
         let t = elapsed - (i % 13) as f32 * 0.038;
         if t < 0. {
             continue;
@@ -264,7 +264,7 @@ impl App {
         let all = rows(d, "achievements");
         let mut body = Column::new().spacing(14);
         if !st.error.is_empty() {
-            body = body.push(text(&st.error).style(crate::appearance::paint(GOLD)))
+            body = body.push(crate::typography::label(&st.error).style(crate::appearance::paint(GOLD)))
         }
         if st.leave.is_some() {
             return body
@@ -289,7 +289,7 @@ impl App {
                 .push(card(
                     column![
                         head("Delete tracker?"),
-                        text(format!(
+                        crate::typography::label(format!(
                             "This removes “{}” and all {} milestones from your native workspace.",
                             s(v, "title"),
                             rows(v, "checklist").len()
@@ -332,7 +332,7 @@ impl App {
             bar = bar.push(if st.filter("status") == name {
                 btn(name, action)
             } else {
-                button(crate::typography::button_text(name).size(15))
+                button(crate::typography::button_text(name).size(crate::typography::px(15)))
                     .style(button::secondary)
                     .padding([8, 12])
                     .on_press(A(action))
@@ -402,8 +402,8 @@ impl App {
             let p = s(t, "priority");
             let mut line = row![
                 head(s(t, "title")).width(Fill),
-                text(format!("{p} priority"))
-                    .size(14)
+                crate::typography::label(format!("{p} priority"))
+                    .size(crate::typography::px(14))
                     .style(crate::appearance::paint(match p {
                         "High" => iced::color!(0xf09d96),
                         "Low" => MUTED,
@@ -414,9 +414,9 @@ impl App {
             .align_y(Alignment::Center);
             if done(t) {
                 line = line.push(
-                    text(format!("Completed  {}", s(t, "completedAt")))
+                    crate::typography::label(format!("Completed  {}", s(t, "completedAt")))
                         .style(crate::appearance::paint(SAGE))
-                        .size(14),
+                        .size(crate::typography::px(14)),
                 )
             }
             let mut item = column![
@@ -441,13 +441,13 @@ impl App {
                 item = item.push(small(s(t, "notes")))
             }
             let mut controls = row![
-                text("Manual")
-                    .size(14)
+                crate::typography::label("Manual")
+                    .size(crate::typography::px(14))
                     .style(crate::appearance::paint(MUTED)),
                 button(crate::typography::button_text("-1"))
                     .style(button::secondary)
                     .on_press_maybe((manual(t) > 0).then_some(A(Adjust(i, -1)))),
-                text(manual(t).to_string()),
+                crate::typography::label(manual(t).to_string()),
                 button(crate::typography::button_text("+1"))
                     .style(button::secondary)
                     .on_press(A(Adjust(i, 1))),
@@ -465,7 +465,7 @@ impl App {
                 controls.push(link("Edit", Edit(Some(i)))).push(
                     button(
                         crate::typography::button_text("Delete")
-                            .size(15)
+                            .size(crate::typography::px(15))
                             .style(crate::appearance::paint(iced::color!(0xf09d96))),
                     )
                     .style(button::text)

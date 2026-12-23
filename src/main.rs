@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod achievements;
 mod appearance;
+mod placement;
 mod backup;
 mod characters;
 mod companions;
@@ -52,11 +53,13 @@ fn main() -> iced::Result {
     }
     let logo = image::load_from_memory(ICON).expect("compass").into_rgba8();
     let icon = window::icon::from_rgba(logo.into_raw(), 128, 128).ok();
+    let (size,position)=placement::initial(&initial);
     let app = iced::application("ESO Command Center", App::update, App::view);
     typography::FACES
         .into_iter()
         .fold(app, |app, face| app.font(face))
         .default_font(typography::BODY)
+        .scale_factor(App::scale)
         .theme(|app: &App| app.scheme().theme())
         .subscription(|app: &App| {
             iced::Subscription::batch([
@@ -71,6 +74,9 @@ fn main() -> iced::Result {
                     .map(|_| Msg::Notes(notes::Msg::Tick)),
                 iced::time::every(std::time::Duration::from_secs(30)).map(|_| Msg::Tick),
                 iced::event::listen_with(|event, _, id| match event {
+                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {key:iced::keyboard::Key::Character(ref k),modifiers,..})
+                        if modifiers.control() && !modifiers.shift() && !modifiers.alt() && k.eq_ignore_ascii_case("q")=>Some(Msg::Quit),
+                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {key:iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),..})=>Some(Msg::ExitDecision(false)),
                     iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
                         key: iced::keyboard::Key::Named(iced::keyboard::key::Named::F11),
                         ..
@@ -135,7 +141,7 @@ fn main() -> iced::Result {
             ])
         })
         .window(window::Settings {
-            size: Size::new(1440., 900.),
+            size, position,
             min_size: Some(Size::new(900., 660.)),
             exit_on_close_request: false,
             icon,
@@ -150,6 +156,7 @@ fn main() -> iced::Result {
         })
 }
 struct App {
+    exit_prompt: Option<window::Id>,
     privacy: privacy::State,
     maintenance: maintenance::State,
     task_queries: [String; 3],
@@ -191,6 +198,9 @@ struct App {
 }
 #[derive(Debug, Clone)]
 enum Msg {
+    ExitDecision(bool),
+    Quit,
+    Remember(window::Id,Size,Option<iced::Point>),
     Privacy(privacy::Action),
     Maintenance(maintenance::Action),
     PinnedView(usize, bool),
@@ -304,6 +314,7 @@ impl App {
             path = None;
         }
         App {
+            exit_prompt: None,
             privacy,
             maintenance,
             backups: Default::default(),
@@ -381,6 +392,23 @@ impl App {
             } else {
                 Task::none()
             };
+        }
+        if let Msg::Remember(id,size,pos)=m {
+            if self.exit_prompt.is_none() && self.store.native && !self.store.blocked {
+                placement::remember(self,size,pos);
+            }
+            return window::close(id)
+        }
+        if let Some(id)=self.exit_prompt {
+            match m {
+                Msg::ExitDecision(true)=>{self.exit_prompt=None;return self.finish_exit(id)}
+                Msg::ExitDecision(false)=>self.exit_prompt=None,
+                _=>{}
+            }
+            return Task::none();
+        }
+        if matches!(m,Msg::Quit) {
+            return window::get_latest().and_then(|id|Task::done(Msg::Close(id)));
         }
         if let Msg::RestoreWindow(id) = m {
             if self.editor.as_ref().is_some_and(|e| e.focused()) {
@@ -469,6 +497,7 @@ impl App {
                 if let Some(next) = self.tasks.leave.take() {
                     self.tasks.draft = None;
                     self.tasks.original = None;
+                    if let Msg::Close(id)=*next {return self.finish_exit(id);}
                     return self.update(*next);
                 }
                 return Task::none();
@@ -501,6 +530,7 @@ impl App {
                         return self.player_update(player::Action::Cancel);
                     }
                     self.player = Default::default();
+                    if let Msg::Close(id)=*next {return self.finish_exit(id);}
                     return self.update(*next);
                 }
                 return Task::none();
@@ -545,7 +575,11 @@ impl App {
             }
             Msg::Close(id) => {
                 if self.save_notes() {
-                    return window::close(id);
+                    if self.reference.data["settings"]["confirmExit"] == true {
+                        self.exit_prompt=Some(id);
+                        return Task::none();
+                    }
+                    return self.finish_exit(id);
                 }
                 return Task::none();
             }

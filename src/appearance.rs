@@ -203,10 +203,24 @@ pub struct Draft {
     pub task_sounds: bool,
     pub economy_sounds: bool,
     pub volume: u8,
+    pub levels: [u8; 4],
+    pub reduced: bool,
+    pub intensity: u8,
+    pub hidden: Vec<String>,
+    pub text_percent: u8,
+    pub scale: u8,
+    pub confirm_exit: bool,
+    pub remember: bool,
     pub options: setup::Setup,
     pub leave: Option<Action>,
 }
 impl Draft {
+    pub fn preview(&self,cue:crate::sounds::Cue)->u8 {
+        let on=match crate::sounds::channel(cue) {
+            2=>self.options.flags[2],3=>self.economy_sounds,_=>self.task_sounds
+        };
+        if on && self.options.flags[1] {crate::sounds::gain(self.volume,self.levels,cue)} else {0}
+    }
     fn new(v: &Value) -> Self {
         let p = &v["settings"];
         Self {
@@ -218,6 +232,14 @@ impl Draft {
             task_sounds: p["nativeTaskSounds"] != false,
             economy_sounds: p["nativeEconomySounds"] != false,
             volume: crate::sounds::volume(p),
+            levels: crate::sounds::levels(p),
+            reduced: p["reduceMotion"] == true,
+            intensity: p["celebrationIntensity"].as_u64().unwrap_or(100).min(100) as u8,
+            hidden: crate::ui::SECTIONS.iter().filter(|id| hidden(p,id)).map(|id| id.to_string()).collect(),
+            text_percent: percent(p, "uiText"),
+            scale: percent(p, "uiScale"),
+            confirm_exit: p["confirmExit"] == true,
+            remember: p["rememberWindow"] == true,
             options: setup::Setup::new(v),
             leave: None,
         }
@@ -250,6 +272,14 @@ impl Draft {
         p["nativeTaskSounds"] = json!(self.task_sounds);
         p["nativeEconomySounds"] = json!(self.economy_sounds);
         p["nativeSoundVolume"] = json!(self.volume);
+        p["cueLevels"] = json!(self.levels);
+        p["reduceMotion"] = json!(self.reduced);
+        p["celebrationIntensity"] = json!(self.intensity);
+        p["hiddenSections"] = json!(self.hidden);
+        p["uiText"] = json!(self.text_percent);
+        p["uiScale"] = json!(self.scale);
+        p["confirmExit"] = json!(self.confirm_exit);
+        p["rememberWindow"] = json!(self.remember);
         Ok(next)
     }
 }
@@ -264,6 +294,15 @@ pub enum Action {
     TaskSounds(bool),
     EconomySounds(bool),
     Volume(u8),
+    Level(usize,u8),
+    Reduce(bool),
+    Intensity(u8),
+    Visible(usize,bool),
+    ShowAll,
+    TextPercent(u8),
+    Scale(u8),
+    ConfirmExit(bool),
+    Remember(bool),
     PreviewSound(crate::sounds::Cue),
     Defaults,
     Set(usize, String),
@@ -275,6 +314,15 @@ pub enum Action {
     Discard,
     Top,
 }
+pub fn percent(p:&Value, key:&str) -> u8 {
+    p[key].as_u64().unwrap_or(100).clamp(90,125) as u8
+}
+pub fn intensity(p:&Value) -> u8 {
+    if p["reduceMotion"] == true { 0 } else { p["celebrationIntensity"].as_u64().unwrap_or(100).min(100) as u8 }
+}
+pub fn hidden(p:&Value, key:&str) -> bool {
+    !key.is_empty() && p["hiddenSections"].as_array().is_some_and(|v|v.iter().any(|x| x==key))
+}
 use Action::*;
 impl App {
     pub fn scheme(&self) -> &'static self::Scheme {
@@ -285,6 +333,13 @@ impl App {
                 .or_else(|| self.reference.data["settings"]["nativeTheme"].as_str())
                 .unwrap_or(""),
         )
+    }
+    pub fn section_hidden(&self,i:usize)->bool {
+        let key=crate::ui::SECTIONS.get(i).copied().unwrap_or("");
+        self.store.native && hidden(&self.reference.data["settings"],key)
+    }
+    pub fn scale(&self)->f64 {
+        self.prefs.as_ref().map_or_else(||percent(&self.reference.data["settings"],"uiScale"),|d|d.scale) as f64/100.
     }
     pub fn compact(&self) -> bool {
         self.prefs.as_ref().map_or(
@@ -346,14 +401,28 @@ impl App {
             TaskSounds(x) => d.task_sounds = x,
             EconomySounds(x) => d.economy_sounds = x,
             Volume(n) => d.volume = n.min(100),
+            Level(i,v) => if let Some(level)=d.levels.get_mut(i) { *level=v.min(100) },
+            Reduce(x) => d.reduced=x,
+            Intensity(x) => d.intensity=x.min(100),
+            TextPercent(x) => d.text_percent=x.clamp(90,125),
+            Scale(x) => d.scale=x.clamp(90,125),
+            ConfirmExit(x) => d.confirm_exit=x,
+            Remember(x) => d.remember=x,
+            ShowAll => d.hidden.clear(),
+            Visible(i,show) => if let Some(&key)=crate::ui::SECTIONS.get(i).filter(|key|!key.is_empty()) {
+                d.hidden.retain(|k|k!=key);
+                if !show {d.hidden.push(key.into())}
+            },
             PreviewSound(cue) => {
-                if d.options.flags[1] {
-                    crate::sounds::play(cue, d.volume)
+                if d.preview(cue)>0 {
+                    crate::sounds::play(cue, d.preview(cue))
                 }
             }
             Defaults => {
                 d.name = SCHEMES[0].name.into();
                 d.acceleration = true;
+                d.text_percent=100;
+                d.scale=100;
                 d.compact = false;
                 d.floating = false;
                 d.shortcuts = false
@@ -688,4 +757,34 @@ mod tests {
         }
         fs::remove_dir_all(dir).unwrap()
     }
+}
+
+#[test]
+fn accessibility_preferences_round_trip() {
+    let v = setup::fresh();
+    let mut d = Draft::new(&v);
+    d.levels=[20,40,60,80];
+    d.reduced=true;
+    d.intensity=35;
+    d.scale=110;
+    d.text_percent=120;
+    d.confirm_exit=true;
+    d.remember=true;
+    d.hidden.push("economy".into());
+    let next=d.apply(&v).unwrap();
+    let s=&next["settings"];
+    assert!(!crate::dashboard::visible(s,"economy"));
+    assert!(!crate::dashboard::visible(s,"gold_goal"));
+    assert!(crate::dashboard::visible(s,"daily_summary"));
+    assert_eq!(intensity(s),0);
+    let mut restored=Draft::new(&next);
+    assert_eq!(restored.levels,d.levels);
+    assert_eq!(crate::sounds::gain(50,restored.levels,crate::sounds::Cue::Goal),20);
+    assert_eq!((restored.scale,restored.text_percent),(110,120));
+    assert!(restored.confirm_exit && restored.remember);
+    restored.reduced=false;
+    restored.hidden.clear();
+    let after=restored.apply(&next).unwrap();
+    assert_eq!(intensity(&after["settings"]),35);
+    assert_eq!(after["settings"]["nativeWidgets"],v["settings"]["nativeWidgets"]);
 }

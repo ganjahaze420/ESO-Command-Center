@@ -17,13 +17,13 @@ fn link(t: &'static str, a: Action) -> El<'static> {
         .into()
 }
 fn cap(s: impl Into<String>) -> iced::widget::Text<'static> {
-    text(s.into())
-        .size(14)
+    crate::typography::label(s.into())
+        .size(crate::typography::px(14))
         .style(crate::appearance::paint(GOLD))
 }
 fn sub(s: impl Into<String>) -> iced::widget::Text<'static> {
-    text(s.into())
-        .size(20)
+    crate::typography::label(s.into())
+        .size(crate::typography::px(20))
         .style(crate::appearance::paint(SAGE))
 }
 fn entry(label: &str, x: &str, cb: impl Fn(String) -> Action + 'static) -> El<'static> {
@@ -87,11 +87,11 @@ fn gear_color(quality: &str) -> Color {
 }
 fn gear_line(l: &str, x: impl Into<String>, quality: &str) -> El<'static> {
     row![
-        text(l.to_owned())
-            .size(15)
+        crate::typography::label(l.to_owned())
+            .size(crate::typography::px(15))
             .width(180)
             .style(crate::appearance::paint(MUTED)),
-        text(x.into())
+        crate::typography::label(x.into())
             .style(crate::appearance::paint(gear_color(quality)))
             .width(Fill)
     ]
@@ -286,7 +286,7 @@ impl App {
         let wide = self.window_width >= 1100.;
         let mut body = Column::new().spacing(15);
         if !st.error.is_empty() {
-            body = body.push(text(&st.error).style(crate::appearance::paint(GOLD)))
+            body = body.push(crate::typography::label(&st.error).style(crate::appearance::paint(GOLD)))
         }
         if let Some(a) = &st.ask {
             let (prompt,desc,confirm)=match a{
@@ -297,7 +297,7 @@ impl App {
                 .push(card(
                     column![
                         sub(prompt),
-                        text(desc),
+                        crate::typography::label(desc),
                         row![
                             btn("Keep working", Cancel),
                             button(crate::typography::button_text(confirm))
@@ -316,11 +316,11 @@ impl App {
             let mut v = column![
                 btn("Back to test", ClosePreview),
                 sub(val(&a["name"])),
-                text(val(&a["caption"]))
+                crate::typography::label(val(&a["caption"]))
             ]
             .spacing(12);
             v = match p {
-                Preview::Text(t) => v.push(text(t)),
+                Preview::Text(t) => v.push(crate::typography::label(t)),
                 Preview::Image(h) => v.push(image(h.clone()).width(Fill)),
             };
             return body.push(card(v)).into();
@@ -382,7 +382,7 @@ impl App {
                 body = body.push(card(
                     column![
                         sub("No matching tests"),
-                        text("Start a player or companion test, or change the search and filter.")
+                        crate::typography::label("Start a player or companion test, or change the search and filter.")
                     ]
                     .spacing(10),
                 ))
@@ -391,9 +391,9 @@ impl App {
                 let mut info = column![
                     row![
                         cap(if c { "COMPANION" } else { "PLAYER" }),
-                        text(val(&t["date"])).style(crate::appearance::paint(MUTED)),
+                        crate::typography::label(val(&t["date"])).style(crate::appearance::paint(MUTED)),
                         horizontal_space(),
-                        text(format!(
+                        crate::typography::label(format!(
                             "{} file{}",
                             arr(t, "attachments").len(),
                             if arr(t, "attachments").len() == 1 {
@@ -405,7 +405,7 @@ impl App {
                         .style(crate::appearance::paint(MUTED))
                     ]
                     .spacing(14),
-                    text(title(t)).size(21)
+                    crate::typography::label(title(t)).size(crate::typography::px(21))
                 ]
                 .spacing(7)
                 .width(Fill);
@@ -415,7 +415,7 @@ impl App {
                     .collect::<Vec<_>>()
                     .join("   ·   ");
                 if !meta.is_empty() {
-                    info = info.push(text(meta).size(15).style(crate::appearance::paint(SAGE)))
+                    info = info.push(crate::typography::label(meta).size(crate::typography::px(15)).style(crate::appearance::paint(SAGE)))
                 }
                 body = body.push(card(
                     row![info, btn("View test", Open(c, i))]
@@ -445,7 +445,7 @@ impl App {
             for (i, l) in steps.iter().enumerate() {
                 let n = i as u8 + 1;
                 tab = tab.push(
-                    text(format!("{n}  {l}"))
+                    crate::typography::label(format!("{n}  {l}"))
                         .size(if wide { 16 } else { 13 })
                         .style(crate::appearance::paint(if n == st.step {
                             GOLD
@@ -509,12 +509,12 @@ impl App {
                         wide,
                     ))
                 }
-                id=id.push(choose(data,d,"playerBuildId","Player build",arr(data,"playerBuilds"),"No linked player build")).push(text("Selecting a build captures its current gear and skills. Existing snapshots stay unchanged unless you change the selection.").size(14).style(crate::appearance::paint(MUTED)));
+                id=id.push(choose(data,d,"playerBuildId","Player build",arr(data,"playerBuilds"),"No linked player build")).push(crate::typography::label("Selecting a build captures its current gear and skills. Existing snapshots stay unchanged unless you change the selection.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)));
                 body = body.push(card(id));
                 let mut types = column![
                     sub("Test types"),
-                    text("Select any combination, or leave blank for custom results and notes.")
-                        .size(15)
+                    crate::typography::label("Select any combination, or leave blank for custom results and notes.")
+                        .size(crate::typography::px(15))
                 ]
                 .spacing(10);
                 for &(t, _) in GROUPS {
@@ -618,7 +618,7 @@ impl App {
             _ => {
                 let mut intro = column![
                     cap(format!("{kind}   /   {}", val(&d["date"]))),
-                    text(title(d)).size(25),
+                    crate::typography::label(title(d)).size(crate::typography::px(25)),
                     sub(who(data, d, st.comp))
                 ]
                 .spacing(9);
@@ -696,7 +696,7 @@ impl App {
                 }
                 if !val(&d["notes"]).is_empty() {
                     body = body.push(card(
-                        column![sub("Notes and observations"), text(val(&d["notes"]))].spacing(10),
+                        column![sub("Notes and observations"), crate::typography::label(val(&d["notes"]))].spacing(10),
                     ))
                 }
             }
@@ -711,8 +711,8 @@ impl App {
                 files = files.push(
                     row![
                         btn("Add files", Pick),
-                        text("PNG, JPEG, WebP, TXT, CSV or LOG   ·   25 MiB each")
-                            .size(14)
+                        crate::typography::label("PNG, JPEG, WebP, TXT, CSV or LOG   ·   25 MiB each")
+                            .size(crate::typography::px(14))
                             .style(crate::appearance::paint(MUTED))
                     ]
                     .spacing(12)
@@ -721,7 +721,7 @@ impl App {
             }
             for (i, a) in arr(d, "attachments").iter().enumerate() {
                 let mut r = row![
-                    text(val(&a["name"])).width(Fill),
+                    crate::typography::label(val(&a["name"])).width(Fill),
                     btn("Preview", Inspect(i))
                 ]
                 .align_y(Alignment::Center)
@@ -736,7 +736,7 @@ impl App {
                     }))
                 } else if !val(&a["caption"]).is_empty() {
                     item =
-                        item.push(text(val(&a["caption"])).style(crate::appearance::paint(MUTED)))
+                        item.push(crate::typography::label(val(&a["caption"])).style(crate::appearance::paint(MUTED)))
                 }
                 files = files.push(
                     container(item)

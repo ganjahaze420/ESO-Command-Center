@@ -472,7 +472,7 @@ impl State {
                 app.store.notice = notice;
                 if celebration {
                     let d = &app.reference.data;
-                    if d["settings"]["achievementConfetti"] != false {
+                    if d["settings"]["achievementConfetti"] != false && crate::appearance::intensity(&d["settings"])>0 {
                         self.celebration = Some(Instant::now())
                     }
                     crate::sounds::notify(d, crate::sounds::Cue::Achievement);

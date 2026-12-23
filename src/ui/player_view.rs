@@ -8,7 +8,7 @@ use iced::widget::{column, horizontal_rule, pick_list, text_editor, Row};
 use Msg::Player as P;
 
 fn primary(t: &'static str, a: Action) -> El<'static> {
-    button(crate::typography::button_text(t).size(15))
+    button(crate::typography::button_text(t).size(crate::typography::px(15)))
         .padding([8, 12])
         .on_press(P(a))
         .into()
@@ -17,7 +17,7 @@ fn link(t: &'static str, a: Action) -> El<'static> {
     if matches!(t, "Edit" | "Delete" | "Duplicate" | "Set active") {
         return card_action(t, P(a));
     }
-    button(crate::typography::button_text(t).size(15))
+    button(crate::typography::button_text(t).size(crate::typography::px(15)))
         .style(button::text)
         .on_press(P(a))
         .into()
@@ -37,14 +37,14 @@ fn field<'a>(b: &'a Value, path: String, title: &'static str, opts: &[&str], edi
         INK
     };
     let control: El = if !edit {
-        text(display(value))
+        crate::typography::label(display(value))
             .style(crate::appearance::paint(color))
-            .size(16)
+            .size(crate::typography::px(16))
             .into()
     } else if opts.is_empty() {
         text_input(title, value)
             .on_input(move |s| P(Change(path.clone(), s)))
-            .size(15)
+            .size(crate::typography::px(15))
             .padding(8)
             .into()
     } else {
@@ -66,8 +66,8 @@ fn field<'a>(b: &'a Value, path: String, title: &'static str, opts: &[&str], edi
         .into()
     };
     column![
-        text(title)
-            .size(13)
+        crate::typography::label(title)
+            .size(crate::typography::px(13))
             .style(crate::appearance::paint(if title == "Ultimate" {
                 GOLD
             } else {
@@ -108,12 +108,12 @@ fn character(v: &Value, b: &Value, edit: bool) -> El<'static> {
         .padding(8)
         .into()
     } else {
-        text(selected.1).into()
+        crate::typography::label(selected.1).into()
     };
     column![
-        text("Character")
+        crate::typography::label("Character")
             .style(crate::appearance::paint(MUTED))
-            .size(13),
+            .size(crate::typography::px(13)),
         control
     ]
     .spacing(5)
@@ -175,8 +175,8 @@ fn progress(b: &Value) -> String {
 }
 fn summary<'a>(v: &Value, b: &'a Value) -> El<'a> {
     let active = owner(v, b).is_some_and(|c| active_id(v, c) == val(b, "id"));
-    let mut top = row![text(val(b, "name"))
-        .size(21)
+    let mut top = row![crate::typography::label(val(b, "name"))
+        .size(crate::typography::px(21))
         .style(crate::appearance::paint(if active { SAGE } else { INK }))
         .width(Fill)]
     .spacing(10)
@@ -192,22 +192,22 @@ fn summary<'a>(v: &Value, b: &'a Value) -> El<'a> {
     let mut body = column![
         top,
         row![
-            text(display(class).to_owned()).style(crate::appearance::paint(MUTED)),
-            text(display(val(b, "role"))).style(crate::appearance::paint(tone(val(b, "role")))),
+            crate::typography::label(display(class).to_owned()).style(crate::appearance::paint(MUTED)),
+            crate::typography::label(display(val(b, "role"))).style(crate::appearance::paint(tone(val(b, "role")))),
             horizontal_space(),
-            text(display(val(b, "status")))
-                .size(14)
+            crate::typography::label(display(val(b, "status")))
+                .size(crate::typography::px(14))
                 .style(crate::appearance::paint(GOLD))
         ]
         .spacing(10),
-        text(progress(b)).size(15),
-        text(format!("Sets    {}", display(&sets(b))))
+        crate::typography::label(progress(b)).size(crate::typography::px(15)),
+        crate::typography::label(format!("Sets    {}", display(&sets(b))))
             .style(crate::appearance::paint(MUTED))
-            .size(14)
+            .size(crate::typography::px(14))
     ]
     .spacing(10);
     if !val(b, "priorities").is_empty() {
-        body = body.push(text(val(b, "priorities")).size(14))
+        body = body.push(crate::typography::label(val(b, "priorities")).size(crate::typography::px(14)))
     }
     container(body.push(horizontal_rule(1)).push(controls(v, b, false)))
         .padding(16)
@@ -244,15 +244,15 @@ fn equipment(b: &Value, i: usize, edit: bool) -> El<'_> {
     };
     let f = |k: &str, t, opts: &[&str]| field(b, format!("/{key}/{j}/{k}"), t, opts, edit);
     let mut body = column![row![
-        text(name)
+        crate::typography::label(name)
             .style(crate::appearance::paint(if q.is_empty() {
                 INK
             } else {
                 tone(q)
             }))
-            .size(18),
+            .size(crate::typography::px(18)),
         horizontal_space(),
-        text(q).style(crate::appearance::paint(tone(q))).size(14)
+        crate::typography::label(q).style(crate::appearance::paint(tone(q))).size(crate::typography::px(14))
     ]
     .align_y(Alignment::Center)]
     .spacing(10);
@@ -307,12 +307,12 @@ fn equipment(b: &Value, i: usize, edit: bool) -> El<'_> {
                 _ => "Offensive Penetration",
             };
             body = body.push(
-                text(format!(
+                crate::typography::label(format!(
                     "Twin Blade and Blunt (if learned)\n{first} · {}\n{second} · {}",
                     bonus(first),
                     bonus(second)
                 ))
-                .size(14),
+                .size(crate::typography::px(14)),
             );
         }
     }
@@ -335,8 +335,8 @@ fn skills(b: &Value, bar: usize, edit: bool) -> El<'_> {
     }
     if bar == 1 {
         list = list.push(
-            text("Leave empty for a one-bar build.")
-                .size(14)
+            crate::typography::label("Leave empty for a one-bar build.")
+                .size(crate::typography::px(14))
                 .style(crate::appearance::paint(MUTED)),
         )
     }
@@ -412,15 +412,15 @@ impl App {
             };
             body = body
                 .push(
-                    text(format!("{}    /    {}", name, builds.len()))
-                        .size(19)
+                    crate::typography::label(format!("{}    /    {}", name, builds.len()))
+                        .size(crate::typography::px(19))
                         .style(crate::appearance::paint(GOLD)),
                 )
                 .push(grid(builds, count))
         }
         if !found {
             body = body.push(card(
-                text(if rows(v, "playerBuilds").is_empty() {
+                crate::typography::label(if rows(v, "playerBuilds").is_empty() {
                     "No player builds yet. Choose New build to get started."
                 } else {
                     "No matching builds. Try another name or role."
@@ -437,8 +437,8 @@ impl App {
         if st.leave.is_some() {
             return card(
                 column![
-                    text("Discard unsaved build changes?").size(22),
-                    text("Leaving this editor will lose your unsaved gear, skills and notes."),
+                    crate::typography::label("Discard unsaved build changes?").size(crate::typography::px(22)),
+                    crate::typography::label("Leaving this editor will lose your unsaved gear, skills and notes."),
                     row![
                         primary("Keep editing", Keep),
                         button(crate::typography::button_text("Discard changes"))
@@ -456,13 +456,13 @@ impl App {
         }
         let (tests, files, kept) = impact(v, &st.selected);
         if st.page == Page::Confirm {
-            return card(column![text(format!("Delete “{}”?",val(b,"name"))).size(24).style(crate::appearance::paint(GOLD)),
-text("This removes the build from your native workspace, including its gear, skills, notes and build details."),
+            return card(column![crate::typography::label(format!("Delete “{}”?",val(b,"name"))).size(crate::typography::px(24)).style(crate::appearance::paint(GOLD)),
+crate::typography::label("This removes the build from your native workspace, including its gear, skills, notes and build details."),
 horizontal_rule(1),
-text(format!("Player tests to delete     {tests}\nAttachment references to remove     {files}")).style(crate::appearance::paint(iced::color!(0xf0a29a))),
-text(format!("Companion tests to keep     {kept}")).style(crate::appearance::paint(SAGE)),
-text("These companion tests keep their results. Their link to this build and its saved player build snapshot will be cleared."),
-text("Original files stay untouched. You can undo this in Settings only until the next workspace save.").size(15).style(crate::appearance::paint(MUTED)),
+crate::typography::label(format!("Player tests to delete     {tests}\nAttachment references to remove     {files}")).style(crate::appearance::paint(iced::color!(0xf0a29a))),
+crate::typography::label(format!("Companion tests to keep     {kept}")).style(crate::appearance::paint(SAGE)),
+crate::typography::label("These companion tests keep their results. Their link to this build and its saved player build snapshot will be cleared."),
+crate::typography::label("Original files stay untouched. You can undo this in Settings only until the next workspace save.").size(crate::typography::px(15)).style(crate::appearance::paint(MUTED)),
 row![primary("Cancel",Cancel),horizontal_space(),button(crate::typography::button_text("Delete build and linked tests")).style(button::danger).padding(10).on_press(P(Delete(st.selected.clone())))].align_y(Alignment::Center)].spacing(16));
         }
         let edit = st.page == Page::Editor;
@@ -470,8 +470,8 @@ row![primary("Cancel",Cancel),horizontal_space(),button(crate::typography::butto
         if edit {
             body = body.push(
                 row![
-                    text(if st.new { "New build" } else { "Edit build" })
-                        .size(22)
+                    crate::typography::label(if st.new { "New build" } else { "Edit build" })
+                        .size(crate::typography::px(22))
                         .style(crate::appearance::paint(SAGE)),
                     horizontal_space(),
                     primary("Cancel", Cancel),
@@ -485,8 +485,8 @@ row![primary("Cancel",Cancel),horizontal_space(),button(crate::typography::butto
                 .push(
                     row![
                         primary("Back to library", List),
-                        text(val(b, "name"))
-                            .size(22)
+                        crate::typography::label(val(b, "name"))
+                            .size(crate::typography::px(22))
                             .style(crate::appearance::paint(SAGE))
                             .width(Fill)
                     ]
@@ -524,8 +524,8 @@ row![primary("Cancel",Cancel),horizontal_space(),button(crate::typography::butto
                     ]
                     .spacing(12),
                     horizontal_rule(1),
-                    text(progress(b)).style(crate::appearance::paint(SAGE)),
-                    text(format!("Equipment sets    {}", display(&sets(b))))
+                    crate::typography::label(progress(b)).style(crate::appearance::paint(SAGE)),
+                    crate::typography::label(format!("Equipment sets    {}", display(&sets(b))))
                 ]
                 .spacing(16);
                 if !val(b, "sets").is_empty() {
@@ -533,20 +533,20 @@ row![primary("Cancel",Cancel),horizontal_space(),button(crate::typography::butto
                 }
                 body = body.push(card(overview));
                 if !st.new {
-                    let mut history=column![label("TESTING JOURNAL"),text(format!("{tests} player tests    •    {kept} companion tests    •    {files} player attachment references"))].spacing(10);
+                    let mut history=column![label("TESTING JOURNAL"),crate::typography::label(format!("{tests} player tests    •    {kept} companion tests    •    {files} player attachment references"))].spacing(10);
                     for (key, player) in [("playerTests", true), ("companionTests", false)] {
                         for t in rows(v, key)
                             .iter()
                             .filter(|t| linked(t, player, &st.selected))
                         {
                             history = history.push(
-                                text(format!(
+                                crate::typography::label(format!(
                                     "{}   ·   {}   ·   {}",
                                     if player { "Player" } else { "Companion" },
                                     display(val(t, "date")),
                                     display(val(t, "title"))
                                 ))
-                                .size(14)
+                                .size(crate::typography::px(14))
                                 .style(crate::appearance::paint(MUTED)),
                             )
                         }
@@ -578,11 +578,11 @@ row![primary("Cancel",Cancel),horizontal_space(),button(crate::typography::butto
                     let content: El = if edit {
                         text_editor(&st.notes[i])
                             .height(135)
-                            .size(15)
+                            .size(crate::typography::px(15))
                             .on_action(move |a| P(Note(i, a)))
                             .into()
                     } else {
-                        text(display(val(b, k))).into()
+                        crate::typography::label(display(val(b, k))).into()
                     };
                     blocks.push(card(column![label(title), content].spacing(10)))
                 }
