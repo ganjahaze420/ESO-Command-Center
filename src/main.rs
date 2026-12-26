@@ -6,6 +6,8 @@ mod placement;
 mod backup;
 mod characters;
 mod companions;
+mod checklist;
+mod routines;
 mod crafting;
 mod cycles;
 mod dashboard;
@@ -170,6 +172,7 @@ fn main() -> iced::Result {
             let mut app = initial;
             if !app.maintenance.active() && !app.privacy.active() {
                 app.monitor(false);
+                app.check_due();
             }
             (app, Task::none())
         })
@@ -207,6 +210,9 @@ struct App {
     confirm_restore: bool,
     reference: Reference,
     planner: Planner,
+    reminder: Option<checklist::Clock>,
+    task_note: Option<(usize, iced::widget::text_editor::Content)>,
+    routines: routines::State,
     path: Option<PathBuf>,
     error: String,
     page: usize,
@@ -218,6 +224,8 @@ struct App {
 }
 #[derive(Debug, Clone)]
 enum Msg {
+    Personal(usize, checklist::Action),
+    Routine(routines::Action),
     Find(ui::find::Action),
     Tab(bool),
     ExitDecision(bool),
@@ -375,6 +383,9 @@ impl App {
             form: None,
             confirm_restore: false,
             planner,
+            task_note: None,
+            reminder: None,
+            routines: Default::default(),
             path,
             error,
             page: 0,
@@ -781,7 +792,11 @@ impl App {
             _ => {}
         }
 
+        if let Msg::Routine(a) = m {
+            return self.routine_update(a);
+        }
         if let Msg::Tick = m {
+            self.check_due();
             if self.setup.is_none() && !self.confirm_restore && self.removal.is_none() {
                 self.monitor(false)
             }
@@ -897,6 +912,8 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
+                self.routines.open=false;
+                self.routines.confirm=false;
                 self.finder.group=None;
                 self.comp_drag = None;
                 self.comp_target = None;
@@ -985,10 +1002,19 @@ impl App {
             Msg::Add if !self.draft.trim().is_empty() => next.tasks.push(Entry {
                 title: self.draft.trim().into(),
                 done: false,
+            ..Entry::default()
             }),
-            Msg::Check(i, v) if i < next.tasks.len() => next.tasks[i].done = v,
+            Msg::Personal(i, ref a) if i < next.tasks.len() => {
+                if !self.personal_change(i, &mut next.tasks[i], a) { return Task::none(); }
+            }
+            Msg::Check(i, v) if i < next.tasks.len() => {
+                next.tasks[i].done = v;
+                for step in &mut next.tasks[i].steps { step.done = v; }
+            }
             Msg::Delete => {
                 if let Some(i) = self.remove.filter(|i| *i < next.tasks.len()) {
+                    self.task_note = None;
+                    self.reminder = None;
                     next.tasks.remove(i);
                 } else {
                     return Task::none();

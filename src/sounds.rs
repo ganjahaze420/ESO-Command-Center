@@ -1,6 +1,7 @@
 use serde_json::Value;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
+    Reminder,
     Step,
     Task,
     Goal,
@@ -21,7 +22,7 @@ pub fn volume(settings: &Value) -> u8 {
 }
 pub fn channel(cue: Cue) -> usize {
     match cue {
-        Task | Step | Undo => 0,
+        Reminder | Task | Step | Undo => 0,
         Goal => 1,
         Achievement => 2,
         Income | Expense | Reconcile | Transfer => 3,
@@ -93,7 +94,8 @@ pub fn play(cue: Cue, volume: u8) {
 }
 
 const RATE: usize = 48000;
-pub(crate) const ALL: [Cue; 9] = [
+pub(crate) const ALL: [Cue; 10] = [
+    Reminder,
     Task,
     Step,
     Undo,
@@ -164,5 +166,5 @@ fn all_cues_render_locally() {
         }
         assert!(unique.insert(buf));
     }
-    assert_eq!(unique.len(), 9);
+    assert_eq!(unique.len(), ALL.len());
 }

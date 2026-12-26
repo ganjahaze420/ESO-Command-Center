@@ -41,6 +41,49 @@ pub const TRAITS: [&str; 9] = [
     "Soothing",
     "Vigorous",
 ];
+// Blackwood Update 30 trait names. Preserve unknown custom labels verbatim.
+pub fn trait_label(raw: &str) -> &str {
+    let key = raw.trim().to_ascii_lowercase();
+    match key.as_str() {
+        "agressive" | "aggresive" => "Aggressive",
+        "bolsterd" | "bolstred" => "Bolstered",
+        "focussed" => "Focused",
+        "prolfic" | "proliffic" => "Prolific",
+        "quickend" | "quickenned" => "Quickened",
+        "shatering" => "Shattering",
+        "soothng" => "Soothing",
+        "vigourous" | "vigorus" | "vigerous" => "Vigorous",
+        _ => TRAITS.iter().copied().find(|t| t.eq_ignore_ascii_case(&key)).unwrap_or(raw),
+    }
+}
+
+pub fn trait_summary(b: &Value) -> String {
+    let mut counts = std::collections::BTreeMap::new();
+    let mut count = |s: &str| {
+        if !s.trim().is_empty() {
+            *counts.entry(trait_label(s).to_string()).or_insert(0usize) += 1;
+        }
+    };
+    count(val(b,"weaponTrait"));
+    if ONE_HAND.contains(&val(b,"weapon")) && ONE_HAND.contains(&val(b,"weapon2")) {
+        count(val(b,"weapon2Trait"));
+    }
+    for item in rows(b,"armor").iter().take(10) { count(val(item,"trait")); }
+    counts.into_iter().map(|(name, n)| format!("{name} ×{n}")).collect::<Vec<_>>().join("   ·   ")
+}
+
+#[test]
+fn trait_slots() {
+    for label in TRAITS {
+        let item = json!({"trait":label.to_lowercase()});
+        let build = json!({"weapon":"Sword","weapon2":"Shield","weaponTrait":label,
+            "weapon2Trait":label,"armor":vec![item;10]});
+        assert_eq!(trait_summary(&build),format!("{label} ×12"));
+    }
+    assert_eq!(trait_label(" Vigourous "), "Vigorous");
+    assert_eq!(trait_label("Custom"),"Custom");
+}
+
 pub const ONE_HAND: [&str; 5] = ["Axe", "Dagger", "Mace", "Sword", "Shield"];
 pub fn pair(b: &Value) -> String {
     let first = val(b, "weapon");
@@ -302,6 +345,9 @@ fn check_ids(items: &[Value]) -> Result<()> {
     Ok(())
 }
 fn prepare(b: &mut Value) -> Result<()> {
+    for key in ["weaponTrait","weapon2Trait"] {
+        if let Some(v) = b[key].as_str() { b[key] = json!(trait_label(v)); }
+    }
     for (key, n) in [("armor", 10), ("skills", 6)] {
         if b[key].is_null() {
             b[key] = json!([])
@@ -323,6 +369,7 @@ fn prepare(b: &mut Value) -> Result<()> {
                 if val(a, "slot").is_empty() {
                     a["slot"] = json!(SLOTS[i])
                 }
+                if let Some(v) = a["trait"].as_str() { a["trait"] = json!(trait_label(v)); }
                 for k in ["weight", "trait", "quality"] {
                     if a[k].is_null() {
                         a[k] = json!("")

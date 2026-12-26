@@ -59,9 +59,25 @@ pub fn parse(bytes: &[u8]) -> Result<Value, String> {
 pub struct Planner {
     pub tasks: Vec<Entry>,
 }
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
+    pub title: String,
+    pub done: bool,
+    #[serde(default, skip_serializing_if="Vec::is_empty")]
+    pub steps: Vec<Step>,
+    #[serde(default, skip_serializing_if="String::is_empty")]
+    pub notes: String,
+    #[serde(default, skip_serializing_if="std::ops::Not::not")]
+    pub expanded: bool,
+    #[serde(default, skip_serializing_if="String::is_empty")]
+    pub due: String,
+    #[serde(default, skip_serializing_if="std::ops::Not::not")]
+    pub notified: bool,
+}
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
     pub title: String,
     pub done: bool,
 }
@@ -156,6 +172,7 @@ mod tests {
         a.tasks.push(Entry {
             title: "Check Sharp’s gear".into(),
             done: false,
+            ..Entry::default()
         });
         a.save(&p).unwrap();
         a.tasks[0].done = true;

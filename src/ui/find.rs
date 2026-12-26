@@ -94,7 +94,9 @@ impl App {
         }
         if self.finder.scope || q.is_empty() || p==0 || p==13 {continue}
         if p==1{
-            for item in &self.planner.tasks{if item.title.to_lowercase().contains(&q){
+            for item in &self.planner.tasks{if item.title.to_lowercase().contains(&q)
+                || item.notes.to_lowercase().contains(&q)
+                || item.steps.iter().any(|s|s.title.to_lowercase().contains(&q)){
                 hits.push(Hit{key:Key(1,String::new(),false),title:item.title.chars().take(90).collect(),setting:None});
             }}
             continue

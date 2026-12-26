@@ -25,7 +25,7 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..49 {
+        for page in 0..52 {
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41) {
                 continue;
             }
@@ -51,6 +51,9 @@ fn screens() {
                 44..=46 => 13,
                 47 => 0,
                 48 => 13,
+                49 => 2,
+                50 => 1,
+                51 => 11,
                 _ => screen,
             };
             if screen == 15 {
@@ -131,6 +134,19 @@ fn screens() {
             if screen == 46 {
                 let _ = app.update(Msg::Backup(backup::Action::Reset));
             }
+            if screen==49 {
+                app.routines.open=true;
+                let mut b=routines::board(&app.reference.data).unwrap();
+                b[0].expanded=true;
+                app.reference.data["companionDailies"]=serde_json::json!(b);
+            }
+            if screen==50 {
+                app.path=Some("render-only".into());
+                app.planner.tasks=vec![Entry{title:"Test task".into(),expanded:true,steps:vec![data::Step::default()],..Default::default()}];
+            }
+            if screen==51 {
+                app.reference.data["transactions"]=serde_json::json!([{"kind":"expense","category":"Repairs","amount":20}]);
+            }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),
                 size,
@@ -194,12 +210,29 @@ fn checklist_actions() {
         saved.tasks,
         vec![Entry {
             title: "Gear".into(),
-            done: true
+            done: true,
+            ..Entry::default()
         }]
     );
     crate::sounds::take();
     let _ = a.update(Msg::Check(0, false));
     assert_eq!(crate::sounds::take(), [crate::sounds::Cue::Undo]);
+    use checklist::Action as C;
+    for action in [C::Expand,C::Add,C::Title(0,"Steps".into()),C::Add,C::Move(0,1),
+        C::Check(1,true),C::Delete(0),C::Due("2001-01-01 09:00".into())] {
+        let _=a.update(Msg::Personal(0,action));
+    }
+    a.check_due();
+    assert!(crate::sounds::take().is_empty());
+    let saved=Planner::load(&path).unwrap();
+    assert!(saved.tasks[0].done && saved.tasks[0].expanded);
+    assert_eq!(saved.tasks[0].steps[0].title,"Steps");
+    let _=a.update(Msg::Check(0,false));
+    crate::sounds::take();
+    a.check_due();
+    a.planner=Planner::load(&path).unwrap();
+    a.check_due();
+    assert_eq!(crate::sounds::take(),[crate::sounds::Cue::Reminder]);
     let _ = a.update(Msg::Remove(Some(0)));
     let _ = a.update(Msg::Delete);
     assert!(Planner::load(&path).unwrap().tasks.is_empty());
@@ -883,5 +916,29 @@ fn deleting_a_character_only_clears_its_own_filter() {
     ));
     let saved = store::checked(&std::fs::read(&a.store.path).unwrap()).unwrap();
     assert_eq!(saved["settings"]["nativeTaskCharacter"], "");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn companion_daily_navigation_and_storage() {
+    use routines::{Action as R, Edit as E};
+    let (mut app,dir)=isolated("routines");
+    app.setup=None;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    let _=app.update(Msg::Page(2));
+    for a in [R::Show(true), R::Edit(0,E::Expand), R::Edit(0,E::All), R::Ask(true), R::Ask(false)] {
+        let _=app.update(Msg::Routine(a));
+    }
+    let saved=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
+    let cards=routines::board(&saved).unwrap();
+    assert!(cards[0].expanded && cards[0].complete());
+    assert!(!cards[1].expanded);
+    for a in [R::Ask(true), R::Reset, R::Profile(0)] {let _=app.update(Msg::Routine(a));}
+    assert_eq!(app.page,6);
+    assert!(!routines::board(&app.reference.data).unwrap()[0].complete());
+    let _=app.update(Msg::Routine(R::Show(true)));
+    let _=app.update(Msg::Routine(R::Journal("comp_bastian".into())));
+    assert_eq!(app.page,8);
+    assert_eq!(app.journal.draft["companionId"],"comp_bastian");
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -132,7 +132,7 @@ fn categories(d: &Value) -> Vec<String> {
     let mut opts = options(&CATEGORIES);
     for t in crate::companions::rows(d, "transactions") {
         let c = category(t);
-        if !opts.iter().any(|x| x == c) {
+        if !matches!(c, "Writs & Quests" | "Crafting & Refining") && !opts.iter().any(|x| x == c) {
             opts.push(c.into())
         }
     }
@@ -467,6 +467,20 @@ impl App {
                     .into()
             }
         };
+        let (total, spending) = spending(&report);
+        let mut chart = column![title("Spending by category"),
+            crate::typography::label(format!("{} spent in this view · excludes balance adjustments", gold(total)))].spacing(9);
+        for (category, amount) in spending {
+            let share = amount as f32 / total as f32;
+            chart = chart.push(row![
+                crate::keys::button(crate::typography::button_text(category.clone()))
+                    .style(button::text).on_press(E(Field("category", category))),
+                horizontal_space(),
+                crate::typography::label(format!("{}  ·  {:.1}%", gold(amount), share * 100.0))
+            ].align_y(Alignment::Center))
+            .push(progress_bar(0.0..=1.0, share).height(7));
+        }
+        body = body.push(card(chart));
         let r = report.sums;
         let limit = st.limit.max(50);
         body = body

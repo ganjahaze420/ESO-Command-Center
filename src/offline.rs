@@ -123,6 +123,6 @@ pub fn check() -> Result<(), Box<dyn std::error::Error>> {
             return Err("Audio render failed".into());
         }
     }
-    println!("All nine fantasy sounds generated locally.");
+    println!("All ten fantasy sounds generated locally.");
     Ok(())
 }

@@ -1,4 +1,4 @@
-ESO Command Center 1.0.0-beta.11 · Open beta
+ESO Command Center 1.0.0-beta.12 · Open beta
 
 Getting started
 
@@ -78,7 +78,7 @@ starting balances and trade history. Goals remain and progress recalculates.
 Choose Cancel to leave everything unchanged. To remove just one transaction,
 use that entry’s delete action.
 
-All nine effects are synthesized locally by the Rust code. No sampled
+All ten effects are synthesized locally by the Rust code. No sampled
 sound pack is bundled. See copyright for third-party software notices.
 
 Eastmarch replaces Blackreach Caverns with a snow-white light theme.
@@ -94,3 +94,21 @@ to native storage before deleting the old folder. Check the files, keep
 the old folder in a private backup for older snapshots, then export a
 new protected backup. A copy failure may leave unlinked local files. It never
 deletes the original files.
+
+Beta 12
+
+Dailies > Companion Dailies tracks editable routines separately. Resets
+clear checkmarks and keep activity names and notes. Add the optional
+Companion Dailies widget from Customize Dashboard.
+
+Expand My checklist tasks to add steps, notes and reminders. Scheduling
+uses the app time zone and a 24-hour clock. The first occurrence of a
+repeated hour wins. A missing spring hour cannot be scheduled. Missed
+reminders sound together on launch or wake if task sounds are enabled.
+Clear or reschedule to dismiss a reminder. No background service runs.
+
+Compare journal results within a test type. B minus A is a numerical
+difference, not a score. Repeating clears results, notes and attachments
+from the new draft. The original stays saved.
+
+Keep your previous backup. Older versions may reject new checklist fields.

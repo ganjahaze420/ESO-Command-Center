@@ -154,6 +154,7 @@ impl App {
                     *self = Self::load_session(session, privacy_idle(true));
                     self.window_width = width;
                     self.monitor(false);
+                    self.check_due();
                 }
             }
             Submit if editing => {
