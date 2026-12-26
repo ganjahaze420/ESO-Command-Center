@@ -42,7 +42,7 @@ impl App {
     pub fn personal_change(&mut self,i:usize,t:&mut Entry,a:&Action)->bool {
         use Action::*;
         match a {
-            Expand=>t.expanded=!t.expanded,
+            Expand=>t.expanded = !t.expanded,
             EditNotes=>{
                 self.task_note=if self.task_note.as_ref().is_some_and(|(j,_)|*j==i) {
                     None
@@ -61,7 +61,7 @@ impl App {
             Title(j,x) if *j<t.steps.len()=>t.steps[*j].title=x.clone(),
             Move(j,k) if *j<t.steps.len() && *k<t.steps.len()=>t.steps.swap(*j,*k),
             Check(j,b) if *j<t.steps.len()=> {
-                t.steps[*j].done=*b;
+                t.steps[*j].done = *b;
                 t.done=t.steps.iter().all(|s|s.done);
             }
             Delete(j) if *j<t.steps.len()=> {

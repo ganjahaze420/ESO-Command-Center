@@ -508,13 +508,22 @@ fn protected_round_trip_and_rejections() {
         tasks: vec![Entry {
             title: "personal entry".into(),
             done: false,
-            ..Entry::default()
+            expanded: true,
+            steps: vec![crate::data::Step{title:"Check gear".into(), done:true}],
+            notes: "Offline notes".into(),
+            due: "2026-12-01 15:30".into(),
+            notified: true,
         }],
     };
+    let mut sample=sample(&src.0);
+    let mut cards=crate::routines::board(&sample).unwrap();
+    cards[2].notes="Retain after restore".into();
+    cards[2].activities[0].done=true;
+    sample["companionDailies"]=json!(cards);
     export_full(
         &src.0,
         &path,
-        sample(&src.0),
+        sample,
         Some(&checklist),
         Some(phrase),
     )
@@ -529,6 +538,9 @@ fn protected_round_trip_and_rejections() {
     let pending = prepare_inner(&path, false, Some(phrase)).unwrap();
     assert_eq!(pending.media.len(), 3);
     assert_eq!(pending.planner.as_ref(), Some(&checklist));
+    let restored=crate::routines::board(&pending.data).unwrap();
+    assert_eq!(restored[2].notes,"Retain after restore");
+    assert!(restored[2].activities[0].done);
     assert_eq!(fs::read_dir(&dst.0).unwrap().count(), 1);
     let (store, r) = start(&dst.0);
     install(&store, &r.data, &Planner::default(), &pending).unwrap();

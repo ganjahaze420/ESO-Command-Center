@@ -1,10 +1,12 @@
+pub mod analysis;
 pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
     (
         "Damage / DPS",
         &[
             ("damage", "Total damage dealt", "damage"),
             ("dps", "Damage per second", "damage/s"),
-            ("damageDuration", "Parse / damage duration", "s"),
+
+            ("criticalRate", "Critical hit rate", "%"),
             ("criticalDamage", "Critical damage", "damage"),
         ],
     ),
@@ -13,6 +15,7 @@ pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
         &[
             ("healing", "Total healing", "healing"),
             ("hps", "Healing per second", "healing/s"),
+            ("healingReceived", "Healing received", "healing"),
             ("overhealing", "Overhealing", "%"),
         ],
     ),
@@ -21,6 +24,9 @@ pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
         &[
             ("damageTaken", "Damage taken", "damage"),
             ("deaths", "Deaths", "count"),
+            ("lowestHealth", "Lowest health", "%"),
+            ("emergencyHeals", "Emergency heals required", "count"),
+            ("lostAggro", "Times aggro was lost", "count"),
             ("survivalDuration", "Time survived", "s"),
             ("defensiveUptime", "Defensive uptime", "%"),
         ],
@@ -44,6 +50,11 @@ pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
             ("behaviorIssues", "Observed issues", ""),
         ],
     ),
+    ("Encounter", &[
+        ("damageDuration", "Encounter / kill time", "s"),
+        ("fluidity", "Gameplay fluidity", "1–10"),
+        ("reliability", "Reliability", "1–10"),
+    ]),
 ];
 use crate::{notes::files, store::Result, App, Msg};
 use iced::{
@@ -53,7 +64,10 @@ use iced::{
 use serde_json::{json, Value};
 use std::path::PathBuf;
 pub const CONDITIONS: &[(&str, &str)] = &[
+    ("activity", "Activity"),
     ("difficulty", "Difficulty"),
+    ("assistance", "Player involvement"),
+    ("location", "Zone or instance"),
     ("groupSize", "Group size"),
     ("encounterDetails", "Encounter details"),
     ("playerSetupChanges", "Player setup changes"),
@@ -128,6 +142,8 @@ pub enum Action {
     Filter(String),
     New(bool),
     Open(bool, usize),
+    Repeat(bool),
+    Compare(Option<usize>),
     Edit,
     Back,
     Step(u8),
@@ -154,6 +170,7 @@ pub enum Action {
 use Action::*;
 #[derive(Default)]
 pub struct State {
+    pub compare: Option<usize>,
     pub query: String,
     pub filter: String,
     pub comp: bool,
@@ -186,7 +203,7 @@ impl State {
             ..Default::default()
         }
     }
-    fn load(&mut self, v: Value, comp: bool, index: Option<usize>, step: u8) {
+    pub(crate) fn load(&mut self, v: Value, comp: bool, index: Option<usize>, step: u8) {
         self.reset_detail();
         self.session = stamp();
         self.picking = false;
@@ -255,6 +272,13 @@ impl State {
                     {
                         continue;
                     }
+                    if unit == "s" {
+                        if analysis::seconds(&x).is_none() {return Err(format!("Check {label}. Use seconds, M:SS or H:MM:SS."));}
+                        continue;
+                    }
+                    if unit == "1–10" && !x.parse::<u8>().is_ok_and(|n|(1..=10).contains(&n)) {
+                        return Err(format!("Use a whole number from 1 to 10 for {label}, or leave blank."));
+                    }
                     if !x.parse::<f64>().is_ok_and(|n| {
                         n.is_finite()
                             && n >= 0.
@@ -298,6 +322,14 @@ impl State {
         let mut v = self.draft.clone();
         if self.comp {
             crate::companions::clean_pair(&mut v["customCompanionConfig"], "weaponType");
+        }
+        for k in ["damageDuration","survivalDuration"] {
+            if v["measurements"][k] != self.original["measurements"][k] && v["measurements"][k]["unit"]=="s" {
+                let raw=value(&v["measurements"][k]);
+                if raw.contains(':') {
+                    if let Some(n)=analysis::seconds(&raw){v["measurements"][k]["value"]=json!(n.to_string());}
+                }
+            }
         }
         if val(&v["id"]).is_empty() {
             v["id"] = json!(format!("test_{}", stamp()))
@@ -412,6 +444,15 @@ impl State {
                 self.load(json!({"title":"","date":date.to_string(),"target":"","notes":"","tags":[],"buildId":"","playerBuildId":"","attachments":[]}),c,None,1);
                 return Ok(top());
             }
+            Compare(index) => {
+                self.compare=index;
+                return Ok(top());
+            }
+            Repeat(current) => {
+                let draft=analysis::repeat(data,&self.draft,self.comp,current)?;
+                self.load(draft,self.comp,None,1);
+                return Ok(top());
+            }
             Open(c, i) => {
                 let v = arr(data, key(c))
                     .get(i)
@@ -421,6 +462,7 @@ impl State {
                 return Ok(top());
             }
             Edit => {
+                self.compare=None;
                 for k in ["testTypes", "customMeasurements", "attachments"] {
                     if !self.draft[k].is_array() {
                         return Err(format!("Cannot edit malformed {k}"));
@@ -700,6 +742,25 @@ mod tests {
         )
     }
     #[test]
+    fn repeat_keeps_history() {
+        let (mut a,dir)=fresh();
+        start(&mut a);
+        send(&mut a,[Set("conditions","difficulty","Veteran".into()),Measure("damageDuration","s","7:30".into()),Save]);
+        let saved=a.reference.data["companionTests"][0].clone();
+        assert_eq!(saved["measurements"]["damageDuration"]["value"],"450");
+        send(&mut a,[Repeat(false)]);
+        assert_eq!(a.journal.draft["conditions"],saved["conditions"]);
+        assert_eq!(a.journal.draft["companionBuildSnapshot"],saved["companionBuildSnapshot"]);
+        assert_eq!(a.journal.draft["customMeasurements"][0]["value"],"");
+        assert_eq!(a.journal.draft["measurements"],json!({}));
+        send(&mut a,[Measure("fluidity","1–10","11".into()),Save]);
+        assert!(!a.journal.error.is_empty());
+        send(&mut a,[Measure("fluidity","1–10","9".into()),Save]);
+        assert_eq!(a.reference.data["companionTests"][1],saved);
+        assert_ne!(a.reference.data["companionTests"][0]["id"],saved["id"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn snapshot_and_legacy() {
         let (mut a, dir) = fresh();
         start(&mut a);
@@ -900,6 +961,7 @@ mod tests {
                     Expand("companionBuildSnapshot"),
                 ],
             ),
+            ("comparison", vec![Repeat(true),Measure("damageTaken","damage","13000".into()),Save,Compare(Some(1))]),
             ("list", vec![Back]),
             ("create", vec![New(false)]),
         ] {

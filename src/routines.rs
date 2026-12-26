@@ -78,7 +78,7 @@ fn change(v:&mut Value,i:usize,edit:Edit)->Result<()> {
     let c=b.get_mut(i).ok_or("Missing companion")?;
     let list=&mut c.activities;
     match edit{
-        Expand=>c.expanded=!c.expanded,
+        Expand=>c.expanded = !c.expanded,
         Notes(s)=>c.notes=s,
         Add if list.len()<100=>list.push(Step{title:"New activity".into(),done:false}),
         All=>for a in list {a.done=true},

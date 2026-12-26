@@ -1,6 +1,6 @@
 use super::*;
 use crate::{checklist, routines};
-use iced::widget::{progress_bar,text_editor};
+use iced::widget::{column,progress_bar,text_editor};
 use crate::typography::label as txt;
 
 fn action(name:&'static str, msg:Msg)->El<'static> {

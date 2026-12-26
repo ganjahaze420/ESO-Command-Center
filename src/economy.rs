@@ -443,7 +443,7 @@ impl Form {
         t["fromAccount"] = json!(if from_bank { "bank" } else { "carried" });
         t["toAccount"] = json!(if from_bank { "carried" } else { "bank" });
         t["description"] = json!(val(f, "description").trim());
-        if f["paidRepair"] == true || (t["reconciliation"] == true && t["description"] == "Repairs already paid") {
+        if f["paidRepair"] == true || (t["reconciliation"] == true && self.original["description"] == "Repairs already paid") {
             t["paidRepair"] = json!(true);
         }
         t["category"] = json!(category(f));

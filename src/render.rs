@@ -134,7 +134,12 @@ fn screens() {
             if screen == 46 {
                 let _ = app.update(Msg::Backup(backup::Action::Reset));
             }
-            if screen==49 {app.routines.open=true;}
+            if screen==49 {
+                app.routines.open=true;
+                let mut b=routines::board(&app.reference.data).unwrap();
+                b[0].expanded=true;
+                app.reference.data["companionDailies"]=serde_json::json!(b);
+            }
             if screen==50 {
                 app.path=Some("render-only".into());
                 app.planner.tasks=vec![Entry{title:"Test task".into(),expanded:true,steps:vec![data::Step::default()],..Default::default()}];
@@ -212,6 +217,22 @@ fn checklist_actions() {
     crate::sounds::take();
     let _ = a.update(Msg::Check(0, false));
     assert_eq!(crate::sounds::take(), [crate::sounds::Cue::Undo]);
+    use checklist::Action as C;
+    for action in [C::Expand,C::Add,C::Title(0,"Steps".into()),C::Add,C::Move(0,1),
+        C::Check(1,true),C::Delete(0),C::Due("2001-01-01 09:00".into())] {
+        let _=a.update(Msg::Personal(0,action));
+    }
+    a.check_due();
+    assert!(crate::sounds::take().is_empty());
+    let saved=Planner::load(&path).unwrap();
+    assert!(saved.tasks[0].done && saved.tasks[0].expanded);
+    assert_eq!(saved.tasks[0].steps[0].title,"Steps");
+    let _=a.update(Msg::Check(0,false));
+    crate::sounds::take();
+    a.check_due();
+    a.planner=Planner::load(&path).unwrap();
+    a.check_due();
+    assert_eq!(crate::sounds::take(),[crate::sounds::Cue::Reminder]);
     let _ = a.update(Msg::Remove(Some(0)));
     let _ = a.update(Msg::Delete);
     assert!(Planner::load(&path).unwrap().tasks.is_empty());
