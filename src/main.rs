@@ -474,6 +474,10 @@ impl App {
                 _=>{}
             }
         }
+        if self.page==2 && self.routines.open && self.routines.draft.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)) {
+            self.routines.warning="Save or cancel your routine edits before leaving.".into();
+            return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
+        }
         self.track(&m);
         match m {
             Msg::PinnedView(i, b) => {

@@ -62,62 +62,129 @@ impl App {
         let send=Msg::Routine;
         let data=&self.reference.data;
         let b=match routines::board(data){Ok(b)=>b,Err(e)=>return card(txt(e))};
-        let (complete,done,total)=routines::totals(&b);
-        let pct=100.*done as f32/total.max(1) as f32;
+        let settings=&data["settings"];
+        let selected=|i|routines::included(data,i);
+        let mut visible=b.clone();
+        let mut count=0;
+        for (i,c) in visible.iter_mut().enumerate(){
+            if selected(i){count+=1;}else{c.activities.clear();}
+        }
+        let (complete,done,total)=routines::totals(&visible);
+        let pct=done as f32/total.max(1) as f32;
+        let summary=format!("{complete}/{count} companions  ·  {done}/{total} activities  ·  {} left",total-done);
         if small {
-            return card(column![label("COMPANION DAILIES"),txt(format!("{complete}/8 companions  ·  {done}/{total} activities")),
-                progress_bar(0.0..=100.,pct).height(8),action("View activities",send(Show(true)))].spacing(9));
+            return card(column![label("COMPANION DAILIES"),txt(summary),
+                progress_bar(0.0..=1.,pct).height(8),action("View activities",send(Show(true)))].spacing(9));
         }
-        let tile=|title:&'static str,value:String|container(card(column![label(title),txt(value).size(crate::typography::px(20))].spacing(6))).width(Fill);
+        let quiet=|s:&'static str,m|crate::keys::button(crate::typography::button_text(s)).on_press(send(m)).style(button::text);
+        let title=|i:usize|routines::profile(data,i).map(|(_,p)|crate::companions::val(p,"name"))
+            .filter(|n|!n.is_empty()).unwrap_or(routines::ROSTER[i].1).to_owned();
+        if let Some((idx,_,c))=&self.routines.draft{
+            let i=*idx;
+            let edit=move |e|send(Edit(i,e));
+            let mut editor=column![
+                txt(format!("Edit routine  ·  {}",title(i))).size(22),
+                row![action("Save routine",send(Save)),card_action("Cancel",send(Cancel))].spacing(10),
+            ].spacing(12);
+            if !self.routines.warning.is_empty(){editor=editor.push(txt(self.routines.warning.clone()).style(crate::appearance::paint(GOLD)));}
+            for (j,a) in c.activities.iter().enumerate(){
+                let mut r=row![text_input("Activity",&a.title).padding(8).on_input(move |s|edit(Change::Title(j,s)))].align_y(Alignment::Center).spacing(6);
+                if j>0 {r=r.push(quiet("Up",Edit(i,Change::Move(j,j-1))));}
+                if j+1<c.activities.len(){r=r.push(quiet("Down",Edit(i,Change::Move(j,j+1))));}
+                editor=editor.push(r.push(card_action("Delete",edit(Change::Delete(j)))));
+            }
+            let ideas=[routines::IDEAS[i],"Review personal quest progress","Level a companion skill","Review gear and skills","Test combat performance","Complete a delve"]
+                .into_iter().filter(|s|!c.activities.iter().any(|a|a.title.trim().eq_ignore_ascii_case(s))).map(String::from).collect::<Vec<_>>();
+            editor=editor.push(row![action("+ Add activity",edit(Change::Add)),
+                crate::keys::picker(ideas,None::<String>,move |s|send(Suggest(s))).placeholder("Add a suggestion").padding(7)].spacing(10).wrap())
+                .push(label("Routine notes · kept after daily reset"))
+                .push(text_input("Optional notes",&c.notes).padding(9).on_input(move |s|edit(Change::Notes(s))));
+            return card(editor);
+        }
+        let reset=if settings["autoReset"]==false{"Automatic reset off".into()}else{
+            cycles::countdowns(settings,chrono::Utc::now()).map(|t|format!("Reset in {}h {:02}m",t[0]/3600,t[0]/60%60)).unwrap_or_else(|_|"Reset unavailable".to_string())
+        };
         let mut out=column![
-            row![action("‹ Dailies",send(Show(false))),horizontal_space(),action("Reset activities",send(Ask(true)))].spacing(8),
-            txt("Companion Dailies").size(crate::typography::px(24)),
-            row![tile("Companions",format!("{complete} / 8")),tile("Activities",format!("{done} / {total}")),tile("Overall",format!("{pct:.0}%"))].spacing(10),
-            progress_bar(0.0..=100.,pct).height(10),
-            txt("Choose any companions. Daily resets keep your activities and notes.")
+            row![quiet("‹ Dailies",Show(false)),txt("Companion Dailies").size(22),horizontal_space(),
+                card_action(if self.routines.manage{"Done"}else{"Manage companions"},send(Manage))].spacing(10).align_y(Alignment::Center),
+            row![txt(summary),horizontal_space(),txt(reset).style(crate::appearance::paint(GOLD))].spacing(8).wrap(),
+            progress_bar(0.0..=1.,pct).height(7)
         ].spacing(12);
-        if self.routines.confirm {
-            out=out.push(card(column![txt("Clear all companion activity checkmarks? Notes and activities stay saved."),
-                row![action("Cancel",send(Ask(false))),action("Clear checkmarks",send(Reset))].spacing(10)].spacing(10)));
+        if self.routines.manage {
+            let mut options=column![txt("Show these companions in Dailies and on the Dashboard. Hidden routines keep their data."),
+                txt("Unlocked is a personal filter. Adjust it here without changing your roster.")].spacing(12);
+            for i in 0..8{
+                options=options.push(row![crate::keys::checkbox(title(i),selected(i)).width(Fill).on_toggle(move|on|send(Include(i,on))),
+                    crate::keys::checkbox("Unlocked",routines::unlocked(data,i)).on_toggle(move|on|send(Unlock(i,on)))].spacing(12));
+            }
+            options=options.push(crate::keys::checkbox("Collapse a routine when completed",settings["routineCollapse"]==true).on_toggle(move|on|send(Auto(on))));
+            if self.routines.confirm {
+                options=options.push(txt("Clear all activity checkmarks, including hidden companions? Notes and activities will stay saved."))
+                    .push(row![action("Cancel",send(Ask(false))),card_action("Clear checkmarks",send(Reset))].spacing(10));
+            }else{options=options.push(quiet("Reset all activities",Ask(true)));}
+            return out.push(card(options)).into()
         }
-        let mut filters=iced::widget::Row::new().spacing(9);
-        for (i,name) in ["All companions","Pending","Completed"].into_iter().enumerate(){
+        let filter=settings["routineFilter"].as_u64().filter(|f|*f<5).unwrap_or(0) as usize;
+        let mut filters=iced::widget::Row::new().spacing(7);
+        for (i,name) in ["All","Incomplete","Completed","Favorites","Unlocked"].into_iter().enumerate(){
             let mut btn=crate::keys::button(crate::typography::button_text(name)).on_press(send(Filter(i)));
-            if i!=self.routines.filter {btn=btn.style(button::secondary);}
+            if i!=filter {btn=btn.style(button::secondary);}
             filters=filters.push(btn);
         }
-        out=out.push(filters);
-        let mut shown=0;
+        let open=b.iter().enumerate().any(|(i,c)|selected(i)&&!c.expanded);
+        out=out.push(filters.push(quiet(if open{"Expand all"}else{"Collapse all"},ExpandAll(open))).wrap());
+        let mut cards=Vec::new();
         for (i,c) in b.iter().enumerate(){
-            if matches!((self.routines.filter,c.complete()),(1,true)|(2,false)){continue}
-            shown+=1;
-            let (id,name,class)=routines::ROSTER[i];
+            let profile=routines::profile(data,i);
+            if !selected(i)||match filter{
+                1=>c.complete(),2=>!c.complete(),3=>!profile.is_some_and(|(_,p)|p["favorite"]==true),
+                4=>!routines::unlocked(data,i),_=>false,
+            }{continue}
             let edit=move |e|send(Edit(i,e));
             let (n,z)=c.progress();
-            let mut body=column![
-                row![column![txt(name).size(crate::typography::px(19)),txt(class).style(crate::appearance::paint(MUTED))].width(Fill),
-                    txt(format!("{n} / {z}")),action(if c.expanded{"Collapse"}else{"Expand"},edit(Change::Expand))].align_y(Alignment::Center).spacing(10),
-                progress_bar(0.0..=1.,n as f32/z.max(1) as f32).height(7)
-            ].spacing(10);
+            let mut meta=routines::ROSTER[i].2.to_string();
+            let mut head=row![].spacing(9).align_y(Alignment::Center);
+            if let Some((index,p))=profile{
+                let val=|k|crate::companions::val(p,k);
+                if !val("level").is_empty(){meta.push_str(&format!(" · Lv. {}",val("level")));}
+                if !val("rapport").is_empty(){meta.push_str(&format!(" · {}",val("rapport")));}
+                head=head.push(crate::keys::button(super::companion_view::face(p,self.companions.photos.get(val("id")),46.))
+                    .on_press(send(Profile(index))).padding(0).style(button::text));
+            }
+            let color=if c.complete(){SAGE}else{INK};
+            head=head.push(crate::keys::button(column![txt(title(i)).size(19).style(crate::appearance::paint(color)),
+                txt(meta).size(14).style(crate::appearance::paint(MUTED))].spacing(4))
+                .width(Fill).padding(1).style(button::text).on_press(edit(Change::Expand)))
+                .push(txt(if c.complete(){"Done".into()}else{format!("{n}/{z}")}).style(crate::appearance::paint(color)))
+                .push(quiet(if c.expanded{"⌃"}else{"⌄"},Edit(i,Change::Expand)));
+            let mut body=column![head,progress_bar(0.0..=1.,n as f32/z.max(1) as f32).height(5)].spacing(11);
             if c.expanded {
                 for (j,a) in c.activities.iter().enumerate(){
-                    let mut r=row![crate::keys::checkbox((j+1).to_string(),a.done).on_toggle(move |x|edit(Change::Done(j,x))),
-                        text_input("Activity",&a.title).padding(7).on_input(move |s|edit(Change::Title(j,s)))].align_y(Alignment::Center).spacing(7);
-                    if j>0 {r=r.push(action("Up",edit(Change::Move(j,j-1))));}
-                    if j+1<z {r=r.push(action("Down",edit(Change::Move(j,j+1))));}
-                    body=body.push(r.push(action("Remove",edit(Change::Delete(j)))));
+                    body=body.push(crate::keys::checkbox(a.title.clone(),a.done).width(Fill).on_toggle(move |x|edit(Change::Done(j,x))));
                 }
-                let mut tools=row![action("Add activity",edit(Change::Add))].spacing(8);
-                if z>0 {tools=tools.push(action("Complete all activities",edit(Change::All)));}
-                body=body.push(tools).push(text_input("Daily notes · retained after reset",&c.notes).padding(8).on_input(move |s|edit(Change::Notes(s))));
-                if let Some((index,profile))=crate::companions::rows(data,"companions").iter().enumerate().find(|(_,v)|v["id"]==id||v["name"]==name) {
-                    body=body.push(row![action("Profile and builds",send(Profile(index))),
-                        action("New journal test",send(Journal(crate::companions::val(profile,"id").into())))].spacing(8));
+                if z==0{body=body.push(txt("Use Edit to add your first activity."));}
+                let mut bar=row![card_action("Edit",send(Begin(i)))].spacing(6).align_y(Alignment::Center);
+                if !c.notes.trim().is_empty(){bar=bar.push(quiet(if self.routines.note==Some(i){"Hide notes"}else{"Notes"},Note(i)));}
+                if n<z{bar=bar.push(quiet("Check all",Edit(i,Change::All)));}
+                if profile.is_some(){bar=bar.push(quiet("More…",More(i)));}
+                body=body.push(bar.wrap());
+                if self.routines.note==Some(i)&&!c.notes.trim().is_empty(){body=body.push(txt(c.notes.clone()));}
+                if let Some((index,p))=profile.filter(|_|self.routines.more==Some(i)){
+                    body=body.push(row![quiet("Profile and builds",Profile(index)),quiet("New journal test",Journal(crate::companions::val(p,"id").into()))].spacing(8).wrap());
                 }
             }
-            out=out.push(card(body));
+            cards.push(card(body));
         }
-        if shown==0 {out=out.push(txt("No companions match this filter."));}
+        if cards.is_empty(){out=out.push(txt("No matching routines. Try All or Manage companions."));}
+        let two=self.window_width>=SIDEBAR+2.*f32::from(CONTENT_PADDING)+850.;
+        let mut iter=cards.into_iter();
+        while let Some(left)=iter.next(){
+            if two {
+                let mut pair=row![left].spacing(14);
+                if let Some(right)=iter.next(){pair=pair.push(right);}else{pair=pair.push(horizontal_space());}
+                out=out.push(pair);
+            }else{out=out.push(left);}
+        }
         out.into()
     }
 }

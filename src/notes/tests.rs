@@ -386,6 +386,7 @@ fn mouse_word_paragraph_and_shift() {
         Pixels(16.),
     ));
     let sheet: Element<Msg> = Element::new(paper::Paper {
+        spelling:None,
         folds: &a.extra.folds,
         keys: a.shortcuts(),
         light: false,
@@ -960,4 +961,26 @@ fn incomplete_html_needs_consent_and_preserves_readable_images() {
     );
     fs::remove_dir_all(folder).unwrap();
     fs::remove_dir_all(e.dir).unwrap();
+}
+
+#[test]
+fn notes_menu_and_window_focus(){
+    let mut e=fresh();
+    send(&mut e,New);
+    send(&mut e,Insert("Keep this".into()));
+    for i in 1..=8{
+        send(&mut e,Menu(i));
+        assert_eq!(e.menu,i);
+        let _=e.view();
+        send(&mut e,Menu(i));
+        assert_eq!(e.menu,0);
+    }
+    send(&mut e,Extra(extra::Action::WindowFocus));
+    assert!(e.focused() && e.extra.restore.is_none());
+    send(&mut e,Extra(extra::Action::ExitFocus));
+    assert!(!e.focused());
+    send(&mut e,Extra(extra::Action::Compact));
+    send(&mut e,Extra(extra::Action::SpellToggle));
+    assert!(e.extra.compact() && e.extra.spelling().is_none());
+    assert_eq!(e.f.doc.text(),"Keep this");
 }

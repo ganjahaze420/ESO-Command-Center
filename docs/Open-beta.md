@@ -6,12 +6,12 @@ Read the [storage and testing guide](Beta-10-testing.md) before trying recovery 
 
 ## Choose your download
 
-Open [Beta 12 on GitHub](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.12) and expand **Assets**, or choose a download below. The two automatically generated source archives are for developers.
+Open [Beta 13 on GitHub](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.13) and expand **Assets**, or choose a download below. The two automatically generated source archives are for developers.
 
 | Your computer | Download | Installation |
 | --- | --- | --- |
-| Linux Mint or Ubuntu on Intel or AMD 64-bit | [Linux AMD64 ZIP](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.12/ESO-Command-Center-linux-amd64.zip) | Extract the ZIP, open the DEB with the package installer and launch ESO Command Center from the Games menu. |
-| Windows x64 | [Windows x64 ZIP](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.12/ESO-Command-Center-windows-x64.zip) | Extract the download, then extract the application ZIP inside it. Run `eso-command-center-native.exe` from the extracted folder. |
+| Linux Mint or Ubuntu on Intel or AMD 64-bit | [Linux AMD64 ZIP](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.13/ESO-Command-Center-linux-amd64.zip) | Extract the ZIP, open the DEB with the package installer and launch ESO Command Center from the Games menu. |
+| Windows x64 | [Windows x64 ZIP](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.13/ESO-Command-Center-windows-x64.zip) | Extract the download, then extract the application ZIP inside it. Run `eso-command-center-native.exe` from the extracted folder. |
 
 ## Protect your data
 
@@ -21,17 +21,17 @@ Use a disposable workspace for restore tests. A restore replaces current records
 
 ## Upgrading from an earlier beta
 
-Back up your data and close the app first. On Linux, extract the ZIP and open the new DEB in the package installer. From a terminal in the extracted folder you can also run `sudo apt install ./eso-command-center-native_1.0.0-beta.12_amd64.deb`. On Windows, extract the portable app into a fresh folder and launch the new EXE.
+Back up your data and close the app first. On Linux, extract the ZIP and open the new DEB in the package installer. From a terminal in the extracted folder you can also run `sudo apt install ./eso-command-center-native_1.0.0-beta.13_amd64.deb`. On Windows, extract the portable app into a fresh folder and launch the new EXE.
 
-## Try Beta 12
+## Try Beta 13
 
-- Open **Dailies → Companion Dailies** for eight customizable activity lists. Add the optional progress widget from Customize Dashboard. Daily resets keep your notes and activity definitions.
-- In **Testing Journal**, compare two player tests or two companion tests. Repeat with saved snapshots or current builds. Enter seconds or a clock duration, record optional ratings, and leave unmeasured results blank.
-- Expand a task in **My checklist** to add subtasks, edit notes or schedule a local reminder. Missed reminders are checked when the app opens.
-- In **Economy**, select a spending bar’s category to filter history. Outfit Station replaces Services & Travel. Use Wayshrine Travel for new travel entries.
-- Companion builds show trait counts. **Show confetti on completion** and the intensity slider replace the two overlapping switches.
+- **Companion Dailies** shows checkboxes and progress in one or two columns. Use Edit to change a routine, then save or cancel. Manage companions controls visibility, unlocked status and automatic collapse. The optional Dashboard widget follows your selection.
+- A wooden tick marks each activity, a bell marks a completed routine and a descending pluck marks an uncheck. Task sound and volume settings apply.
+- **Notes** groups commands into menus. Properties holds tags, category and folder controls. View offers compact mode, sidebar widths, windowed Focus and full-screen writing.
+- **Tools → Spelling** reviews the entire note in pages. Right-click a word or press Shift+F10 for suggestions. Live spelling is optional and runs locally in US English.
+- **Insert → Templates** offers 12 built-in layouts including housing, gear collection, Tome progression and trial planning. Insert also offers date and time in the app time zone.
 
-See the [Beta 12 test checklist](Beta-12-testing.md) for journal, activity, reminder and backup checks.
+See the [Beta 13 test checklist](Beta-13-testing.md) for companion, sound, writing and backup checks.
 
 ## Storage and recovery checks
 
