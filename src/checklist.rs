@@ -2,8 +2,23 @@ use crate::{App,Entry,economy::timezone,sounds};
 use chrono::{NaiveDateTime,TimeZone,Utc};
 use iced::widget::text_editor;
 
+pub struct Clock {
+    pub task:usize,
+    pub day:String,
+    pub hour:String,
+    pub minute:String,
+}
+impl Clock {
+    fn new(task:usize,t:&Entry,tz:chrono_tz::Tz)->Self {
+        let time=NaiveDateTime::parse_from_str(&t.due,"%Y-%m-%d %H:%M")
+            .unwrap_or_else(|_|Utc::now().with_timezone(&tz).naive_local()+chrono::Duration::hours(1));
+        Self{task,day:time.format("%Y-%m-%d").to_string(),hour:time.format("%H").to_string(),minute:time.format("%M").to_string()}
+    }
+    pub fn stamp(&self)->String {format!("{} {}:{}",self.day,self.hour,self.minute)}
+}
 #[derive(Debug,Clone)]
 pub enum Action {
+    Schedule, Cancel, Date(String), Hour(String), Minute(String),
     Expand, EditNotes, Notes(text_editor::Action), Due(String),
     Add, Title(usize,String), Check(usize,bool), Move(usize,usize), Delete(usize),
 }
@@ -56,7 +71,31 @@ impl App {
                 if notes==t.notes {return false}
                 t.notes=notes;
             }
-            Due(x)=>{ t.due=x.clone(); t.notified=false; }
+            Schedule=>{
+                self.reminder=Some(Clock::new(i,t,timezone(&self.reference.data)));
+                return false
+            }
+            Cancel=>{ self.reminder=None; return false }
+            Date(_) | Hour(_) | Minute(_)=>{
+                if let Some(c)=self.reminder.as_mut().filter(|c|c.task==i) {
+                    match a {
+                        Date(x)=>c.day=x.clone(),
+                        Hour(x)=>c.hour=x.clone(),
+                        Minute(x)=>c.minute=x.clone(),
+                        _=>{}
+                    }
+                }
+                return false
+            }
+            Due(x)=>{
+                t.due=x.clone();
+                if !x.is_empty() && due(t,timezone(&self.reference.data)).is_none() {
+                    self.error="Enter a valid date and local time. Check for a daylight saving gap.".into();
+                    return false
+                }
+                self.reminder=None;
+                t.notified=false;
+            }
             Add=>{t.steps.push(Default::default());t.done=false;}
             Title(j,x) if *j<t.steps.len()=>t.steps[*j].title=x.clone(),
             Move(j,k) if *j<t.steps.len() && *k<t.steps.len()=>t.steps.swap(*j,*k),

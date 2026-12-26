@@ -36,9 +36,20 @@ impl App {
                 if j+1<t.steps.len(){ r=r.push(action("Down",send(Move(j,j+1)))); }
                 body=body.push(r.push(action("Delete",send(Delete(j)))));
             }
-            body=body.push(txt(format!("Reminder  ·  {}  ·  24-hour clock",crate::setup::zone(&self.reference.data["settings"]))))
-                .push(row![text_input("YYYY-MM-DD HH:MM",&t.due).padding(7).on_input(move |s|send(Due(s))),
-                    action("Clear",send(Due(String::new())))].spacing(8));
+            if let Some(clock)=self.reminder.as_ref().filter(|c|c.task==i) {
+                let options=|end| (0..end).map(|n|format!("{n:02}")).collect::<Vec<_>>();
+                body=body.push(txt(format!("Reminder  ·  {}  ·  24-hour clock",crate::setup::zone(&self.reference.data["settings"]))))
+                    .push(row![text_input("YYYY-MM-DD",&clock.day).padding(7).on_input(move |s|send(Date(s))),
+                        crate::keys::picker(options(24),Some(clock.hour.clone()),move |h|send(Hour(h))).padding(7),
+                        txt(":"),
+                        crate::keys::picker(options(60),Some(clock.minute.clone()),move |m|send(Minute(m))).padding(7)
+                    ].align_y(Alignment::Center).spacing(7))
+                    .push(row![action("Schedule",send(Due(clock.stamp()))),action("Cancel",send(Cancel))].spacing(8));
+            } else {
+                let mut tools=row![action(if t.due.is_empty(){"Set reminder"}else{"Edit reminder"},send(Schedule))].spacing(8);
+                if !t.due.is_empty(){tools=tools.push(action("Clear reminder",send(Due(String::new()))));}
+                body=body.push(tools);
+            }
         }
         body.into()
     }

@@ -94,7 +94,8 @@ pub fn play(cue: Cue, volume: u8) {
 }
 
 const RATE: usize = 48000;
-pub(crate) const ALL: [Cue; 9] = [
+pub(crate) const ALL: [Cue; 10] = [
+    Reminder,
     Task,
     Step,
     Undo,
@@ -165,5 +166,5 @@ fn all_cues_render_locally() {
         }
         assert!(unique.insert(buf));
     }
-    assert_eq!(unique.len(), 9);
+    assert_eq!(unique.len(), ALL.len());
 }

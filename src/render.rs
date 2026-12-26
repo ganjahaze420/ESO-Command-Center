@@ -918,3 +918,27 @@ fn deleting_a_character_only_clears_its_own_filter() {
     assert_eq!(saved["settings"]["nativeTaskCharacter"], "");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn companion_daily_navigation_and_storage() {
+    use routines::{Action as R, Edit as E};
+    let (mut app,dir)=isolated("routines");
+    app.setup=None;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    let _=app.update(Msg::Page(2));
+    for a in [R::Show(true), R::Edit(0,E::Expand), R::Edit(0,E::All), R::Ask(true), R::Ask(false)] {
+        let _=app.update(Msg::Routine(a));
+    }
+    let saved=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
+    let cards=routines::board(&saved).unwrap();
+    assert!(cards[0].expanded && cards[0].complete());
+    assert!(!cards[1].expanded);
+    for a in [R::Ask(true), R::Reset, R::Profile(0)] {let _=app.update(Msg::Routine(a));}
+    assert_eq!(app.page,6);
+    assert!(!routines::board(&app.reference.data).unwrap()[0].complete());
+    let _=app.update(Msg::Routine(R::Show(true)));
+    let _=app.update(Msg::Routine(R::Journal("comp_bastian".into())));
+    assert_eq!(app.page,8);
+    assert_eq!(app.journal.draft["companionId"],"comp_bastian");
+    std::fs::remove_dir_all(dir).unwrap();
+}

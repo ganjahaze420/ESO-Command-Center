@@ -1,14 +1,14 @@
 # ESO Command Center
 
-**Open beta · Beta 11 · Linux and Windows**
+**Open beta · Beta 12 · Linux and Windows**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
 ## Join the open beta
 
-Anyone can download and test Beta 11. No invitation or GitHub account is needed to download the app.
+Anyone can download and test Beta 12. No invitation or GitHub account is needed to download the app.
 
-**[Download Beta 11](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.11)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
+**[Download Beta 12](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.12)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
 
 **Platform support** — Starting with Beta 11, we build and test Linux AMD64 and Windows x64 only. Earlier macOS previews remain in the release history and will receive no further updates.
 
@@ -16,15 +16,15 @@ Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debi
 
 **Upgrading from an earlier beta?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. See the [storage and recovery guide](docs/Beta-10-testing.md).
 
-## New in Beta 11
+## New in Beta 12
 
-- Search across your workspace with **Ctrl+Shift+F**. Notes keeps **Ctrl+F** for Find and **Ctrl+K** for links.
-- Search Settings, reopen recent records from this session and hide unused sections without deleting saved data.
-- Use **F6** for navigation, **Tab** to move between controls and **Shift+F10** for actions on a search result.
-- Adjust text size and interface scale separately. Choose whether the app remembers window placement or asks before exiting.
-- Reduce motion, change confetti intensity and set separate sound levels for tasks, goals, achievements and economy.
+- Open **Dailies → Companion Dailies** for eight customizable activity lists. Add the optional progress widget from Customize Dashboard. Daily resets keep your notes and activity definitions.
+- In **Testing Journal**, compare two player tests or two companion tests. Repeat with saved snapshots or current builds. Enter seconds or a clock duration, record optional ratings, and leave unmeasured results blank.
+- Expand a task in **My checklist** to add subtasks, edit notes or schedule a local reminder. Missed reminders are checked when the app opens.
+- In **Economy**, select a spending bar’s category to filter history. Outfit Station replaces Services & Travel. Use Wayshrine Travel for new travel entries.
+- Companion builds show trait counts. **Show confetti on completion** and the intensity slider replace the two overlapping switches.
 
-[Beta 11 testing guide](docs/Beta-11-workspace-checks.md) · [Release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/50)
+[Beta 12 testing guide](docs/Beta-12-testing.md) · [Release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/59)
 
 ## What you can do
 

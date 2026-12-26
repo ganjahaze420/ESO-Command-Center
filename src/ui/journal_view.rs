@@ -552,7 +552,7 @@ impl App {
                 body = body.push(card(types))
             }
             2 => {
-                body=body.push(cap("Optional results · blank means unmeasured. Use seconds, M:SS or H:MM:SS for times."));
+                body=body.push(crate::typography::label("Optional results · blank means unmeasured. Use seconds, M:SS or H:MM:SS for times."));
                 for &(t, fields) in GROUPS.iter().rev() {
                     if !st.comp && t=="Behavior / AI" {continue}
                     if t!="Encounter" && !arr(d, "testTypes").iter().any(|x| x == t)

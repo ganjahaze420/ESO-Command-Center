@@ -210,6 +210,7 @@ struct App {
     confirm_restore: bool,
     reference: Reference,
     planner: Planner,
+    reminder: Option<checklist::Clock>,
     task_note: Option<(usize, iced::widget::text_editor::Content)>,
     routines: routines::State,
     path: Option<PathBuf>,
@@ -383,6 +384,7 @@ impl App {
             confirm_restore: false,
             planner,
             task_note: None,
+            reminder: None,
             routines: Default::default(),
             path,
             error,
@@ -1012,6 +1014,7 @@ impl App {
             Msg::Delete => {
                 if let Some(i) = self.remove.filter(|i| *i < next.tasks.len()) {
                     self.task_note = None;
+                    self.reminder = None;
                     next.tasks.remove(i);
                 } else {
                     return Task::none();

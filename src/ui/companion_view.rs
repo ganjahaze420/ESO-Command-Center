@@ -1051,6 +1051,17 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
 }
 
 #[test]
+fn trait_display_preserves_original() {
+    for name in TRAITS {
+        let raw=name.to_ascii_uppercase();
+        let v=serde_json::json!({"weaponTrait":raw,"weapon2Trait":raw,
+            "armor":vec![serde_json::json!({"trait":raw});10]});
+        let attrs=attributes(&v);
+        for index in [3,5,6,7,8,9,10,11,12,13,14,26] {assert_eq!(attrs[index].1,name);}
+        assert_eq!(v["armor"][0]["trait"],raw);
+    }
+}
+#[test]
 fn grid_breakpoints() {
     for (w, n) in [
         (900., 2),

@@ -1,3 +1,27 @@
+# ESO Command Center 1.0.0-beta.12 · Open beta
+
+**Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.12/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.12/docs/Beta-12-testing.md)
+
+Create a password-protected backup in Settings and close the previous version before upgrading. Keep your original backup and password until you have checked your data.
+
+## What's new
+
+- Open **Dailies → Companion Dailies** for eight customizable activity lists. Add the optional progress widget from Customize Dashboard. Daily resets keep your notes and activity definitions.
+- In **Testing Journal**, compare two player tests or two companion tests. Repeat with saved snapshots or current builds. Enter seconds or a clock duration, record optional ratings, and leave unmeasured results blank.
+- Expand a task in **My checklist** to add subtasks, edit notes or schedule a local reminder. Missed reminders are checked when the app opens.
+- In **Economy**, select a spending bar’s category to filter history. Outfit Station replaces Services & Travel. Use Wayshrine Travel for new travel entries.
+- Companion builds show trait counts. **Show confetti on completion** and the intensity slider replace the two overlapping switches.
+
+## Before testing
+
+Beta 12 saves extra checklist fields that older versions may reject. Keep a separate Beta 11 backup for downgrades. A restore replaces your current data.
+
+- **Linux** — Extract the Linux ZIP and install the included DEB.
+- **Windows** — Extract both ZIP layers to a fresh folder and launch the EXE.
+- Reminders run while the app is open and check for missed times on launch. They follow the app time zone and task sound settings.
+- Old Services & Travel entries appear under Outfit Station. Reassign travel manually. The chart includes paid repairs and excludes balance-only adjustments and transfers.
+- Report findings in [GitHub Issues](https://github.com/ganjahaze420/ESO-Command-Center/issues). Keep backups and private notes off public threads.
+
 # ESO Command Center 1.0.0-beta.11 · Open beta
 
 **Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.11/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.11/docs/Beta-11-workspace-checks.md)

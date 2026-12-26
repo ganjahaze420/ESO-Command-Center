@@ -1026,6 +1026,10 @@ impl App {
             ]
             .spacing(10),
         );
+        let overdue=self.overdue_count();
+        if overdue>0 {
+            list=list.push(crate::typography::label(format!("Overdue reminders  ·  {overdue}")).style(crate::appearance::paint(GOLD)));
+        }
         for (i, t) in self.planner.tasks.iter().enumerate() {
             let mut line = row![crate::keys::checkbox(t.title.as_str(), t.done)
                 .on_toggle(move |b| Msg::Check(i, b))
