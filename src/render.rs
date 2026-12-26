@@ -926,7 +926,7 @@ fn companion_daily_navigation_and_storage() {
     app.setup=None;
     app.store.start(&mut app.reference,setup::fresh()).unwrap();
     let _=app.update(Msg::Page(2));
-    for a in [R::Show(true), R::Edit(0,E::Expand), R::Edit(0,E::All), R::Ask(true), R::Ask(false)] {
+    for a in [R::Show(true), R::Edit(1,E::Expand), R::Edit(0,E::All), R::Ask(true), R::Ask(false)] {
         let _=app.update(Msg::Routine(a));
     }
     let saved=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
@@ -940,5 +940,30 @@ fn companion_daily_navigation_and_storage() {
     let _=app.update(Msg::Routine(R::Journal("comp_bastian".into())));
     assert_eq!(app.page,8);
     assert_eq!(app.journal.draft["companionId"],"comp_bastian");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn routine_edits_and_sound_events(){
+    use routines::{Action as R,Edit as E};
+    use sounds::Cue::*;
+    let (mut app,dir)=isolated("routine-sounds");
+    app.setup=None;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    let _=app.update(Msg::Page(2));
+    let _=sounds::take();
+    for action in [R::Show(true),R::Begin(0),R::Edit(0,E::Delete(0)),R::Cancel,R::Filter(1),R::Include(1,false),R::Auto(true)]{
+        let _=app.update(Msg::Routine(action));
+    }
+    assert!(sounds::take().is_empty());
+    assert!(!routines::included(&app.reference.data,1));
+    assert_eq!(routines::board(&app.reference.data).unwrap()[0].activities.len(),3);
+    for action in [R::Edit(0,E::Done(0,true)),R::Edit(0,E::All),R::Edit(0,E::All),R::Edit(0,E::Done(0,false)),R::Begin(0),R::Edit(0,E::Notes("Test".into())),R::Save,R::Ask(true),R::Reset]{
+        let _=app.update(Msg::Routine(action));
+    }
+    assert_eq!(sounds::take(),vec![Step,Task,Undo]);
+    let saved=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
+    assert_eq!(routines::board(&saved).unwrap()[0].notes,"Test");
+    assert_eq!(saved["settings"]["routineFilter"],1);
     std::fs::remove_dir_all(dir).unwrap();
 }

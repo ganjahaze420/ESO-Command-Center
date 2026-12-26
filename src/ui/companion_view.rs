@@ -75,7 +75,7 @@ fn badge(title: &str, t: &str) -> El<'static> {
     .style(move |theme| surface(theme, BG, Color { a: 0.45, ..color }))
     .into()
 }
-fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'static> {
+pub(super) fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'static> {
     let inside: El = if let Some(p) = photo {
         image(p.clone())
             .width(size)

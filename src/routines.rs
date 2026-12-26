@@ -3,6 +3,11 @@ use crate::{App,Msg,data::Step,store::Result};
 use iced::Task;
 use serde::{Deserialize,Serialize};
 use serde_json::{json,Value};
+pub const IDEAS:[&str;8]=[
+    "Mages Guild daily", "Fighters Guild daily", "Bolgrul’s Undaunted delve daily",
+    "High Isle delve daily", "Ashlander hunt daily", "Daily enchanting writ",
+    "Daily alchemy writ", "Tales of Tribute daily",
+];
 pub const ROSTER:[(&str,&str,&str);8]=[
     ("comp_bastian","Bastian Hallix","Dragonknight"),
     ("comp_mirri","Mirri Elendis","Nightblade"),
@@ -32,8 +37,8 @@ impl Card {
 pub type Board=[Card;8];
 pub fn board(v:&Value)->Result<Board>{
     if v["companionDailies"].is_null(){
-        return Ok(std::array::from_fn(|_|Card{expanded:false,notes:String::new(),
-            activities:["Review gear and skills","Complete a delve","Test combat performance"].into_iter()
+        return Ok(std::array::from_fn(|i|Card{expanded:true,notes:String::new(),
+            activities:["Review gear and skills",IDEAS[i],"Test combat performance"].into_iter()
                 .map(|name|Step{title:name.into(),done:false}).collect()}));
     }
     let b:Board=serde_json::from_value(v["companionDailies"].clone())
@@ -59,11 +64,17 @@ pub fn reset(v:&mut Value){
 #[derive(Default)]
 pub struct State {
     pub open:bool,
-    pub filter:usize,
+    pub draft:Option<(usize,Card,Card)>,
+    pub manage:bool,
+    pub more:Option<usize>,
+    pub note:Option<usize>,
+    pub warning:String,
     pub confirm:bool,
 }
 #[derive(Clone,Debug)]
 pub enum Action {
+    ExpandAll(bool), Begin(usize), Cancel, Save, Manage, More(usize), Note(usize),
+    Include(usize,bool), Auto(bool), Unlock(usize,bool), Suggest(String),
     Show(bool), Filter(usize), Ask(bool), Reset, Profile(usize), Journal(String),
     Edit(usize,Edit),
 }
@@ -73,9 +84,14 @@ pub enum Edit {
     Delete(usize), Move(usize,usize),
 }
 fn change(v:&mut Value,i:usize,edit:Edit)->Result<()> {
-    use Edit::*;
     let mut b=board(v)?;
     let c=b.get_mut(i).ok_or("Missing companion")?;
+    apply(c,edit)?;
+    v["companionDailies"]=json!(b);
+    Ok(())
+}
+fn apply(c:&mut Card,edit:Edit)->Result<()> {
+    use Edit::*;
     let list=&mut c.activities;
     match edit{
         Expand=>c.expanded = !c.expanded,
@@ -88,15 +104,58 @@ fn change(v:&mut Value,i:usize,edit:Edit)->Result<()> {
         Move(j,k) if j<list.len() && k<list.len()=>list.swap(j,k),
         _=>return Err("Activity unavailable or 100 activity limit reached.".into()),
     }
-    v["companionDailies"]=json!(b);
     Ok(())
+}
+pub fn included(v:&Value,i:usize)->bool {
+    v["settings"]["routineHidden"][ROSTER[i].0]!=true
+}
+pub fn profile(v:&Value,i:usize)->Option<(usize,&Value)>{
+    let (id,name,_)=ROSTER[i];
+    let rows=crate::companions::rows(v,"companions");
+    rows.iter().enumerate().find(|(_,p)|p["id"]==id)
+        .or_else(||rows.iter().enumerate().find(|(_,p)|p["name"]==name))
+}
+pub fn unlocked(v:&Value,i:usize)->bool {
+    v["settings"]["routineUnlocked"][ROSTER[i].0].as_bool().unwrap_or_else(||
+        profile(v,i).is_some_and(|(_,p)|p["questProgress"]=="Completed" ||
+            !crate::companions::val(p,"rapport").is_empty()))
+}
+fn toggle(slot:&mut Option<usize>,i:usize){
+    *slot=if *slot==Some(i){None}else{Some(i)};
 }
 impl App {
     pub fn routine_update(&mut self,a:Action)->Task<Msg>{
         use Action::*;
         if !self.store.native || self.store.blocked {return Task::none()}
+        if let Some((i,_,draft))=&mut self.routines.draft {
+            let result:Result<()>=match &a {
+                Edit(j,e) if j==i=>apply(draft,e.clone()),
+                Suggest(title)=>if draft.activities.len()>=100{Err("100 activity limit reached.".into())}else{
+                    draft.activities.push(Step{title:title.clone(),done:false}); Ok(())
+                },
+                Cancel=>{self.routines.draft=None;self.routines.warning.clear();return Task::none()}
+                Save=>Ok(()),
+                _=>return Task::none(),
+            };
+            self.routines.warning=result.err().unwrap_or_default();
+            if !matches!(a,Save){return Task::none()}
+        }
         match a {
+            Begin(i)=>{
+                if let Ok(b)=board(&self.reference.data) {
+                    if let Some(c)=b.get(i) {
+                        self.routines.draft=Some((i,c.clone(),c.clone()));
+                        self.routines.more=None;
+                        self.routines.warning.clear();
+                        return iced::widget::scrollable::snap_to(iced::widget::scrollable::Id::new("main"),iced::widget::scrollable::RelativeOffset::START);
+                    }
+                }
+            }
+            More(i)=>toggle(&mut self.routines.more,i),
+            Note(i)=>toggle(&mut self.routines.note,i),
+            Manage=>self.routines.manage = !self.routines.manage,
             Show(open)=>{
+                if open {self.companions.photos=crate::companions::State::load(&self.reference.data).photos;}
                 if self.page!=2 {
                     let task=self.update(Msg::Page(2));
                     if self.page==2 {self.routines.open=open;}
@@ -105,7 +164,7 @@ impl App {
                 self.routines.open=open;
                 self.routines.confirm=false;
             }
-            Filter(i)=>self.routines.filter=i,
+
             Ask(b)=>self.routines.confirm=b,
             Profile(i)=>{
                 let nav=self.update(Msg::Page(6));
@@ -121,15 +180,60 @@ impl App {
                 return nav;
             }
             _=>{
+                use crate::sounds::Cue;
                 self.monitor(false);
                 let mut v=self.reference.data.clone();
-                let result=match a{
-                    Reset if self.routines.confirm=>{reset(&mut v); Ok(())}
-                    Edit(i,e)=>change(&mut v,i,e),
-                    _=>return Task::none(),
-                };
+                let mut sound=None;
+                let saving=matches!(a,Save);
+                let result=(||->Result<()>{
+                    match a{
+                        Reset if self.routines.confirm=>reset(&mut v),
+                        ExpandAll(open)=>{let mut b=board(&v)?;for (i,c) in b.iter_mut().enumerate(){if included(&v,i){c.expanded=open;}} v["companionDailies"]=json!(b);}
+                        Filter(i) if i<5=>v["settings"]["routineFilter"]=json!(i),
+                        Auto(on)=>v["settings"]["routineCollapse"]=json!(on),
+                        Include(i,on)|Unlock(i,on) if i<8=>{
+                            let (key,value)=if matches!(a,Include(..)){("routineHidden",!on)}else{("routineUnlocked",on)};
+                            if !v["settings"][key].is_object(){v["settings"][key]=json!({});}
+                            v["settings"][key][ROSTER[i].0]=json!(value);
+                        }
+                        Save=>{
+                            let (i,original,draft)=self.routines.draft.as_ref().ok_or("No routine selected")?;
+                            let mut cards=board(&v)?;
+                            let current=&cards[*i];
+                            if current.notes!=original.notes || current.activities!=original.activities{
+                                return Err("The daily reset or another change updated this routine. Cancel and reopen it before editing.".into())
+                            }
+                            if draft.activities.iter().any(|a|a.title.trim().is_empty()){
+                                return Err("Name each activity or remove the blank row.".into())
+                            }
+                            cards[*i]=draft.clone();
+                            cards[*i].expanded=true;
+                            v["companionDailies"]=json!(cards);
+                        }
+                        Edit(i,e) if i<8=>{
+                            let before=board(&v)?[i].progress().0;
+                            change(&mut v,i,e)?;
+                            let card=&board(&v)?[i];
+                            let after=card.progress().0;
+                            sound=if after<before{Some(Cue::Undo)}else if after==before{None}
+                                else if card.complete(){Some(Cue::Task)}else{Some(Cue::Step)};
+                            if sound==Some(Cue::Task) && v["settings"]["routineCollapse"]==true{
+                                v["companionDailies"][i]["expanded"]=json!(false);
+                            }
+                        }
+                        _=>return Ok(()),
+                    }
+                    self.store.commit(&mut self.reference,v)
+                })();
                 self.routines.confirm=false;
-                if let Err(e)=result.and_then(|_|self.store.commit(&mut self.reference,v)){self.store.notice=e;}
+                match result{
+                    Err(e) if saving=>self.routines.warning=e,
+                    Err(e)=>self.store.notice=e,
+                    Ok(())=>{
+                        if saving {self.routines.draft=None;}
+                        if let Some(cue)=sound {crate::sounds::notify(&self.reference.data,cue);}
+                    }
+                }
             }
         }
         Task::none()
@@ -139,7 +243,6 @@ impl App {
 fn routine_round_trip_and_reset()->Result<()>{
     let mut v=json!({"items":[]});
     assert_eq!(totals(&board(&v)?),(0,0,24));
-    change(&mut v,0,Edit::Expand)?;
     change(&mut v,0,Edit::Notes("Keep".into()))?;
     change(&mut v,0,Edit::Add)?;
     change(&mut v,0,Edit::Move(3,0))?;
