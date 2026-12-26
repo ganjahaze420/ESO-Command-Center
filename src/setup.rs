@@ -93,6 +93,8 @@ impl Setup {
             flags: FLAGS.map(|k| {
                 if k == "soundEnabled" {
                     data[k] != false
+                } else if k == "achievementConfetti" {
+                    crate::appearance::confetti_enabled(p)
                 } else {
                     p[k] != false
                 }
@@ -141,7 +143,9 @@ impl Setup {
             .position(|d| *d == self.options[3])
             .ok_or("Invalid day")?);
         for (i, key) in FLAGS.iter().enumerate() {
-            if i != 1 {
+            if *key == "achievementConfetti" {
+                crate::appearance::save_confetti(p, self.flags[i]);
+            } else if i != 1 {
                 p[*key] = json!(self.flags[i])
             }
         }
