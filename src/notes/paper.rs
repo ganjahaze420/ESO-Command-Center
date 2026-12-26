@@ -14,6 +14,7 @@ use iced::{
 };
 type P = <Renderer as text::Renderer>::Paragraph;
 pub struct Paper<'a> {
+    pub spelling: Option<&'a std::collections::BTreeSet<String>>,
     pub folds: &'a std::collections::BTreeSet<usize>,
     pub keys: &'a std::collections::BTreeMap<usize, String>,
     pub light: bool,
@@ -125,6 +126,12 @@ impl State {
         for r in f.matches(editor.find) {
             hits[r].fill(true)
         }
+        let mut flagged=vec![false;hits.len()];
+        if let Some(custom)=editor.spelling {
+            for (range,_) in super::extra::misspellings(&f.doc,custom){
+                if f.cursor!=range.end && !range.contains(&f.cursor){flagged[range].fill(true);}
+            }
+        }
         self.parts.clear();
         self.pictures.clear();
         let mut cached = std::mem::take(&mut self.cached);
@@ -217,7 +224,7 @@ impl State {
                 let mut attrs = vec![];
                 if !prefix.is_empty() {
                     spans.push(text::Span::new(prefix.clone()).color(marker));
-                    attrs.push((None, false, false, false, marker))
+                    attrs.push((None, false, false, false, marker,false))
                 }
                 let mut bytes = vec![prefix.len()];
                 for a in *cell {
@@ -232,6 +239,7 @@ impl State {
                     while j < cell.len()
                         && cell[j].style == *s
                         && selection.contains(&(index + j)) == selected
+                        && flagged[index+j]==flagged[index+i]
                         && hits[index + j] == hits[index + i]
                         && index + j != f.cursor
                     {
@@ -278,13 +286,13 @@ impl State {
                         s.underline || !s.link.is_empty(),
                         s.strike,
                         index + i == f.cursor,
-                        color,
+                        color,flagged[index+i],
                     ));
                     i = j
                 }
                 if cell.is_empty() {
                     spans.push(text::Span::new(" "));
-                    attrs.push((None, false, false, index == f.cursor, INK))
+                    attrs.push((None, false, false, index == f.cursor, INK,false))
                 }
                 let p = P::with_spans(text::Text {
                     content: &spans,
@@ -306,7 +314,7 @@ impl State {
                 };
                 let mut marks = vec![];
                 let mut print_breaks = Vec::new();
-                for (n, (sel, under, strike, cur, color)) in attrs.iter().enumerate() {
+                for (n, (sel, under, strike, cur, color, error)) in attrs.iter().enumerate() {
                     let rects = p.span_bounds(n);
                     for r in &rects {
                         let r = *r + Vector::new(x, y);
@@ -315,6 +323,10 @@ impl State {
                         }
                         if let Some(bg) = sel {
                             marks.push((r, *bg))
+                        }
+                        if *error {
+                            let ink=if editor.light {rgb(0xac1230)}else{rgb(0xff9388)};
+                            marks.push((line(r.x,r.y+r.height*0.98,r.width,1.6),ink));
                         }
                         if *under {
                             marks.push((line(r.x, r.y + r.height * 0.9, r.width, 1.), *color))
@@ -762,6 +774,7 @@ pub(super) fn pages(
         );
     }
     let paper = Paper {
+        spelling:None,
         frame: &frame,
         dir,
         folds: &Default::default(),

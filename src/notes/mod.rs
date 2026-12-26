@@ -67,6 +67,7 @@ pub(crate) enum Msg {
     Undo,
     Redo,
     Tools(u8),
+    Menu(u8),
     Zoom(i8),
     Field(u8, String),
     Select(usize),
@@ -115,6 +116,7 @@ pub(crate) struct Editor {
     refocus: u64,
     status: String,
     tool: u8,
+    menu: u8,
     ask: u8,
     pending_html: Option<(PathBuf, String, usize)>,
     query: String,
@@ -199,6 +201,7 @@ impl Editor {
             refocus: 0,
             status,
             tool: 0,
+            menu: 0,
             ask: 0,
             pending_html: None,
             query: String::new(),
@@ -382,7 +385,14 @@ impl Editor {
         ) {
             self.refocus += 1;
         }
+        if !matches!(msg, Tick | Menu(_) | Field(..) | Fmt(_) | ClearStyle | Zoom(_) | Grid(_)) {
+            self.menu=0;
+        }
         match msg {
+            Menu(i) => {
+                self.menu=if self.menu==i {0} else {i};
+                if self.tool<=2 { self.tool=0; }
+            }
             Extra(a) => return self.extra_action(a),
             Tick => {
                 if self.dirty && self.when.elapsed() >= Duration::from_secs(2) {
@@ -1048,20 +1058,24 @@ impl Editor {
                 ToggleSide
             ),
             horizontal_space(),
-            btn("Tools", Tools(5)),
-            btn("Files", Tools(4)),
-            btn("Import", Dialog(0)),
-            btn("Export", Tools(3)),
-            btn("Recovery", Ask(2)),
+            active("File",Menu(1),self.menu==1),
+            active("Edit",Menu(2),self.menu==2),
+            active("View",Menu(3),self.menu==3),
+            active("Insert",Menu(4),self.menu==4),
+            active("Format",Menu(5),self.menu==5),
+            active("Tools",Menu(6),self.menu==6),
+            active("Help",Menu(7),self.menu==7),
+            horizontal_space(),
             crate::keys::button(crate::typography::button_text("Save"))
                 .on_press(Save)
                 .padding([6, 18])
         ]
         .align_y(Alignment::Center)
-        .spacing(8)]
-        .spacing(12);
+        .spacing(5).wrap()]
+        .spacing(8);
         if self.locked && self.ask == 0 {
             return top
+                .push(btn("Recovery", Ask(2)))
                 .push(text(&self.status).style(crate::appearance::paint(GOLD)))
                 .push(text(self.dir.display().to_string()))
                 .padding(30)
@@ -1101,6 +1115,7 @@ impl Editor {
             let sheet: Element<'_, Msg> = Element::new(paper::Paper {
                 folds: &self.extra.folds,
                 keys: self.shortcuts(),
+                spelling: if self.source {None}else{self.extra.spelling()},
                 light,
                 find: "",
                 frame: &self.f,
@@ -1128,6 +1143,27 @@ impl Editor {
             .height(Fill)
             .into();
         }
+        let visual=!self.source;
+        let a=extra::Action::WindowFocus;
+        let menu=match self.menu {
+            1=>vec![btn("New note",New),btn("Duplicate",Duplicate),btn("Attachments",Tools(4)),btn("Import",Dialog(0)),btn("Export",Tools(3)),btn("Print / PDF",Tools(15)),btn("History",Tools(11)),btn("Recovery",Ask(2))],
+            2=>vec![btn("Undo",Undo),btn("Redo",Redo),btn("Find and replace",Tools(1)),btn("Select all",All),btn("Spelling",Tools(10))],
+            3=>vec![btn("Focus in window",Extra(a)),btn("Full-screen writing",Extra(extra::Action::Focus)),btn("Outline",Tools(9)),btn("Statistics",Tools(13)),btn(if self.extra.compact(){"Show toolbar"}else{"Compact layout"},Extra(extra::Action::Compact)),btn(if self.extra.wide(){"Narrow sidebar"}else{"Widen sidebar"},Extra(extra::Action::Wide))],
+            4 if visual=>vec![btn("Templates",Tools(7)),btn("Table",Table),btn("Link",Tools(2)),btn("Record or note",Tools(8)),btn("Image",Dialog(1)),btn("Divider",Fmt(Format::Kind(8))),btn("Date",Insert(self.extra.now().format("%Y-%m-%d").to_string())),btn("Time",Insert(self.extra.now().format("%H:%M").to_string()))],
+            4=>vec![btn("Templates",Tools(7))],
+            6=>vec![btn("Spelling",Tools(10)),btn(if self.extra.spelling().is_some(){"Disable live spelling"}else{"Enable live spelling"},Extra(extra::Action::SpellToggle)),btn("Templates",Tools(7)),btn("Shortcuts",Tools(12)),btn("All tools",Tools(5))],
+            7=>vec![btn("Keyboard shortcuts",Tools(12)),btn("All tools",Tools(5))],
+            _=>vec![],
+        };
+        if !menu.is_empty(){
+            let mut line=row![].spacing(6);
+            for item in menu {line=line.push(item);}
+            top=top.push(line.wrap());
+        }
+        if self.menu==7 {
+            top=top.push(text("Select text to style it. Format includes lists, spacing and colors. Use Properties to move or tag a note. Click the active menu again to close it.").size(14));
+        }
+        if self.menu==5 && !visual {top=top.push(text("Apply or discard the Markdown draft to use visual formatting."));}
         if self.extra.tabs.len() > 1 {
             top = top.push(self.tab_bar())
         }
@@ -1268,7 +1304,7 @@ impl Editor {
                 container(side)
                     .padding(12)
                     .height(Fill)
-                    .width(238)
+                    .width(if self.extra.wide(){300}else{238})
                     .style(|theme| container::background(crate::appearance::palette(theme).panel)),
             )
         }
@@ -1280,15 +1316,19 @@ impl Editor {
                     .size(21)
                     .padding(9)
                     .on_input(|x| Field(0, x)),
-                btn(if n.archived { "Restore" } else { "Archive" }, Archive),
-                active(if n.pinned { "Unpin" } else { "Pin" }, Pin, n.pinned),
+                active("Properties",Menu(8),self.menu==8),
                 btn("Find", Tools(1)),
                 btn("Undo", Undo),
                 btn("Redo", Redo)
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center),
-            row![
+            ].spacing(6).align_y(Alignment::Center)
+        ].spacing(8);
+        if self.menu==8 {
+            page=page.push(row![
+                btn(if n.archived { "Restore" } else { "Archive" }, Archive),
+                active(if n.pinned { "Unpin" } else { "Pin" }, Pin, n.pinned),
+                btn("Move…",Tools(6)),btn("Attachments",Tools(4)),
+                text(format!("{} files · {}",n.attachments.len(),if n.folder.is_empty(){"No folder"}else{&n.folder})).size(14)
+            ].spacing(6).align_y(Alignment::Center).wrap()).push(row![
                 tag("Category"),
                 crate::keys::picker(
                     categories,
@@ -1300,13 +1340,11 @@ impl Editor {
                 )
                 .padding(8)
                 .width(185),
-                btn("Move…", Tools(6)),
                 input("Tags, separated by commas", &n.tags, 2)
             ]
             .spacing(9)
-            .align_y(Alignment::Center)
-        ]
-        .spacing(10);
+            .align_y(Alignment::Center));
+        }
         if self.source {
             page = page.push(
                 row![
@@ -1341,7 +1379,7 @@ impl Editor {
                 .padding(7)
                 .text_size(14)
             };
-            page = page
+            if !self.extra.compact() || self.menu==5 {page = page
                 .push(
                     row![
                         picker(&BLOCKS, block.kind, 2),
@@ -1353,25 +1391,19 @@ impl Editor {
                         active("I", Fmt(Format::Italic), style.italic),
                         active("U", Fmt(Format::Underline), style.underline),
                         active("S", Fmt(Format::Strike), style.strike),
-                        picker(&COLORS, style.color, 1),
-                        picker(&["Left", "Center", "Right"], block.align, 3)
+                        active("Checklist",Fmt(Format::Kind(if matches!(block.kind,6|7){0}else{6})),matches!(block.kind,6|7))
                     ]
                     .spacing(6)
                     .align_y(Alignment::Center)
                     .wrap(),
                 )
-                .push(
+                ;}
+            if self.menu==5 {
+                page=page.push(
                     row![
+                        picker(&COLORS, style.color, 1),
+                        picker(&["Left", "Center", "Right"], block.align, 3),
                         picker(&MARKS, style.highlight, 4),
-                        active(
-                            "Checklist",
-                            Fmt(Format::Kind(if matches!(block.kind, 6 | 7) {
-                                0
-                            } else {
-                                6
-                            })),
-                            matches!(block.kind, 6 | 7)
-                        ),
                         active(
                             "Numbered",
                             Fmt(Format::Kind(if block.kind == 5 { 0 } else { 5 })),
@@ -1381,27 +1413,17 @@ impl Editor {
                         btn("Indent", Fmt(Format::Indent(1))),
                         btn("Spacing", Fmt(Format::Gap)),
                         btn("Clear style", ClearStyle),
-                        if block.kind == 9 {
-                            btn("Add row", Grid(model::Grid::Row))
-                        } else {
-                            btn("Table", Table)
-                        },
-                        btn("Link", Tools(2)),
-                        if block.image.is_empty() {
-                            btn("Image", Dialog(1))
-                        } else {
-                            btn("Remove image", ImageClear)
-                        },
                         btn("Markdown", Source)
                     ]
                     .spacing(6)
                     .wrap(),
-                )
+                );}
         }
         if !self.source && block.kind == 9 {
             page = page.push(
                 row![
                     tag("TABLE"),
+                    btn("Add row",Grid(model::Grid::Row)),
                     btn("Remove row", Grid(model::Grid::RemoveRow)),
                     btn("Add column", Grid(model::Grid::Column)),
                     btn("Remove column", Grid(model::Grid::RemoveColumn))
@@ -1412,6 +1434,7 @@ impl Editor {
             )
         }
         if !self.source && !block.image.is_empty() {
+            page=page.push(btn("Remove image",ImageClear));
             let widths = ["Auto", "25%", "50%", "75%", "100%"];
             page = page.push(
                 row![
@@ -1477,6 +1500,7 @@ impl Editor {
         let sheet: Element<'_, Msg> = Element::new(paper::Paper {
             folds: &self.extra.folds,
             keys: self.shortcuts(),
+                spelling: if self.source {None}else{self.extra.spelling()},
             light,
             find: if self.tool == 1 { &self.find } else { "" },
             frame: self.preview.as_ref().unwrap_or(&self.f),
@@ -1503,7 +1527,7 @@ impl Editor {
         }
         page = page.push(sheet).push(
             row![
-                text(stats).size(13).style(crate::appearance::paint(MUTED)),
+                crate::keys::button(text(stats).size(14)).style(button::text).on_press(Tools(13)),
                 text(if self.f.range().is_empty() {
                     String::new()
                 } else {

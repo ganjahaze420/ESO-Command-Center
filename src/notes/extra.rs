@@ -8,6 +8,11 @@ use unicode_segmentation::UnicodeSegmentation;
 #[derive(Debug, Clone)]
 pub(crate) enum Action {
     Focus,
+    WindowFocus,
+    Compact,
+    Wide,
+    SpellToggle,
+    SpellPage(usize),
     BeginFocus(iced::window::Id, iced::Size, bool, u64),
     ExitFocus,
     Drop(PathBuf),
@@ -42,6 +47,9 @@ use Action::*;
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 struct Preferences {
+    compact:bool,
+    wide:bool,
+    hide_spelling:bool,
     words: BTreeSet<String>,
     templates: BTreeMap<String, Doc>,
     keys: BTreeMap<usize, String>,
@@ -62,9 +70,19 @@ pub(super) struct State {
     records: Vec<(String, String)>,
     pub(super) input: String,
     review: Option<usize>,
+    spell_page:usize,
+    pub(super) zone:Option<chrono_tz::Tz>,
     dropped: Vec<PathBuf>,
 }
 impl State {
+    pub(super) fn compact(&self)->bool {self.prefs.compact}
+    pub(super) fn wide(&self)->bool {self.prefs.wide}
+    pub(super) fn spelling(&self)->Option<&BTreeSet<String>> {
+        (!self.prefs.hide_spelling).then_some(&self.prefs.words)
+    }
+    pub(super) fn now(&self)->chrono::DateTime<chrono_tz::Tz>{
+        chrono::Utc::now().with_timezone(&self.zone.unwrap_or(chrono_tz::UTC))
+    }
     pub(super) fn remove_tab(&mut self, i: usize) {
         self.tabs.retain(|t| *t != i);
         for t in &mut self.tabs {
@@ -241,6 +259,7 @@ impl Editor {
     pub(super) fn open_tool(&mut self, n: u8) {
         self.extra.input.clear();
         self.extra.warning.clear();
+        self.extra.spell_page=0;
         self.extra.destination = if n == 6 {
             self.note().folder.clone()
         } else {
@@ -268,6 +287,7 @@ impl Editor {
         }
     }
     pub(super) fn load_extras(&mut self, v: &Value) -> Result<(), String> {
+        self.extra.zone=Some(crate::economy::timezone(v));
         self.extra.prefs = settings(v)?;
         self.extra.records = records(v);
         self.extra.versions = next_versions(v);
@@ -278,6 +298,7 @@ impl Editor {
         if !v["nativeNotebook"].is_null()
             || !p.templates.is_empty()
             || !p.words.is_empty()
+            || p.compact || p.wide || p.hide_spelling
             || !p.keys.is_empty()
         {
             v["nativeNotebook"] = serde_json::to_value(p).map_err(|e| e.to_string())?;
@@ -319,7 +340,16 @@ impl Editor {
             return Task::none();
         }
         match a {
-            Focus if !self.extra.focus && self.tool == 5 => {
+            Compact=>{self.extra.prefs.compact= !self.extra.prefs.compact; self.change();}
+            Wide=>{self.extra.prefs.wide= !self.extra.prefs.wide; self.change();}
+            SpellToggle=>{self.extra.prefs.hide_spelling= !self.extra.prefs.hide_spelling; self.change();}
+            SpellPage(n)=>self.extra.spell_page=n,
+            WindowFocus if !self.extra.focus=>{
+                self.extra.focus=true;
+                self.tool=0;
+                self.refocus+=1;
+            }
+            Focus if !self.extra.focus && matches!(self.tool,0|5) => {
                 self.extra.generation = self.extra.generation.wrapping_add(1);
                 let generation = self.extra.generation;
                 return iced::window::get_latest().and_then(move |id| {
@@ -330,7 +360,7 @@ impl Editor {
                 });
             }
             BeginFocus(id, size, maximized, generation)
-                if self.tool == 5 && generation == self.extra.generation && !self.extra.focus =>
+                if matches!(self.tool,0|5) && generation == self.extra.generation && !self.extra.focus =>
             {
                 self.extra.restore = Some((id, size, maximized));
                 self.extra.focus = true;
@@ -476,11 +506,8 @@ impl Editor {
             }
             Use(name) => {
                 let doc = if let Some(k) = name.strip_prefix("builtin/") {
-                    formats::markdown(match k{
- "Build planner"=>"# Build planner\n\n## Gear\n\n- [ ] Armor\n- [ ] Weapons\n- [ ] Jewelry\n\n## Skills\n\n## Results",
- "Dungeon guide"=>"# Dungeon guide\n\n## Party roles\n\n## Boss mechanics\n\n1. First encounter\n2. Final encounter\n\n## Rewards",
- _=>"# Farming route\n\n## Starting point\n\n- [ ] Gather materials\n- [ ] Check traders\n\n## Yield"
- })
+                    let Some((_,body))=LAYOUTS.iter().find(|(title,_)|*title==k) else{return Task::none()};
+                    formats::markdown(&format!("# {k}\n\n{body}"))
                 } else if let Some(d) = self
                     .extra
                     .prefs
@@ -630,6 +657,20 @@ fn action<'a>(label: impl Into<String>, m: Msg) -> crate::keys::KeyButton<'a, Ms
         .on_press(m)
         .padding([7, 11])
 }
+const LAYOUTS:[(&str,&str);12]=[
+    ("Build planner","## Gear\n\n- [ ] Armor\n- [ ] Weapons\n- [ ] Jewelry\n\n## Skills\n\n## Results"),
+    ("Dungeon guide","## Party roles\n\n## Boss mechanics\n\n1. First encounter\n2. Final encounter\n\n## Rewards"),
+    ("Farming route","## Starting point\n\n- [ ] Gather materials\n- [ ] Check traders\n\n## Yield"),
+    ("Housing project","## House and theme\n\n## Budget\n\n- [ ] Plan rooms\n- [ ] Place lighting\n- [ ] Check furnishing limits"),
+    ("Furnishing shopping list","## Item, source and price\n\n- [ ] Furniture\n- [ ] Lighting\n- [ ] Decorations\n\n## Gold remaining"),
+    ("Gear collection","## Set and source\n\n- [ ] Head\n- [ ] Shoulders\n- [ ] Chest\n- [ ] Hands\n- [ ] Waist\n- [ ] Legs\n- [ ] Feet\n- [ ] Weapons\n- [ ] Jewelry"),
+    ("Tome progression","## Season and deadline\n\n- [ ] Daily challenges\n- [ ] Weekly challenges\n- [ ] Claim rewards"),
+    ("Trial strategy","## Group roles\n\n## Boss phases\n\n1. Positioning\n2. Mechanics\n3. Execute\n\n## Review"),
+    ("Inventory planning","## Character\n\n- [ ] Bank\n- [ ] Deconstruct\n- [ ] Sell\n- [ ] Keep"),
+    ("Material requirements","## Crafting project\n\n## Required and on hand\n\n- [ ] Gather missing materials\n- [ ] Check costs\n- [ ] Craft"),
+    ("PvP strategy","## Objective and location\n\n## Group and builds\n\n## Approach\n\n## Fallback plan"),
+    ("Character backstory","## Origins\n\n## Motivations\n\n## Allies and rivals\n\n## Adventures"),
+];
 fn dictionary() -> &'static std::collections::HashSet<&'static str> {
     static WORDS: std::sync::OnceLock<std::collections::HashSet<&'static str>> =
         std::sync::OnceLock::new();
@@ -638,7 +679,7 @@ fn dictionary() -> &'static std::collections::HashSet<&'static str> {
 fn guesses(word: &str) -> Vec<String> {
     let mut out = vec![];
     let mut add = |s: String| {
-        if out.len() < 4 && dictionary().contains(s.as_str()) && !out.contains(&s) {
+        if dictionary().contains(s.as_str()) && !out.contains(&s) {
             out.push(s)
         }
     };
@@ -658,9 +699,13 @@ fn guesses(word: &str) -> Vec<String> {
             }
         }
     }
+    // Rank common corrections ahead of obscure one-edit dictionary matches.
+    let common=["the","and","that","with","this","from","have","were","your","there","their","they","which","when","what","where","then","because","receive","friend","word","build","shield","weapon","armor","companion","quest","level","damage"];
+    out.sort_by_key(|x| (common.iter().position(|w|*w==x.as_str()).unwrap_or(100),x.len().abs_diff(word.len())));
+    out.truncate(4);
     out
 }
-fn misspellings(doc: &Doc, custom: &BTreeSet<String>) -> Vec<(Range<usize>, String)> {
+pub(super) fn misspellings(doc: &Doc, custom: &BTreeSet<String>) -> Vec<(Range<usize>, String)> {
     let txt = doc.text();
     let mut offset = 0;
     let mut i = 0;
@@ -684,9 +729,7 @@ fn misspellings(doc: &Doc, custom: &BTreeSet<String>) -> Vec<(Range<usize>, Stri
             continue;
         }
         results.push((i..i + word.len(), word.into()));
-        if results.len() == 25 {
-            break;
-        }
+
     }
     results
 }
@@ -771,8 +814,9 @@ impl Editor {
             7 => {
                 list =
                     list.push("Create a new note from a template. Your current note stays open.");
-                for n in ["Build planner", "Dungeon guide", "Farming route"] {
-                    list = list.push(action(n, Extra(Use(format!("builtin/{n}")))))
+                for (n,body) in LAYOUTS {
+                    list = list.push(row![action(n, Extra(Use(format!("builtin/{n}")))).width(235),
+                        text(body.lines().filter(|l|!l.is_empty()).take(3).map(|l|l.trim_start_matches("## ").trim_start_matches("- [ ] ")).collect::<Vec<_>>().join(" · ")).size(14)].spacing(10).align_y(Alignment::Center))
                 }
                 if !self.source {
                     list=list.push("Save the current layout and text. Images and attachments stay with the original note.").push(row![input("New template name"),action("Save template",Extra(Template))].spacing(8))
@@ -863,11 +907,16 @@ impl Editor {
             }
             10 => {
                 let words = misspellings(&self.f.doc, &self.extra.prefs.words);
-                list=list.push("Offline US English · up to 25 flagged words at a time. Select a word to edit it, or choose a suggested replacement.");
+                let last=words.len().saturating_sub(1)/12;
+                let page=self.extra.spell_page.min(last);
+                let mut nav=row![text(format!("Offline US English · {} flagged · Page {} of {}",words.len(),page+1,last+1))].spacing(8);
+                if page>0 {nav=nav.push(action("Previous",Extra(SpellPage(page-1))));}
+                if page<last {nav=nav.push(action("Next",Extra(SpellPage(page+1))));}
+                list=list.push(nav.wrap()).push("Select a word to edit it, or choose a replacement.");
                 if words.is_empty() {
                     list = list.push("No spelling flags found.")
                 }
-                for (range, word) in words {
+                for (range, word) in words.into_iter().skip(page*12).take(12) {
                     let mut r = row![
                         action(word.clone(), Extra(Jump(range.start, range.end))),
                         action("Add to dictionary", Extra(AddWord(word.clone())))
@@ -1085,5 +1134,16 @@ fn command_label() -> &'static str {
         "Cmd"
     } else {
         "Ctrl"
+    }
+}
+
+#[test]
+fn whole_note_spelling_and_ranking(){
+    let d=Doc::plain(&"zzqxyyz ".repeat(40));
+    assert_eq!(misspellings(&d,&Default::default()).len(),40);
+    for typo in ["teh","tge"]{assert_eq!(guesses(typo).first().map(String::as_str),Some("the"));}
+    assert!(misspellings(&d,&BTreeSet::from(["zzqxyyz".into()])).is_empty());
+    for (name,body) in LAYOUTS{
+        assert!(formats::markdown(&format!("# {name}\n\n{body}")).text().contains(name));
     }
 }
