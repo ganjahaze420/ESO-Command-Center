@@ -548,6 +548,13 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                 st.command = m.command();
                 return ignored;
             }
+            Event::Mouse(ME::ButtonPressed(mouse::Button::Right)) if !self.preview => {
+                let Some(p)=c.position_in(b) else{return ignored};
+                let (i,_)=st.hit(p.x,p.y+st.scroll);
+                st.focus=true;
+                st.drag=false;
+                Context(i)
+            }
             Event::Mouse(ME::ButtonPressed(mouse::Button::Left)) => {
                 st.preferred_x = None;
                 st.drag_span = None;
@@ -624,6 +631,10 @@ impl Widget<Msg, Theme, Renderer> for Paper<'_> {
                     st.preferred_x = None
                 }
                 let shift = modifiers.shift();
+                if shift && key.as_ref()==Key::Named(Named::F10) && !self.preview {
+                    shell.publish(Context(f.range().start));
+                    return captured;
+                }
                 let jump = modifiers.command();
                 let i = f.cursor;
                 if let Key::Character(k) = key.as_ref() {

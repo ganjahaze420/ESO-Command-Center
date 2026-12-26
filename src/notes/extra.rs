@@ -568,6 +568,7 @@ impl Editor {
                     self.f.go(i, false);
                     self.f.go(end, true);
                     self.f.insert(&w);
+                    self.refocus+=1;
                 }
             }
             Bind(i, x) => {
@@ -676,7 +677,8 @@ fn dictionary() -> &'static std::collections::HashSet<&'static str> {
         std::sync::OnceLock::new();
     WORDS.get_or_init(|| include_str!("../../assets/english.txt").lines().collect())
 }
-fn guesses(word: &str) -> Vec<String> {
+pub(super) fn guesses(word: &str) -> Vec<String> {
+    if !word.is_ascii() || word.len()>40{return vec![];}
     let mut out = vec![];
     let mut add = |s: String| {
         if dictionary().contains(s.as_str()) && !out.contains(&s) {
@@ -700,7 +702,7 @@ fn guesses(word: &str) -> Vec<String> {
         }
     }
     // Rank common corrections ahead of obscure one-edit dictionary matches.
-    let common=["the","and","that","with","this","from","have","were","your","there","their","they","which","when","what","where","then","because","receive","friend","word","build","shield","weapon","armor","companion","quest","level","damage"];
+    let common=["the","and","that","with","this","from","have","were","your","there","their","they","which","when","what","where","then","because","receive","spelling","friend","word","build","shield","weapon","armor","companion","quest","level","damage"];
     out.sort_by_key(|x| (common.iter().position(|w|*w==x.as_str()).unwrap_or(100),x.len().abs_diff(word.len())));
     out.truncate(4);
     out
@@ -718,14 +720,15 @@ pub(super) fn misspellings(doc: &Doc, custom: &BTreeSet<String>) -> Vec<(Range<u
             continue;
         }
         let w = word.to_ascii_lowercase();
-        if custom.contains(&w) || dictionary().contains(w.as_str()) {
+        if custom.contains(&w) || dictionary().contains(w.as_str()) ||
+            matches!(w.as_str(),"tamriel"|"eso"|"bastian"|"mirri"|"azandar"|"tanlorin"|"zerith"|"weyrest"|"elsweyr"|"argonian"|"dragonknight"|"nightblade"|"undaunted"|"khajiit"|"dunmer"|"telvanni") {
             continue;
         }
         while offset < byte && i < doc.len() {
             offset += doc.0[i].s.len();
             i += 1;
         }
-        if offset != byte || i + word.len() > doc.len() || !doc.0[i].style.link.is_empty() {
+        if offset != byte || i + word.len() > doc.len() || !doc.0[i].style.link.is_empty() || doc.0[i].style.font==2 {
             continue;
         }
         results.push((i..i + word.len(), word.into()));
@@ -1139,8 +1142,8 @@ fn command_label() -> &'static str {
 
 #[test]
 fn whole_note_spelling_and_ranking(){
-    let d=Doc::plain(&"zzqxyyz ".repeat(40));
-    assert_eq!(misspellings(&d,&Default::default()).len(),40);
+    let d=Doc::plain(&"zzqxyyz ".repeat(50));
+    assert_eq!(misspellings(&d,&Default::default()).len(),50);
     for typo in ["teh","tge"]{assert_eq!(guesses(typo).first().map(String::as_str),Some("the"));}
     assert!(misspellings(&d,&BTreeSet::from(["zzqxyyz".into()])).is_empty());
     for (name,body) in LAYOUTS{

@@ -1,4 +1,4 @@
-ESO Command Center 1.0.0-beta.12 · Open beta
+ESO Command Center 1.0.0-beta.13 · Open beta
 
 Getting started
 
@@ -112,3 +112,15 @@ difference, not a score. Repeating clears results, notes and attachments
 from the new draft. The original stays saved.
 
 Keep your previous backup. Older versions may reject new checklist fields.
+
+Beta 13
+
+Check an activity for a tick, finish the routine for a bell or uncheck
+for a descending pluck. Task sound and volume preferences apply.
+Use Edit to change a routine. Manage companions controls the dashboard
+selection, personal unlock status, automatic collapse and manual reset.
+
+Notes > Properties holds category, folder and tags. View controls compact
+layout, sidebar width and windowed or full-screen writing. Use Tools for
+live spelling and review, or right-click a word or press Shift+F10.
+Insert includes templates, links, tables, images, dates and times.

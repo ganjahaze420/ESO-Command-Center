@@ -281,6 +281,11 @@ impl App {
             self.store
                 .write_workspace(&mut self.reference, next, changed)?;
             if changed {
+                if fired[0] {
+                    if let Some((_,original,draft))=&mut self.routines.draft {
+                        for step in original.activities.iter_mut().chain(draft.activities.iter_mut()) {step.done=false;}
+                    }
+                }
                 // Apply cycle resets to both versions so a reset alone is not a user edit.
                 for d in [&mut self.tasks.draft, &mut self.tasks.original]
                     .into_iter()

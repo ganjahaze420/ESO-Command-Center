@@ -1,3 +1,25 @@
+# ESO Command Center 1.0.0-beta.13 · Open beta
+
+**Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.13/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.13/docs/Beta-13-testing.md)
+
+Create a password-protected backup in Settings and close the previous version before upgrading. Keep your original backup and password until you have checked your data.
+
+## What's new
+
+- **Companion Dailies** shows checkboxes and progress in one or two columns. Use Edit to change a routine, then save or cancel. Manage companions controls visibility, unlocked status and automatic collapse. The optional Dashboard widget follows your selection.
+- A wooden tick marks each activity, a bell marks a completed routine and a descending pluck marks an uncheck. Task sound and volume settings apply.
+- **Notes** groups commands into menus. Properties holds tags, category and folder controls. View offers compact mode, sidebar widths, windowed Focus and full-screen writing.
+- **Tools → Spelling** reviews the entire note in pages. Right-click a word or press Shift+F10 for suggestions. Live spelling is optional and runs locally in US English.
+- **Insert → Templates** offers 12 built-in layouts including housing, gear collection, Tome progression and trial planning. Insert also offers date and time in the app time zone.
+
+## Upgrading
+
+Keep your Beta 12 backup. Existing activities are preserved. Open Edit → Add a suggestion to use the new ideas on existing cards. Unlocked initially uses quest completion or recorded rapport and can be changed under Manage companions. This setting is separate from keepsake status.
+
+- **Linux** — Extract the ZIP and install the DEB.
+- **Windows** — Extract both ZIP layers into a fresh folder and launch the EXE.
+- [Release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/63) · [Report feedback](https://github.com/ganjahaze420/ESO-Command-Center/issues). Keep personal files private.
+
 # ESO Command Center 1.0.0-beta.12 · Open beta
 
 **Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.12/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.12/docs/Beta-12-testing.md)

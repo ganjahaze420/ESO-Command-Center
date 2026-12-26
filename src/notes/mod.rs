@@ -68,6 +68,8 @@ pub(crate) enum Msg {
     Redo,
     Tools(u8),
     Menu(u8),
+    Context(usize),
+    CopySelection(bool),
     Zoom(i8),
     Field(u8, String),
     Select(usize),
@@ -389,6 +391,20 @@ impl Editor {
             self.menu=0;
         }
         match msg {
+            Context(i) if self.preview.is_none() && !self.focused()=>{
+                if !self.f.range().contains(&i){
+                    let range=self.f.doc.word_at(i);
+                    self.f.go(range.start,false);
+                    self.f.go(range.end,true);
+                }
+                self.rev+=1;
+                self.menu=9;
+            }
+            CopySelection(cut) if !self.f.range().is_empty()=>{
+                let copy=iced::clipboard::write(self.f.selected());
+                if cut && self.preview.is_none(){return copy.chain(self.update(Insert(String::new())));}
+                return copy;
+            }
             Menu(i) => {
                 self.menu=if self.menu==i {0} else {i};
                 if self.tool<=2 { self.tool=0; }
@@ -1057,7 +1073,6 @@ impl Editor {
                 },
                 ToggleSide
             ),
-            horizontal_space(),
             active("File",Menu(1),self.menu==1),
             active("Edit",Menu(2),self.menu==2),
             active("View",Menu(3),self.menu==3),
@@ -1065,7 +1080,6 @@ impl Editor {
             active("Format",Menu(5),self.menu==5),
             active("Tools",Menu(6),self.menu==6),
             active("Help",Menu(7),self.menu==7),
-            horizontal_space(),
             crate::keys::button(crate::typography::button_text("Save"))
                 .on_press(Save)
                 .padding([6, 18])
@@ -1160,8 +1174,24 @@ impl Editor {
             for item in menu {line=line.push(item);}
             top=top.push(line.wrap());
         }
+        if self.menu==9 {
+            let mut context=row![btn("Copy",CopySelection(false)),btn("Cut",CopySelection(true)),btn("Select all",All),btn("Close",Menu(9))].spacing(6);
+            let range=self.f.range();
+            if let Some(words)=self.extra.spelling().filter(|_|visual && range.len()<=40){
+                if let Some((_,word))=extra::misspellings(&self.f.doc,words).into_iter().find(|(r,_)|*r==range){
+                    for mut guess in extra::guesses(&word.to_ascii_lowercase()){
+                        if word.chars().all(|c|c.is_uppercase()){guess.make_ascii_uppercase();}
+                        else if word.starts_with(char::is_uppercase){guess[..1].make_ascii_uppercase();}
+                        context=context.push(crate::keys::button(crate::typography::button_text(guess.clone()))
+                            .on_press(Extra(extra::Action::Correct(range.start,range.end,guess))));
+                    }
+                    context=context.push(btn("Add to dictionary",Extra(extra::Action::AddWord(word))));
+                }
+            }
+            top=top.push(context.wrap());
+        }
         if self.menu==7 {
-            top=top.push(text("Select text to style it. Format includes lists, spacing and colors. Use Properties to move or tag a note. Click the active menu again to close it.").size(14));
+            top=top.push(text("Right-click a word or use Shift+F10 for corrections. Select text to style it. Format includes lists, spacing and colors. Use Properties to move or tag a note. Click the active menu again to close it.").size(14));
         }
         if self.menu==5 && !visual {top=top.push(text("Apply or discard the Markdown draft to use visual formatting."));}
         if self.extra.tabs.len() > 1 {
