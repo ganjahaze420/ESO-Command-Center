@@ -84,6 +84,7 @@ fn tauri_archive_migration() {
             tasks: vec![Entry {
                 title: "Keep".into(),
                 done: false,
+            ..Entry::default()
             }],
         };
         planner.save(&dir.0.join(PLAN)).unwrap();
@@ -119,6 +120,7 @@ fn zip_move_and_undo_after_save() {
         tasks: vec![Entry {
             title: "Check".into(),
             done: true,
+            ..Entry::default()
         }],
     };
     export(&src.0, &p, v, Some(&checklist)).unwrap();
@@ -439,6 +441,7 @@ fn stale_checklist_preserves_the_first_writer() {
     first.tasks.push(Entry {
         title: "First".into(),
         done: false,
+            ..Entry::default()
     });
     first.save_checked(&p, &old).unwrap();
     assert!(old.save_checked(&p, &old).is_err());
@@ -505,6 +508,7 @@ fn protected_round_trip_and_rejections() {
         tasks: vec![Entry {
             title: "personal entry".into(),
             done: false,
+            ..Entry::default()
         }],
     };
     export_full(

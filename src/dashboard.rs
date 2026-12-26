@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-pub const WIDGETS: [(&str, &str, u64); 15] = [
+pub const WIDGETS: [(&str, &str, u64); 16] = [
     ("daily_reset", "Daily reset", 2),
     ("weekly_reset", "Weekly reset", 2),
     ("daily_summary", "Daily completion", 1),
@@ -12,6 +12,7 @@ pub const WIDGETS: [(&str, &str, u64); 15] = [
     ("checklist", "Daily checklist", 3),
     ("roster", "Roster", 2),
     ("character", "Character overview", 2),
+    ("companion_daily","Companion Dailies",2),
     ("personal", "Personal checklist", 2),
     ("economy", "Economy", 2),
     ("gold_goal", "Gold goal", 2),
@@ -36,7 +37,7 @@ fn prototype_key(key: &str) -> Option<&'static str> {
 }
 pub fn section_hidden(settings:&Value,key:&str)->bool {
     let section=match key {
-        "daily_reset"|"daily_summary"|"pinned_daily"|"checklist"=>"daily",
+        "companion_daily"|"daily_reset"|"daily_summary"|"pinned_daily"|"checklist"=>"daily",
         "weekly_reset"|"weekly_summary"|"pinned_weekly"=>"weekly",
         "goal_summary"|"pinned_goals"=>"goals",
         "research"=>"crafting",
@@ -52,6 +53,7 @@ pub fn visible(settings: &Value, key: &str) -> bool {
         return value;
     }
 
+    if key=="companion_daily" {return false;}
     let legacy = match key {
         "daily_summary" | "weekly_summary" | "goal_summary" => "summary",
         "daily_reset" | "weekly_reset" => "resets",

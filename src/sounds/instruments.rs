@@ -131,6 +131,13 @@ impl Mix {
 pub(super) fn render(cue: Cue) -> Vec<i16> {
     use Cue::*;
     match cue {
+        Reminder => {
+            let mut m = Mix::new(1050);
+            m.bell(0, 523.25, 0.8);
+            m.bell(300, 659.25, 0.8);
+            m.room();
+            m.finish(0.15)
+        }
         Task => {
             let mut m = Mix::new(865);
             m.bell(0, 783.99, 1.);

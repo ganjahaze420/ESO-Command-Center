@@ -26,5 +26,6 @@ pub(crate) fn validate(v: &Value) -> Result<()> {
     }
 
     crate::cycles::schedule(&v["settings"])?;
+    crate::routines::board(v)?;
     crate::notes::validate_backup(v)
 }

@@ -354,7 +354,7 @@ fn attributes(b: &Value) -> Vec<(String, String, Color)> {
         ("weaponTrait", "Weapon trait"),
         ("weaponQuality", "Weapon quality"),
     ] {
-        let v = val(b, k);
+        let v = if k == "weaponTrait" { trait_label(val(b,k)) } else { val(b,k) };
         fields.push((
             t.to_owned(),
             show(v).to_owned(),
@@ -368,7 +368,7 @@ fn attributes(b: &Value) -> Vec<(String, String, Color)> {
     for (i, slot) in SLOTS.iter().enumerate() {
         let v = &b["armor"][i];
         let q = val(v, "quality");
-        let line = [val(v, "weight"), val(v, "trait"), q]
+        let line = [val(v, "weight"), trait_label(val(v, "trait")), q]
             .into_iter()
             .filter(|t| !t.is_empty())
             .collect::<Vec<_>>()
@@ -401,7 +401,7 @@ fn attributes(b: &Value) -> Vec<(String, String, Color)> {
     ] {
         fields.push((
             l.into(),
-            show(val(b, k)).into(),
+            show(if k == "weapon2Trait" { trait_label(val(b,k)) } else { val(b,k) }).into(),
             tone(val(b, "weapon2Quality")),
         ));
     }
@@ -434,6 +434,10 @@ fn build_overview<'a>(b: &Value, width: f32) -> El<'a> {
     let other = section("Weapon & jewelry", &[2, 3, 4, 25, 26, 27, 12, 13, 14]);
     let skills = section("Skills", &[15, 16, 17, 18, 19, 20]);
     let mut layout = column![horizontal_rule(1)].spacing(12);
+    let summary = trait_summary(b);
+    if !summary.is_empty() {
+        layout = layout.push(crate::typography::label(format!("Traits   ·   {summary}")));
+    }
     if width >= 1140. {
         layout = layout.push(row![armor, other, skills].spacing(18));
     } else {

@@ -1,6 +1,7 @@
 use serde_json::Value;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
+    Reminder,
     Step,
     Task,
     Goal,
@@ -21,7 +22,7 @@ pub fn volume(settings: &Value) -> u8 {
 }
 pub fn channel(cue: Cue) -> usize {
     match cue {
-        Task | Step | Undo => 0,
+        Reminder | Task | Step | Undo => 0,
         Goal => 1,
         Achievement => 2,
         Income | Expense | Reconcile | Transfer => 3,

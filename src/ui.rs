@@ -11,6 +11,7 @@ mod player_view;
 mod preferences;
 mod privacy_view;
 mod task_view;
+mod productivity;
 use super::*;
 use iced::{
     widget::{
@@ -818,6 +819,9 @@ impl App {
                 widgets.push(("gold_goal", self.goal_widget()));
             }
         }
+        if self.store.native && dash::visible(settings,"companion_daily") {
+            widgets.push(("companion_daily",self.routine_panel(true)));
+        }
         widgets.push(("checklist", card(tasks)));
         widgets.push(("roster", card(roster)));
 
@@ -826,7 +830,7 @@ impl App {
             card(
                 column![
                     crate::typography::label("My checklist").size(crate::typography::px(21)),
-                    crate::typography::label(format!("{n} open tasks"))
+                    crate::typography::label(format!("{n} open tasks  ·  {} overdue", self.overdue_count()))
                         .size(crate::typography::px(15))
                         .style(crate::appearance::paint(MUTED)),
                     self.dashboard_link(1, "Open checklist")
@@ -1044,7 +1048,7 @@ impl App {
                         .on_press(Msg::Remove(Some(i))),
                 )
             };
-            list = list.push(card(line))
+            list = list.push(card(self.personal_details(i, t, line.into())))
         }
         list.push(crate::typography::label("These tasks stay here until you remove them. Daily and weekly resets do not apply.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED))).into()
     }

@@ -76,6 +76,7 @@ pub fn reset(v: &mut Value, kind: &str) {
     if !KINDS.contains(&kind) {
         return;
     }
+    if kind=="daily" {crate::routines::reset(v);}
     if let Some(items) = v["items"].as_array_mut() {
         for t in items.iter_mut().filter(|t| t["type"] == kind) {
             clear(t)

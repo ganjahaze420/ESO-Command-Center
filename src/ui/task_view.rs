@@ -414,7 +414,11 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                             .any(|p| s(p, "title").to_lowercase().contains(&q)))
             })
             .collect::<Vec<_>>();
+        if self.page==2 && self.routines.open { return self.routine_panel(false); }
         let mut tools = Row::new().align_y(Alignment::Center).spacing(10);
+        if self.page==2 {
+            tools=tools.push(card_action("Companion Dailies",Msg::Routine(crate::routines::Action::Show(true))));
+        }
         if goal {
             tools = tools
                 .push(if st.archive {

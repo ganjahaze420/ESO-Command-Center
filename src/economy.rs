@@ -9,18 +9,17 @@ use chrono_tz::Tz;
 use iced::{widget::scrollable, window, Task};
 use serde_json::{json, Value};
 
-pub const CATEGORIES: [&str; 13] = [
+pub const CATEGORIES: [&str; 12] = [
     "Guild Trader Sales",
     "Loot & Rewards",
-    "Writs & Quests",
-    "Crafting & Refining",
     "Purchases",
     "Listing Fees",
     "Crafting Materials",
     "Repairs",
     "Upgrades",
     "Housing & Furnishings",
-    "Services & Travel",
+    "Outfit Station",
+    "Wayshrine Travel",
     "Transfers",
     "Other",
 ];
@@ -230,12 +229,32 @@ pub fn route(t: &Value) -> String {
     }
     .into()
 }
+/// Use the filtered ledger, including actual repairs paid during reconciliation.
+pub fn spending(report: &Report<'_>) -> (i128, Vec<(String, i128)>) {
+    let mut totals = std::collections::BTreeMap::new();
+    let mut total = 0;
+    for (_, t, _) in &report.list {
+        if t["kind"] != "expense" || (t["reconciliation"] == true
+            && t["paidRepair"] != true && t["description"] != "Repairs already paid") {
+            continue;
+        }
+        let amount = i128::from(num(&t["amount"]));
+        if amount > 0 {
+            *totals.entry(category(t).to_owned()).or_insert(0) += amount;
+            total += amount;
+        }
+    }
+    let mut entries: Vec<_> = totals.into_iter().collect();
+    entries.sort_by_key(|row| std::cmp::Reverse(row.1));
+    (total, entries)
+}
+
 pub fn category(t: &Value) -> &str {
     let s = val(t, "category");
-    if s.is_empty() {
-        "Other"
-    } else {
-        s
+    match s.trim() {
+        "" => "Uncategorized",
+        "Services & Travel" => "Outfit Station",
+        label => label,
     }
 }
 pub fn kind(t: &Value) -> &'static str {
@@ -350,6 +369,7 @@ impl Form {
                 entry.fields["category"] = json!(category);
                 entry.fields["description"] = json!(description);
                 entry.fields["reconciliation"] = json!(true);
+                entry.fields["paidRepair"] = json!(category == "Repairs");
                 next = entry.change(&next)?;
             }
             if balances(&next).carried != Some(whole(val(f, "amount"))? as i128) {
@@ -423,6 +443,9 @@ impl Form {
         t["fromAccount"] = json!(if from_bank { "bank" } else { "carried" });
         t["toAccount"] = json!(if from_bank { "carried" } else { "bank" });
         t["description"] = json!(val(f, "description").trim());
+        if f["paidRepair"] == true || (t["reconciliation"] == true && t["description"] == "Repairs already paid") {
+            t["paidRepair"] = json!(true);
+        }
         t["category"] = json!(category(f));
         if let Some(i) = self.index {
             items[i] = t
@@ -825,6 +848,26 @@ mod tests {
         assert_eq!(balances(&a.reference.data).carried, Some(53001));
         assert_eq!(a.reference.data["transactions"][0]["amount"], 1001);
         fs::remove_dir_all(dir).unwrap()
+    }
+    #[test]
+    fn spending_history() {
+        let mut v = json!({"transactions":[
+            {"kind":"expense","category":"Services & Travel","amount":60},
+            {"kind":"expense","category":"Crafting & Refining","amount":20},
+            {"kind":"expense","amount":5},
+            {"kind":"expense","amount":15,"category":"Repairs","description":"Repairs already paid","reconciliation":true},
+            {"kind":"expense","amount":111,"reconciliation":true},
+            {"kind":"transfer","amount":456},{"kind":"income","amount":200}]});
+        let mut st = State::default();
+        let day = Utc::now().date_naive();
+        let (total, parts) = spending(&st.report(&v, day).unwrap());
+        assert_eq!(total, 100);
+        assert_eq!(parts[0], ("Outfit Station".into(),60));
+        assert_eq!(parts[3], ("Uncategorized".into(),5));
+        st.filter = json!({"category":"Outfit Station"});
+        assert_eq!(spending(&st.report(&v, day).unwrap()).0,60);
+        v["transactions"][0]["category"] = json!("Wayshrine Travel");
+        assert_eq!(spending(&st.report(&v, day).unwrap()).0,0);
     }
     #[test]
     fn filters_and_dates() {
