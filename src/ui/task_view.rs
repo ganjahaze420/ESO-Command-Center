@@ -603,7 +603,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         let done = self.pinned_done[slot];
         let mut group = column![
             row![
-                crate::typography::label(title).width(Fill).style(crate::appearance::paint(SAGE)),
+                widget_heading(title).width(Fill),
                 self.dashboard_link(page, "View all")
             ].spacing(6).align_y(Alignment::Center),
             row![
@@ -639,8 +639,16 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                     let activity=&c.activities[j];
                     if activity.done!=done {continue}
                     if first {
-                        let name=routines::profile(v,i).map(|(_,p)|s(p,"name")).filter(|x|!x.is_empty()).unwrap_or(routines::ROSTER[i].1);
-                        group=group.push(crate::typography::label(name.to_owned()).style(crate::appearance::paint(GOLD)));
+                        let profile = routines::profile(v, i).map(|(_, p)| p);
+                        let name = profile.map(|p| s(p, "name")).filter(|x| !x.is_empty())
+                            .unwrap_or(routines::ROSTER[i].1);
+                        let mut identity = row![].align_y(Alignment::Center).spacing(8);
+                        if let Some(p) = profile {
+                            let photo = self.companions.photos.get(s(p, "id"));
+                            identity = identity.push(super::companion_view::face(p, photo, 36.));
+                        }
+                        group = group.push(identity.push(crate::typography::label(name.to_owned())
+                            .font(crate::typography::BUTTON).style(appearance::paint(GOLD))));
                         first=false;
                     }
                     group=group.push(row![

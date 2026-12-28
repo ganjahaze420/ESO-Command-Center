@@ -201,7 +201,7 @@ impl App {
         let b = balances(&self.reference.data);
         card(
             column![
-                label("ECONOMY"),
+                widget_heading("Economy"),
                 crate::typography::label(display(b.total()))
                     .size(crate::typography::px(24))
                     .style(crate::appearance::paint(GOLD)),
@@ -215,7 +215,7 @@ impl App {
     }
     pub(super) fn goal_widget(&self) -> El<'_> {
         let d = &self.reference.data;
-        let mut v = column![label("GOLD GOAL")].spacing(9);
+        let mut v = column![widget_heading("Gold goal")].spacing(9);
         if let Some(t) = self.reference.rows("items").iter().find(|t| {
             tasks::economy(t)
                 && !tasks::completed(d, t)

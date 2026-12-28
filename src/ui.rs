@@ -7,6 +7,7 @@ mod economy_view;
 mod journal_view;
 mod maintenance_view;
 mod navigation;
+mod reset_gauge;
 mod player_view;
 mod preferences;
 mod privacy_view;
@@ -777,13 +778,6 @@ impl App {
 
         let timers = cycles::countdowns(settings, chrono::Utc::now());
 
-        let format_timer = |index: usize| match &timers {
-            Ok(times) if times[index] >= 0 => {
-                let n = times[index];
-                format!("{}d {:02}h {:02}m", n / 86400, n / 3600 % 24, n / 60 % 60)
-            }
-            _ => "Unavailable".to_owned(),
-        };
         let mut tasks = column![row![
             widget_heading("Daily checklist"),
             horizontal_space(),
@@ -837,27 +831,13 @@ impl App {
 
         let mut widgets: Vec<(&str, El<'_>)> = Vec::new();
 
-        for (key, title, index) in [
-            ("daily_reset", "DAILY RESET", 0),
-            ("weekly_reset", "WEEKLY RESET", 1),
-        ] {
-            widgets.push((
-                key,
-                card(
-                    column![
-                        label(title),
-                        crate::typography::label(format_timer(index)).size(crate::typography::px(24)),
-                        crate::typography::label(if settings["autoReset"] == false {
-                            "Automatic resets off"
-                        } else {
-                            "Automatic resets on"
-                        })
-                        .size(crate::typography::px(13))
-                        .style(crate::appearance::paint(MUTED))
-                    ]
-                    .spacing(8),
-                ),
-            ));
+        for (key, index) in [("daily_reset", 0), ("weekly_reset", 1)] {
+            if dash::visible(settings, key) {
+                let seconds = timers.as_ref().map(|times| times[index]).unwrap_or(-1);
+                widgets.push((key, reset_gauge::widget(
+                    self.scheme(), index == 1, seconds, settings["autoReset"] != false,
+                )));
+            }
         }
 
         for (key, page) in [

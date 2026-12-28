@@ -145,10 +145,10 @@ impl App {
         if active.is_empty() && !self.dashboard_customizing {
             return None;
         }
-        let mut out = column![label(if keep {
-            "TRAIT RESEARCH"
+        let mut out = column![widget_heading(if keep {
+            "Trait research"
         } else {
-            "ACTIVE RESEARCH"
+            "Active research"
         })]
         .spacing(9);
         if active.is_empty() {
