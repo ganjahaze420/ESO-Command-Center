@@ -1,3 +1,26 @@
+# ESO Command Center 1.0.0-beta.14 · Open beta
+
+**Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.14/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.14/docs/Beta-14-testing.md)
+
+Create a password-protected backup in Settings and close the previous version before upgrading. Keep your original backup and password until you have checked your data.
+
+## What's new
+
+- Open **Player** for characters, builds and Player Tests. Open **Companion** for the roster, builds, routines and Companion Tests. Each dashboard has large buttons with icons and counts.
+- **Companion Dailies** also has a direct shortcut. Pin individual activities to the Dashboard and switch between Open and Completed. Daily resets keep the pins.
+- **Companion Tests** has its own history and search. Choose what to measure, rate behavior and reactions from menus, and write encounter notes in a larger editor. Extra conditions and custom gear expand on demand.
+- **Economy** shows filtered income, expenses and net profit under your balances. Switch the category chart between spending and income, or minimize it and choose Show to bring it back.
+- **My checklist** shows a count of overdue tasks. A subtle highlight pulses behind the count until you open the checklist.
+- Removed an unused system theme detector and its flagged D-Bus dependency. Your selected app theme still applies.
+
+## Upgrading
+
+Keep your previous backup. Older versions may be unable to load routines with pinned activities.
+
+- **Linux** — Extract the ZIP and install the DEB.
+- **Windows** — Extract both ZIP layers into a fresh folder and launch the EXE.
+- [Changes](https://github.com/ganjahaze420/ESO-Command-Center/pull/64) · [Report feedback](https://github.com/ganjahaze420/ESO-Command-Center/issues). Keep personal files private.
+
 # ESO Command Center 1.0.0-beta.13 · Open beta
 
 **Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.13/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.13/docs/Beta-13-testing.md)

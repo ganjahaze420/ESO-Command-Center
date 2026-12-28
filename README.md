@@ -1,14 +1,14 @@
 # ESO Command Center
 
-**Open beta · Beta 13 · Linux and Windows**
+**Open beta · Beta 14 · Linux and Windows**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
 ## Join the open beta
 
-Anyone can download and test Beta 13. No invitation or GitHub account is needed to download the app.
+Anyone can download and test Beta 14. No invitation or GitHub account is needed to download the app.
 
-**[Download Beta 13](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.13)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
+**[Download Beta 14](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.14)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
 
 **Platform support** — Starting with Beta 11, we build and test Linux AMD64 and Windows x64 only. Earlier macOS previews remain in the release history and will receive no further updates.
 
@@ -16,15 +16,16 @@ Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debi
 
 **Upgrading from an earlier beta?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. See the [storage and recovery guide](docs/Beta-10-testing.md).
 
-## New in Beta 13
+## New in Beta 14
 
-- **Companion Dailies** shows checkboxes and progress in one or two columns. Use Edit to change a routine, then save or cancel. Manage companions controls visibility, unlocked status and automatic collapse. The optional Dashboard widget follows your selection.
-- A wooden tick marks each activity, a bell marks a completed routine and a descending pluck marks an uncheck. Task sound and volume settings apply.
-- **Notes** groups commands into menus. Properties holds tags, category and folder controls. View offers compact mode, sidebar widths, windowed Focus and full-screen writing.
-- **Tools → Spelling** reviews the entire note in pages. Right-click a word or press Shift+F10 for suggestions. Live spelling is optional and runs locally in US English.
-- **Insert → Templates** offers 12 built-in layouts including housing, gear collection, Tome progression and trial planning. Insert also offers date and time in the app time zone.
+- Open **Player** for characters, builds and Player Tests. Open **Companion** for the roster, builds, routines and Companion Tests. Each dashboard has large buttons with icons and counts.
+- **Companion Dailies** also has a direct shortcut. Pin individual activities to the Dashboard and switch between Open and Completed. Daily resets keep the pins.
+- **Companion Tests** has its own history and search. Choose what to measure, rate behavior and reactions from menus, and write encounter notes in a larger editor. Extra conditions and custom gear expand on demand.
+- **Economy** shows filtered income, expenses and net profit under your balances. Switch the category chart between spending and income, or minimize it and choose Show to bring it back.
+- **My checklist** shows a count of overdue tasks. A subtle highlight pulses behind the count until you open the checklist.
+- Removed an unused system theme detector and its flagged D-Bus dependency. Your selected app theme still applies.
 
-[Beta 13 testing guide](docs/Beta-13-testing.md) · [Release tracker](https://github.com/ganjahaze420/ESO-Command-Center/issues/63)
+[Beta 14 testing guide](docs/Beta-14-testing.md) · [Changes](https://github.com/ganjahaze420/ESO-Command-Center/pull/64)
 
 ## What you can do
 

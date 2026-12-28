@@ -1,4 +1,4 @@
-ESO Command Center 1.0.0-beta.13 · Open beta
+ESO Command Center 1.0.0-beta.14 · Open beta
 
 Getting started
 
@@ -97,7 +97,7 @@ deletes the original files.
 
 Beta 12
 
-Dailies > Companion Dailies tracks editable routines separately. Resets
+Companion Dailies tracks editable routines separately. Resets
 clear checkmarks and keep activity names and notes. Add the optional
 Companion Dailies widget from Customize Dashboard.
 
@@ -124,3 +124,14 @@ Notes > Properties holds category, folder and tags. View controls compact
 layout, sidebar width and windowed or full-screen writing. Use Tools for
 live spelling and review, or right-click a word or press Shift+F10.
 Insert includes templates, links, tables, images, dates and times.
+
+Beta 14
+
+- Open Player for characters, builds and Player Tests. Open Companion for the roster, builds, routines and Companion Tests. Each dashboard has large buttons with icons and counts.
+- Companion Dailies also has a direct shortcut. Pin individual activities to the Dashboard and switch between Open and Completed. Daily resets keep the pins.
+- Companion Tests has its own history and search. Choose what to measure, rate behavior and reactions from menus, and write encounter notes in a larger editor. Extra conditions and custom gear expand on demand.
+- Economy shows filtered income, expenses and net profit under your balances. Switch the category chart between spending and income, or minimize it and choose Show to bring it back.
+- My checklist shows a count of overdue tasks. A subtle highlight pulses behind the count until you open the checklist.
+- Removed an unused system theme detector and its flagged D-Bus dependency. Your selected app theme still applies.
+
+Keep your previous backup. Older builds may reject pinned activities.
