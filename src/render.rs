@@ -25,7 +25,7 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..52 {
+        for page in 0..57 {
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41) {
                 continue;
             }
@@ -54,6 +54,11 @@ fn screens() {
                 49 => 14,
                 50 => 1,
                 51 => 11,
+                52 => 16,
+                53 => 17,
+                54 => 15,
+                55 => 0,
+                56 => 11,
                 _ => screen,
             };
             if screen == 15 {
@@ -145,6 +150,17 @@ fn screens() {
             }
             if screen==51 {
                 app.reference.data["transactions"]=serde_json::json!([{"kind":"expense","category":"Repairs","amount":20}]);
+            }
+            if screen==55 {
+                app.planner.tasks=vec![Entry{title:"Overdue".into(),due:"2000-01-01 00:00".into(),..Default::default()}];
+                assert_eq!(app.overdue_count(),1);
+                let mut cards=routines::board(&app.reference.data).unwrap();
+                cards[0].pins.insert(0);
+                app.reference.data["companionDailies"]=serde_json::json!(cards);
+            }
+            if screen==56 {
+                app.economy.chart_income=true;
+                app.reference.data["transactions"]=serde_json::json!([{"kind":"income","category":"Loot","amount":1200}]);
             }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),

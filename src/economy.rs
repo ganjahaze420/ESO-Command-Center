@@ -552,8 +552,8 @@ impl State {
             app.store.notice.clear()
         }
         match a {
-            ToggleChart=>self.chart_hidden=!self.chart_hidden,
-            ToggleDirection=>self.chart_income=!self.chart_income,
+            ToggleChart=>self.chart_hidden = !self.chart_hidden,
+            ToggleDirection=>self.chart_income = !self.chart_income,
             Start(mode) => {
                 if mode == "reconcile" && balances(d).carried.is_none() {
                     return Err("Set starting balances before reconciling carried gold.".into());

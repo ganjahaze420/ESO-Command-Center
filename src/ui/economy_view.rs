@@ -304,16 +304,6 @@ impl App {
                 )
                 .push(label("CURRENT BALANCES"))
                 .push(totals(b));
-        let result=st.report(d, chrono::Utc::now().with_timezone(&tz).date_naive());
-        if let Ok(report)=&result {
-            let r=report.sums;
-            body=body.push(row![
-                amount("INCOME",Some(r.income),GREEN),
-                amount("EXPENSES",Some(r.expense),RED),
-                amount("NET PROFIT",Some(r.net()),tint(r.net()))
-            ].spacing(12)).push(crate::typography::label(format!("{} · totals follow transaction filters",st.selection("period")))
-                .size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)));
-        }
             if f.review {
                 if f.mode == "reset" {
                     body=body.push(card(crate::typography::label(format!("This clears all {} transactions (including hidden entries), starting balances and trade history. Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
@@ -410,6 +400,16 @@ impl App {
                 .align_y(Alignment::Center),
             )
             .push(totals(b));
+        let result=st.report(d, chrono::Utc::now().with_timezone(&tz).date_naive());
+        if let Ok(report)=&result {
+            let r=report.sums;
+            body=body.push(row![
+                amount("INCOME",Some(r.income),GREEN),
+                amount("EXPENSES",Some(r.expense),RED),
+                amount("NET PROFIT",Some(r.net()),tint(r.net()))
+            ].spacing(12)).push(crate::typography::label(format!("{} · totals follow transaction filters",st.selection("period")))
+                .size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)));
+        }
         if b.carried.is_none() {
             body=body.push(crate::typography::label("Set your starting gold to see your carried and total balances. All existing transactions will be included.").style(crate::appearance::paint(GOLD)))
         }

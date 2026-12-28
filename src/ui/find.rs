@@ -81,7 +81,8 @@ impl App {
         for key in &recent {if let Some((_,v))=key.resolve(self){hits.push(hit(key.clone(),v))}}
     }
     self.finder.recent=recent;
-    for (p,(title,kind)) in PAGES.iter().copied().enumerate(){
+    for p in (0..PAGES.len()).filter(|&p|p!=13).chain(std::iter::once(13)){
+        let (title,kind)=PAGES[p];
         if p>=14 && !self.store.native {continue}
         if !self.finder.scope && title.to_lowercase().contains(&q) && (!q.is_empty() || !self.section_hidden(p)){
             hits.push(Hit{key:Key(p,String::new(),false),title:format!("Go to {title}"),setting:None});

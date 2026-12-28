@@ -145,9 +145,22 @@ impl App {
     }
 }
 
-fn nav(i: usize, active: bool, compact: bool, scheme: &appearance::Scheme) -> El<'static> {
+fn nav(i: usize, active: bool, compact: bool, scheme: &appearance::Scheme, overdue:usize) -> El<'static> {
     let tint = if active { scheme.accent } else { scheme.ink };
-    crate::keys::button(destination(i, PAGES[i].0, tint, compact))
+    let mut content=destination(i,PAGES[i].0,tint,compact);
+    if overdue>0 {
+        // Reuse the existing one-second UI tick. Only the badge background changes.
+        let bright = !active && chrono::Utc::now().timestamp().rem_euclid(4)<2;
+        let badge=container(crate::typography::label(overdue.to_string())
+            .size(crate::typography::px(15)).style(appearance::paint(iced::color!(0xff9d94))))
+            .padding([2,7]).style(move|theme|{
+                let mut color=appearance::palette(theme).foreground(iced::color!(0xff9d94));
+                color.a=if bright {0.23}else{0.07};
+                container::Style{background:Some(color.into()),border:Border{radius:12.into(),..Default::default()},..Default::default()}
+            });
+        content=row![content,horizontal_space(),badge].spacing(4).align_y(Alignment::Center).into();
+    }
+    crate::keys::button(content)
         .width(Fill)
         .padding([if compact { 4 } else { 10 }, 12])
         .on_press(Msg::Page(i))
@@ -309,7 +322,7 @@ impl App {
                 menu = menu.push(container(label(t)).padding([10, 14]))
             }
             let active=i==self.page || (i==16 && matches!(self.page,5|7|8)) || (i==17 && matches!(self.page,6|15));
-            menu = menu.push(nav(i, active, self.compact(), self.scheme()))
+            menu = menu.push(nav(i, active, self.compact(), self.scheme(),if i==1 {self.overdue_count()}else{0}))
         }
         let mut rail_body = column![
             row![
