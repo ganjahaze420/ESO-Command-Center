@@ -105,7 +105,7 @@ impl App {
             cycles::countdowns(settings,chrono::Utc::now()).map(|t|format!("Reset in {}h {:02}m",t[0]/3600,t[0]/60%60)).unwrap_or_else(|_|"Reset unavailable".to_string())
         };
         let mut out=column![
-            row![quiet("‹ Dailies",Show(false)),txt("Companion Dailies").size(22),horizontal_space(),
+            row![horizontal_space(),
                 card_action(if self.routines.manage{"Done"}else{"Manage companions"},send(Manage))].spacing(10).align_y(Alignment::Center),
             row![txt(summary),horizontal_space(),txt(reset).style(crate::appearance::paint(GOLD))].spacing(8).wrap(),
             progress_bar(0.0..=1.,pct).height(7)
@@ -160,7 +160,10 @@ impl App {
             let mut body=column![head,progress_bar(0.0..=1.,n as f32/z.max(1) as f32).height(5)].spacing(11);
             if c.expanded {
                 for (j,a) in c.activities.iter().enumerate(){
-                    body=body.push(crate::keys::checkbox(a.title.clone(),a.done).width(Fill).on_toggle(move |x|edit(Change::Done(j,x))));
+                    body=body.push(row![
+                        crate::keys::checkbox(a.title.clone(),a.done).width(Fill).on_toggle(move |x|edit(Change::Done(j,x))),
+                        quiet(if c.pins.contains(&j){"Unpin"}else{"Pin"},Edit(i,Change::Pin(j)))
+                    ].spacing(6).align_y(Alignment::Center));
                 }
                 if z==0{body=body.push(txt("Use Edit to add your first activity."));}
                 let mut bar=row![card_action("Edit",send(Begin(i)))].spacing(6).align_y(Alignment::Center);

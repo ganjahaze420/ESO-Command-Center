@@ -35,6 +35,38 @@ fn entry(label: &str, x: &str, cb: impl Fn(String) -> Action + 'static) -> El<'s
     .width(Fill)
     .into()
 }
+fn companion_group(name:&'static str)->&'static str {
+    match name {
+        "Damage / DPS"=>"Damage dealt by the companion",
+        "Healing"=>"Companion healing",
+        "Tank / Survivability"=>"Survival, taunt losses and emergency heals",
+        "Support / Utility"=>"Group buffs and enemy debuffs",
+        "Behavior / AI"=>"Positioning, targeting and skill use",
+        "Companion tactics"=>"Taunts, healing decisions, hazards and commands",
+        _=>name
+    }
+}
+fn companion_choice(d:&Value,k:&'static str,u:&'static str,l:&str)->Option<El<'static>> {
+    let choices:&[&str]=match k {
+        "fluidity"|"reliability"=>&["1","2","3","4","5","6","7","8","9","10"],
+        "tauntResponse"|"healResponse"|"commandResponse"=>&["Always","Usually","Sometimes","Never","Not tested"],
+        "hazardResponse"=>&["Moved clear","Moved too late","Stayed in danger","Mixed","No hazards"],
+        "ultimateUse"=>&["Automatic","On my command","Never used","Not unlocked"],
+        "positioning"=>&["Held position","Too close","Too far","Out of sight","Inconsistent"],
+        "abilityUsage"=>&["Consistent","Delayed","Missed key skills","Interrupted"],
+        "targeting"=>&["Stayed on target","Switched appropriately","Switched unexpectedly","Lost target"],
+        "movement"=>&["Followed well","Lagged behind","Got stuck","Moved too often"],
+        _=>return None,
+    };
+    let current=value(&d["measurements"][k]);
+    let mut list=vec!["—".to_string()];
+    list.extend(choices.iter().map(|s|s.to_string()));
+    if !current.is_empty() && !list.contains(&current){list.push(current.clone());}
+    let selected=if current.is_empty(){"—".to_owned()}else{current};
+    Some(column![cap(l),crate::keys::picker(list,Some(selected),move|x|
+        j(Measure(k,u,if x=="—"{String::new()}else{x}))).width(Fill).padding(10)]
+        .spacing(5).width(Fill).into())
+}
 fn form(d: &Value, g: &'static str, k: &'static str, l: &str) -> El<'static> {
     use crate::companions::{ONE_HAND, QUALITIES, TRAITS, WEAPONS};
     let opts: &[&str] = match k {
@@ -332,10 +364,8 @@ impl App {
         if !st.editing() && st.index.is_none() {
             let mut list = vec![];
             let q = st.query.trim().to_lowercase();
-            for c in [false, true] {
-                if st.filter == if c { "Player" } else { "Companion" } {
-                    continue;
-                }
+            let c=self.page==15;
+            {
                 for (i, t) in arr(data, key(c)).iter().enumerate() {
                     let name = who(data, t, c);
                     if !q.is_empty() && !name.to_lowercase().contains(&q) && !search(t, &q) {
@@ -349,11 +379,6 @@ impl App {
                     .cmp(s(a.2, "date"))
                     .then_with(|| s(b.2, "updatedAt").cmp(s(a.2, "updatedAt")))
             });
-            let filter = if st.filter.is_empty() {
-                "All tests"
-            } else {
-                &st.filter
-            };
             body = body
                 .push(
                     row![
@@ -363,8 +388,7 @@ impl App {
                             if list.len() == 1 { "" } else { "s" }
                         )),
                         horizontal_space(),
-                        btn("New player test", New(false)),
-                        btn("New companion test", New(true))
+                        btn(if c {"New companion test"}else{"New player test"}, New(c))
                     ]
                     .spacing(10)
                     .align_y(Alignment::Center),
@@ -373,11 +397,6 @@ impl App {
                     row![
                         text_input("Search tests, builds, measurements or notes…", &st.query)
                             .on_input(|x| j(Search(x)))
-                            .padding(10),
-                        crate::keys::picker(["All tests", "Player", "Companion"], Some(filter), |x| j(
-                            Filter(x.into())
-                        ))
-                        .width(162)
                         .padding(10)
                     ]
                     .spacing(12),
@@ -386,7 +405,7 @@ impl App {
                 body = body.push(card(
                     column![
                         sub("No matching tests"),
-                        crate::typography::label("Start a player or companion test, or change the search and filter.")
+                        crate::typography::label("Start a new test or change your search.")
                     ]
                     .spacing(10),
                 ))
@@ -425,18 +444,18 @@ impl App {
                     row![info, btn("View test", Open(c, i))]
                         .spacing(14)
                         .align_y(Alignment::Center),
-                ),8,&val(&t["id"]),c))
+                ),self.page,&val(&t["id"]),c))
             }
             return body.into();
         }
         let kind = if st.comp { "Companion" } else { "Player" };
         if st.editing() {
-            let steps = [
+            let steps = if st.comp {["Setup","Results","Encounter notes","Review"]}else{[
                 "Identification",
                 "Measurements",
                 "Conditions & files",
                 "Review",
-            ];
+            ]};
             body = body.push(
                 row![
                     sub(format!("{kind} test   /   {} of 4", st.step)),
@@ -537,15 +556,15 @@ impl App {
                 id=id.push(choose(data,d,"playerBuildId","Player build",arr(data,"playerBuilds"),"No linked player build")).push(crate::typography::label("Selecting a build captures its current gear and skills. Existing snapshots stay unchanged unless you change the selection.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)));
                 body = body.push(card(id));
                 let mut types = column![
-                    sub("Test types"),
+                    sub(if st.comp {"What did you observe?"}else{"Test types"}),
                     crate::typography::label("Select any combination, or leave blank for custom results and notes.")
                         .size(crate::typography::px(15))
                 ]
                 .spacing(10);
                 for &(t, _) in GROUPS {
-                    if t=="Encounter" || (!st.comp && t=="Behavior / AI"){continue}
+                    if t=="Encounter" || (!st.comp && matches!(t,"Behavior / AI"|"Companion tactics")){continue}
                     types = types.push(
-                        crate::keys::checkbox(t, arr(d, "testTypes").iter().any(|x| x == t))
+                        crate::keys::checkbox(if st.comp {companion_group(t)}else{t}, arr(d, "testTypes").iter().any(|x| x == t))
                             .on_toggle(move |x| j(Toggle(t, x))),
                     )
                 }
@@ -554,7 +573,7 @@ impl App {
             2 => {
                 body=body.push(crate::typography::label("Optional results · blank means unmeasured. Use seconds, M:SS or H:MM:SS for times."));
                 for &(t, fields) in GROUPS.iter().rev() {
-                    if !st.comp && t=="Behavior / AI" {continue}
+                    if !st.comp && matches!(t,"Behavior / AI"|"Companion tactics") {continue}
                     if t!="Encounter" && !arr(d, "testTypes").iter().any(|x| x == t)
                         && !fields
                             .iter()
@@ -569,12 +588,18 @@ impl App {
                         } else {
                             format!("{l}  ·  {u}")
                         };
+                        if st.comp {
+                            if let Some(choice)=companion_choice(d,k,u,&label){inputs.push(choice);continue}
+                        }
                         inputs.push(entry(&label, &value(&d["measurements"][k]), move |x| {
                             Measure(k, u, x)
                         }))
                     }
-                    body = body.push(card(column![sub(t), columns(inputs, wide)].spacing(12)))
+                    body = body.push(card(column![sub(if st.comp {companion_group(t)}else{t}), columns(inputs, wide)].spacing(12)))
                 }
+                if st.comp && arr(d,"customMeasurements").is_empty() && !st.expanded.contains(&"customMetrics"){
+                    body=body.push(link("Add custom measurements",Expand("customMetrics")));
+                }else{
                 let mut custom = column![row![
                     sub("Custom measurements"),
                     horizontal_space(),
@@ -596,8 +621,22 @@ impl App {
                     )
                 }
                 body = body.push(card(custom))
+                }
             }
             3 => {
+                if st.comp {
+                    body=body.push(card(column![
+                        sub("Encounter notes"),
+                        text_editor(&st.body).on_action(|x|j(Notes(x))).height(310).padding(14),
+                        entry("Tags  ·  separate with commas",&arr(d,"tags").iter().map(val).collect::<Vec<_>>().join(","),|x|Set("","tags",x))
+                    ].spacing(10)));
+                    let more=st.expanded.contains(&"encounterExtras");
+                    body=body.push(card(column![sub("Encounter"),
+                        columns(vec![form(d,"conditions","activity","Activity"),form(d,"conditions","difficulty","Difficulty"),
+                            form(d,"conditions","assistance","Who participated?"),form(d,"conditions","location","Zone or instance")],wide),
+                        link(if more {"Hide extra conditions and gear"}else{"More conditions and custom gear"},Expand("encounterExtras"))
+                    ].spacing(12)));
+                }
                 for (k, l, fields) in [
                     ("conditions", "Test conditions", CONDITIONS),
                     (
@@ -606,6 +645,7 @@ impl App {
                         CONFIG,
                     ),
                 ] {
+                    if st.comp && !st.expanded.contains(&"encounterExtras"){continue}
                     if k != "conditions" && !st.comp {
                         continue;
                     }
@@ -615,6 +655,7 @@ impl App {
                             columns(
                                 fields
                                     .iter()
+                                    .filter(|&&(a,_)| !st.comp || k!="conditions" || !matches!(a,"activity"|"difficulty"|"assistance"|"location"))
                                     .filter(|&&(a, _)| (!a.starts_with("weapon2")
                                         || crate::companions::ONE_HAND
                                             .contains(&s(&d[k], "weaponType")))
@@ -627,7 +668,7 @@ impl App {
                         .spacing(14),
                     ))
                 }
-                body = body.push(card(
+                if !st.comp {body = body.push(card(
                     column![
                         sub("Notes and observations"),
                         text_editor(&st.body)
@@ -641,7 +682,7 @@ impl App {
                         )
                     ]
                     .spacing(10),
-                ))
+                ))}
             }
             _ => {
                 let mut intro = column![

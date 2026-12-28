@@ -58,7 +58,7 @@ fn hit(k:Key,v:&Value)->Hit{
  let (title,detail)=describe(v);
  let mut name:String=title.chars().take(90).collect();
  if matches!(k.0,2..=5|9..=11) && !k.1.is_empty(){name.insert_str(0,"Edit  ·  ")}
- if k.0==8 { name.push_str(if k.2{" (companion)"}else{" (player)"}) }
+ if matches!(k.0,8|15) { name.push_str(if k.2{" (companion)"}else{" (player)"}) }
  if !detail.is_empty(){name.push_str("   ·   ");name.extend(detail.chars().take(65))}
  Hit{key:k,title:name,setting:None}
 }
@@ -81,7 +81,9 @@ impl App {
         for key in &recent {if let Some((_,v))=key.resolve(self){hits.push(hit(key.clone(),v))}}
     }
     self.finder.recent=recent;
-    for (p,(title,kind)) in PAGES.iter().copied().enumerate(){
+    for p in (0..PAGES.len()).filter(|&p|p!=13).chain(std::iter::once(13)){
+        let (title,kind)=PAGES[p];
+        if p>=14 && !self.store.native {continue}
         if !self.finder.scope && title.to_lowercase().contains(&q) && (!q.is_empty() || !self.section_hidden(p)){
             hits.push(Hit{key:Key(p,String::new(),false),title:format!("Go to {title}"),setting:None});
         }
@@ -92,7 +94,7 @@ impl App {
                 }
             }
         }
-        if self.finder.scope || q.is_empty() || p==0 || p==13 {continue}
+        if self.finder.scope || q.is_empty() || p==0 || p>=13 && p!=15 {continue}
         if p==1{
             for item in &self.planner.tasks{if item.title.to_lowercase().contains(&q)
                 || item.notes.to_lowercase().contains(&q)
@@ -102,8 +104,8 @@ impl App {
             continue
         }
         if !self.store.native {continue}
-        for other in [false,true]{
-            if other && p!=8 {continue}
+        {
+            let other=p==15;
             let key=Key(p,String::new(),other);
             for v in self.reference.rows(key.collection()){
                 if (2..=4).contains(&p) && v["type"]!=kind {continue}
@@ -120,7 +122,7 @@ impl App {
     let k=match m{
         Msg::Player(player::Action::View(id)|player::Action::Edit(id))=>Key(7,id.clone(),false),
         Msg::Companion(companions::Action::Open(i))=>at(6,false,*i),
-        Msg::Journal(journal::Action::Open(c,i))=>at(8,*c,*i),
+        Msg::Journal(journal::Action::Open(c,i))=>at(if *c {15}else{8},*c,*i),
         Msg::Notes(notes::Msg::Select(i))=>at(12,false,*i),
         Msg::Edit(Some(id))=>Key(5,id.clone(),false),
         Msg::Tracker(tasks::Action::Edit(Some(id)))=>Key(self.page,id.clone(),false),
@@ -149,7 +151,7 @@ impl App {
             list
         }
         7=>vec![("View build",Msg::Player(player::Action::View(id.clone()))),("Edit build",Msg::Player(player::Action::Edit(id)))],
-        8=>vec![("Open test",Msg::Journal(journal::Action::Open(k.2,i)))],
+        8|15=>vec![("Open test",Msg::Journal(journal::Action::Open(k.2,i)))],
         9=>vec![("Edit research",Msg::Craft(crafting::Action::Edit(Some(i))))],
         10=>vec![("Edit achievement",Msg::Achievement(achievements::Action::Edit(Some(i))))],
         11=>vec![("Edit entry",Msg::Economy(economy::Action::Edit(i)))],

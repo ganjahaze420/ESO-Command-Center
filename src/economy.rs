@@ -162,6 +162,7 @@ pub fn balances(data: &Value) -> Balance {
 }
 #[derive(Debug, Clone)]
 pub enum Action {
+    ToggleChart, ToggleDirection,
     Start(&'static str),
     Edit(usize),
     Delete(usize),
@@ -178,6 +179,8 @@ pub enum Action {
 use Action::*;
 #[derive(Default)]
 pub struct State {
+    pub chart_hidden: bool,
+    pub chart_income: bool,
     pub filter: Value,
     pub limit: usize,
     pub form: Option<Form>,
@@ -230,12 +233,13 @@ pub fn route(t: &Value) -> String {
     .into()
 }
 /// Use the filtered ledger, including actual repairs paid during reconciliation.
-pub fn spending(report: &Report<'_>) -> (i128, Vec<(String, i128)>) {
+pub fn by_category(report: &Report<'_>, income:bool) -> (i128, Vec<(String, i128)>) {
     let mut totals = std::collections::BTreeMap::new();
     let mut total = 0;
     for (_, t, _) in &report.list {
-        if t["kind"] != "expense" || (t["reconciliation"] == true
-            && t["paidRepair"] != true && t["description"] != "Repairs already paid") {
+        let kind=if income {"income"}else{"expense"};
+        let repair=!income && (t["paidRepair"]==true || t["description"]=="Repairs already paid");
+        if t["kind"] != kind || (t["reconciliation"] == true && !repair) {
             continue;
         }
         let amount = i128::from(num(&t["amount"]));
@@ -548,6 +552,8 @@ impl State {
             app.store.notice.clear()
         }
         match a {
+            ToggleChart=>self.chart_hidden = !self.chart_hidden,
+            ToggleDirection=>self.chart_income = !self.chart_income,
             Start(mode) => {
                 if mode == "reconcile" && balances(d).carried.is_none() {
                     return Err("Set starting balances before reconciling carried gold.".into());
@@ -860,14 +866,15 @@ mod tests {
             {"kind":"transfer","amount":456},{"kind":"income","amount":200}]});
         let mut st = State::default();
         let day = Utc::now().date_naive();
-        let (total, parts) = spending(&st.report(&v, day).unwrap());
+        let (total, parts) = by_category(&st.report(&v, day).unwrap(),false);
         assert_eq!(total, 100);
+        assert_eq!(by_category(&st.report(&v, day).unwrap(),true).0,200);
         assert_eq!(parts[0], ("Outfit Station".into(),60));
         assert_eq!(parts[3], ("Uncategorized".into(),5));
         st.filter = json!({"category":"Outfit Station"});
-        assert_eq!(spending(&st.report(&v, day).unwrap()).0,60);
+        assert_eq!(by_category(&st.report(&v, day).unwrap(),false).0,60);
         v["transactions"][0]["category"] = json!("Wayshrine Travel");
-        assert_eq!(spending(&st.report(&v, day).unwrap()).0,0);
+        assert_eq!(by_category(&st.report(&v, day).unwrap(),false).0,0);
     }
     #[test]
     fn filters_and_dates() {

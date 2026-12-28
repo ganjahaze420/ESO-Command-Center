@@ -414,11 +414,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                             .any(|p| s(p, "title").to_lowercase().contains(&q)))
             })
             .collect::<Vec<_>>();
-        if self.page==2 && self.routines.open { return self.routine_panel(false); }
         let mut tools = Row::new().align_y(Alignment::Center).spacing(10);
-        if self.page==2 {
-            tools=tools.push(card_action("Companion Dailies",Msg::Routine(crate::routines::Action::Show(true))));
-        }
         if goal {
             tools = tools
                 .push(if st.archive {
@@ -603,7 +599,8 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         page: usize,
     ) -> El<'_> {
         let v = &self.reference.data;
-        let done = self.pinned_done[page - 2];
+        let slot = if page==14 {3} else {page-2};
+        let done = self.pinned_done[slot];
         let mut group = column![
             row![
                 crate::typography::label(title).width(Fill).style(crate::appearance::paint(SAGE)),
@@ -617,7 +614,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                     } else {
                         button::primary
                     })
-                    .on_press(Msg::PinnedView(page - 2, false)),
+                    .on_press(Msg::PinnedView(slot, false)),
                 crate::keys::button(crate::typography::button_text("Completed").size(crate::typography::px(15)))
                     .padding([3, 9])
                     .style(if done {
@@ -625,13 +622,36 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                     } else {
                         button::secondary
                     })
-                    .on_press(Msg::PinnedView(page - 2, true))
+                    .on_press(Msg::PinnedView(slot, true))
             ]
             .spacing(5)
         ]
         .spacing(9);
 
         let mut n = 0;
+        if page==14 {
+            use crate::routines::{self,Action::Edit,Edit as Change};
+            let board=match routines::board(v){Ok(b)=>b,Err(err)=>return card(group.push(crate::typography::label(err)))};
+            for (i,c) in board.iter().enumerate(){
+                if !routines::included(v,i){continue}
+                let mut first=true;
+                for &j in &c.pins {
+                    let activity=&c.activities[j];
+                    if activity.done!=done {continue}
+                    if first {
+                        let name=routines::profile(v,i).map(|(_,p)|s(p,"name")).filter(|x|!x.is_empty()).unwrap_or(routines::ROSTER[i].1);
+                        group=group.push(crate::typography::label(name.to_owned()).style(crate::appearance::paint(GOLD)));
+                        first=false;
+                    }
+                    group=group.push(row![
+                        crate::keys::checkbox(activity.title.clone(),done).width(Fill)
+                            .on_toggle(move|on|Msg::Routine(Edit(i,Change::Done(j,on)))),
+                        card_action("Unpin",Msg::Routine(Edit(i,Change::Pin(j))))
+                    ].spacing(6).align_y(Alignment::Center));
+                    n+=1;
+                }
+            }
+        } else {
         for t in rows(v, "items").iter().filter(|t| {
             t["type"] == kind
                 && t["pinned"] == true
@@ -640,6 +660,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         }) {
             group = group.push(self.dashboard_task(t, true));
             n += 1;
+        }
         }
 
         if n == 0 {

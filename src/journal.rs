@@ -50,6 +50,13 @@ pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
             ("behaviorIssues", "Observed issues", ""),
         ],
     ),
+    ("Companion tactics", &[
+        ("tauntResponse","How often did the companion hold the target?",""),
+        ("healResponse","Did the companion heal when needed?",""),
+        ("hazardResponse","How did the companion handle area attacks?",""),
+        ("commandResponse","How reliably did the companion follow commands?",""),
+        ("ultimateUse","When did the companion use their ultimate?",""),
+    ]),
     ("Encounter", &[
         ("damageDuration", "Encounter / kill time", "s"),
         ("fluidity", "Gameplay fluidity", "1–10"),
@@ -139,7 +146,6 @@ pub fn player_id(v: &Value) -> String {
 #[derive(Debug, Clone)]
 pub enum Action {
     Search(String),
-    Filter(String),
     New(bool),
     Open(bool, usize),
     Repeat(bool),
@@ -172,7 +178,8 @@ use Action::*;
 pub struct State {
     pub compare: Option<usize>,
     pub query: String,
-    pub filter: String,
+    pub companion_list: bool,
+    other_query: String,
     pub comp: bool,
     pub index: Option<usize>,
     pub step: u8,
@@ -196,10 +203,18 @@ impl State {
     pub fn editing(&self) -> bool {
         self.step > 0
     }
+    pub(crate) fn switch_list(&mut self,companion:bool){
+        if self.companion_list!=companion {
+            self.reset_detail();
+            std::mem::swap(&mut self.query,&mut self.other_query);
+            self.companion_list=companion;
+        }
+    }
     pub fn reset_detail(&mut self) {
         *self = Self {
             query: std::mem::take(&mut self.query),
-            filter: std::mem::take(&mut self.filter),
+            companion_list:self.companion_list,
+            other_query:std::mem::take(&mut self.other_query),
             ..Default::default()
         }
     }
@@ -434,7 +449,6 @@ impl State {
         }
         match a {
             Search(x) => self.query = x,
-            Filter(x) => self.filter = x,
             New(c) => {
                 let tz = crate::setup::zone(&data["settings"])
                     .0
@@ -681,7 +695,7 @@ impl State {
 }
 impl App {
     pub fn journal_update(&mut self, a: Action) -> Task<Msg> {
-        if !self.store.native || self.page != 8 {
+        if !self.store.native || !matches!(self.page,8|15) {
             return Task::none();
         }
         let mut st = std::mem::take(&mut self.journal);

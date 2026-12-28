@@ -183,7 +183,7 @@ struct App {
     privacy: privacy::State,
     maintenance: maintenance::State,
     task_queries: [String; 3],
-    pinned_done: [bool; 3],
+    pinned_done: [bool; 4],
     comp_drag: Option<usize>,
     comp_target: Option<usize>,
     backups: backup::State,
@@ -367,7 +367,7 @@ impl App {
             window_width: 1440.,
             dashboard_customizing: false,
             task_queries: Default::default(),
-            pinned_done: [false; 3],
+            pinned_done: [false; 4],
             comp_drag: None,
             comp_target: None,
             dashboard_reset_pending: false,
@@ -474,7 +474,7 @@ impl App {
                 _=>{}
             }
         }
-        if self.page==2 && self.routines.open && self.routines.draft.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)) {
+        if self.page==14 && self.routines.draft.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)) {
             self.routines.warning="Save or cancel your routine edits before leaving.".into();
             return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
         }
@@ -523,8 +523,8 @@ impl App {
                 return nav.chain(self.player_update(player::Action::View(id)));
             }
             Msg::ViewCompanionTest(i) if self.page == 6 && self.store.native => {
-                let nav = self.update(Msg::Page(8));
-                if self.page != 8 {
+                let nav = self.update(Msg::Page(15));
+                if self.page != 15 {
                     return nav;
                 }
                 return nav.chain(self.journal_update(journal::Action::Open(true, i)));
@@ -612,7 +612,7 @@ impl App {
                 return self.economy_update(economy::Action::Leave(None, Some(id)))
             }
             Msg::Journal(a) => return self.journal_update(a),
-            Msg::Page(_) | Msg::Close(_) if self.page == 8 && self.journal.editing() => {
+            Msg::Page(_) | Msg::Close(_) if matches!(self.page,8|15) && self.journal.editing() => {
                 return self.journal_update(journal::Action::Leave(
                     match m {
                         Msg::Page(i) => Some(i),
@@ -916,7 +916,9 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
-                self.routines.open=false;
+                if i==14 && self.store.native {
+                    self.companions.photos=companions::State::load(&self.reference.data).photos;
+                }
                 self.routines.confirm=false;
                 self.finder.group=None;
                 self.comp_drag = None;
@@ -967,7 +969,10 @@ impl App {
                         Err(e) => self.store.notice = format!("Notes could not open safely. {e}"),
                     }
                 }
-                if i != 8 {
+                if matches!(i,8|15) && self.journal.companion_list != (i==15) {
+                    self.journal.switch_list(i==15);
+                }
+                if !matches!(i,8|15) {
                     self.journal.reset_detail()
                 }
                 if i != 9 {
