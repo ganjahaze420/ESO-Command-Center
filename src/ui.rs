@@ -34,7 +34,7 @@ type El<'a> = Element<'a, Msg>;
 pub(crate) const SECTIONS: [&str;18] = ["","personal","daily","weekly","goals","","companions","builds","journal","crafting","achievements","economy","notes","","companionDaily","companionJournal","",""];
 pub(crate) const PAGES: [(&str, &str); 18] = [
     ("Dashboard", ""),
-    ("My checklist", ""),
+    ("My Checklist", ""),
     ("Dailies", "daily"),
     ("Weeklies", "weekly"),
     ("Long-term goals", "goal"),
@@ -304,7 +304,7 @@ impl App {
             return self.setup_view(w);
         }
         let mut menu = column![].spacing(if self.compact() { 3 } else { 6 });
-        let native_menu=[0,16,17,1,2,14,3,4,9,10,11,12,13];
+        let native_menu=[0,1,16,17,2,3,4,9,10,11,12,13];
         let sample_menu=[0,1,2,3,4,5,6,7,8,9,10,11,12,13];
         let order:&[usize]=if self.store.native {&native_menu}else{&sample_menu};
         for &i in order {
@@ -321,7 +321,7 @@ impl App {
             } {
                 menu = menu.push(container(label(t)).padding([10, 14]))
             }
-            let active=i==self.page || (i==16 && matches!(self.page,5|7|8)) || (i==17 && matches!(self.page,6|15));
+            let active=i==self.page || (i==16 && matches!(self.page,5|7|8)) || (i==17 && matches!(self.page,6|14|15));
             menu = menu.push(nav(i, active, self.compact(), self.scheme(),if i==1 {self.overdue_count()}else{0}))
         }
         let mut rail_body = column![
@@ -912,7 +912,7 @@ impl App {
             "personal",
             card(
                 column![
-                    crate::typography::label("My checklist").size(crate::typography::px(21)),
+                    crate::typography::label("My Checklist").size(crate::typography::px(21)),
                     crate::typography::label(format!("{n} open tasks  ·  {} overdue", self.overdue_count()))
                         .size(crate::typography::px(15))
                         .style(crate::appearance::paint(MUTED)),

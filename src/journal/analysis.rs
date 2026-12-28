@@ -1,4 +1,4 @@
-use super::{arr,find,val,value,Result,Value,GROUPS};
+use super::{arr,find,val,value,Result,Value,groups};
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -21,10 +21,17 @@ pub fn repeat(data:&Value,source:&Value,comp:bool,current:bool)->Result<Value>{
     let mut d=json!({"date":today.to_string(),"notes":"","measurements":{},"attachments":[]});
     for k in ["target","tags","conditions","companionId","companionName","customCompanionConfig",
         "playerBuildId","buildId","playerBuildSnapshot","companionBuildSnapshot"] {
+        if !comp && matches!(k,"companionId"|"companionName"|"customCompanionConfig"|"companionBuildSnapshot"){continue}
         if !source[k].is_null(){d[k]=source[k].clone();}
     }
+    if let Some(map)=d["conditions"].as_object_mut(){
+        map.retain(|k,_| if comp {
+            matches!(k.as_str(),"activity"|"difficulty"|"assistance"|"location") ||
+                super::COMPANION_EXTRAS.iter().any(|f|f.0==k.as_str())
+        } else {super::CONDITIONS.iter().any(|f|f.0==k.as_str())});
+    }
     d["testTypes"]=json!(arr(source,"testTypes").iter()
-        .filter(|t|comp || t.as_str()!=Some("Behavior / AI")).collect::<Vec<_>>());
+        .filter(|t|groups(comp).iter().any(|g|Some(g.0)==t.as_str())).collect::<Vec<_>>());
     d["customMeasurements"]=json!(arr(source,"customMeasurements").iter()
         .map(|x|json!({"name":x["name"],"unit":x["unit"],"value":""})).collect::<Vec<_>>());
     if current {
@@ -60,7 +67,7 @@ impl Metric {
         Some((parse(&self.values[0])?,parse(&self.values[1])?))
     }
 }
-pub fn compare(a:&Value,b:&Value)->Vec<Metric>{
+pub fn compare(a:&Value,b:&Value,comp:bool)->Vec<Metric>{
     let mut metrics=BTreeMap::<String,Metric>::new();
     for (i,d) in [a,b].into_iter().enumerate(){
         let mut add=|key:String,label:&str,x:String,unit:&str|{
@@ -72,7 +79,7 @@ pub fn compare(a:&Value,b:&Value)->Vec<Metric>{
         };
         if let Some(map)=d["measurements"].as_object(){
             for (k,e) in map {
-                let (_,label,u)=GROUPS.iter().flat_map(|g|g.1).find(|f|f.0==k)
+                let (_,label,u)=groups(comp).iter().flat_map(|g|g.1).find(|f|f.0==k)
                     .copied().unwrap_or(("",k.as_str(),""));
                 add(format!("field:{k}"),label,value(e),e["unit"].as_str().unwrap_or(u));
             }
@@ -88,16 +95,34 @@ pub fn compare(a:&Value,b:&Value)->Vec<Metric>{
     metrics.into_values().collect()
 }
 #[test]
+fn repeat_uses_only_the_selected_journal(){
+    let mixed=json!({
+        "testTypes":["Damage / DPS","Behavior / AI","Companion tactics","Rotation and sustain"],
+        "conditions":{"difficulty":"Veteran","assistance":"Companion alone","party":"Solo","consumables":"Food","commands":"Attack"},
+        "companionName":"Sharp-as-Night","companionId":"c",
+        "customCompanionConfig":{"skills":"Test"},"companionBuildSnapshot":{"name":"Tank"}
+    });
+    let data=crate::setup::fresh();
+    let player=repeat(&data,&mixed,false,false).unwrap();
+    assert_eq!(player["testTypes"],json!(["Damage / DPS","Rotation and sustain"]));
+    assert_eq!(player["conditions"],json!({"difficulty":"Veteran","party":"Solo","consumables":"Food"}));
+    assert!(player["companionId"].is_null() && player["companionBuildSnapshot"].is_null());
+    let companion=repeat(&data,&mixed,true,false).unwrap();
+    assert_eq!(companion["testTypes"],json!(["Damage / DPS","Behavior / AI","Companion tactics"]));
+    assert_eq!(companion["conditions"],json!({"difficulty":"Veteran","assistance":"Companion alone","commands":"Attack"}));
+    assert_eq!(companion["companionId"],"c");
+}
+#[test]
 fn comparable_units_and_blanks(){
     assert_eq!(seconds("1:02:03"),Some(3723.));
     assert_eq!(seconds("7:60"),None);
     assert_eq!(seconds("1:00:00:00"),None);
     let a=json!({"measurements":{"deaths":{"value":0},"damageDuration":{"value":"7:30"}}});
     let b=json!({"measurements":{"deaths":{"value":""},"damageDuration":{"value":420}}});
-    let rows=compare(&a,&b);
+    let rows=compare(&a,&b,false);
     assert_eq!(rows[0].numbers(),Some((450.,420.)));
     assert_eq!(rows[1].numbers(),None);
     assert_eq!(rows[1].values[0],"0");
     let c=json!({"measurements":{"damageDuration":{"value":7,"unit":"min"}}});
-    assert_eq!(compare(&a,&c)[0].numbers(),None);
+    assert_eq!(compare(&a,&c,false)[0].numbers(),None);
 }

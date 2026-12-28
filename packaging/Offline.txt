@@ -1,4 +1,4 @@
-ESO Command Center 1.0.0-beta.14 · Open beta
+ESO Command Center 1.0.0-beta.15 · Open beta
 
 Getting started
 
@@ -125,13 +125,12 @@ layout, sidebar width and windowed or full-screen writing. Use Tools for
 live spelling and review, or right-click a word or press Shift+F10.
 Insert includes templates, links, tables, images, dates and times.
 
-Beta 14
+Beta 15
 
-- Open Player for characters, builds and Player Tests. Open Companion for the roster, builds, routines and Companion Tests. Each dashboard has large buttons with icons and counts.
-- Companion Dailies also has a direct shortcut. Pin individual activities to the Dashboard and switch between Open and Completed. Daily resets keep the pins.
-- Companion Tests has its own history and search. Choose what to measure, rate behavior and reactions from menus, and write encounter notes in a larger editor. Extra conditions and custom gear expand on demand.
-- Economy shows filtered income, expenses and net profit under your balances. Switch the category chart between spending and income, or minimize it and choose Show to bring it back.
-- My checklist shows a count of overdue tasks. A subtle highlight pulses behind the count until you open the checklist.
-- Removed an unused system theme detector and its flagged D-Bus dependency. Your selected app theme still applies.
+- My Checklist is back below Dashboard. Its overdue count still pulses when you are elsewhere in the app.
+- Open Companion → Companion Dailies. Type an activity or pick a suggestion, optionally check Pin to Dashboard, then press Enter or select Add daily. Use Edit list to rename, reorder or remove activities.
+- Player Tests asks about your rotation, bar swaps, resources, blocking and personal performance. Choose solo or group play in the encounter settings.
+- Companion Tests covers the companion’s decisions, movement, taunts, survival and responses to commands. A linked build is optional under extra conditions.
+- Repeating a test uses the matching journal’s questions. Previous records remain saved.
 
 Keep your previous backup. Older builds may reject pinned activities.

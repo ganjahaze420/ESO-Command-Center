@@ -66,6 +66,9 @@ pub fn reset(v:&mut Value){
 }
 #[derive(Default)]
 pub struct State {
+    pub pending:[String;8],
+    pub pin_new:[bool;8],
+    pub add_error:[String;8],
     pub draft:Option<(usize,Card,Card)>,
     pub manage:bool,
     pub more:Option<usize>,
@@ -75,6 +78,7 @@ pub struct State {
 }
 #[derive(Clone,Debug)]
 pub enum Action {
+    TypeDaily(usize,String), PinNew(usize,bool), AddDaily(usize),
     ExpandAll(bool), Begin(usize), Cancel, Save, Manage, More(usize), Note(usize),
     Include(usize,bool), Auto(bool), Unlock(usize,bool), Suggest(String),
     Show(bool), Filter(usize), Ask(bool), Reset, Profile(usize), Journal(String),
@@ -84,6 +88,22 @@ pub enum Action {
 pub enum Edit {
     Expand, Notes(String), Add, All, Title(usize,String), Done(usize,bool),
     Pin(usize), Delete(usize), Move(usize,usize),
+}
+fn append_daily(v:&mut Value,i:usize,text:&str,pin:bool)->Result<()> {
+    let mut cards=board(v)?;
+    let card=cards.get_mut(i).ok_or("Choose a companion.")?;
+    let title=text.trim();
+    if title.is_empty(){return Err("Enter a daily activity first.".into())}
+    if card.activities.iter().any(|a|a.title.trim().eq_ignore_ascii_case(title)){
+        return Err("This activity is already on the list.".into())
+    }
+    if card.activities.len()>=100{return Err("This routine already has 100 activities.".into())}
+    if pin {card.pins.insert(card.activities.len());}
+    card.activities.push(Step{title:title.into(),done:false});
+    card.expanded=true;
+    v["companionDailies"]=json!(cards);
+    if v["settings"]["routineFilter"]==2 {v["settings"]["routineFilter"]=json!(0);}
+    Ok(())
 }
 fn change(v:&mut Value,i:usize,edit:Edit)->Result<()> {
     let mut b=board(v)?;
@@ -153,6 +173,25 @@ impl App {
             if !matches!(a,Save){return Task::none()}
         }
         match a {
+            TypeDaily(i,s) if i<8=>{
+                self.routines.pending[i]=s;
+                self.routines.add_error[i].clear();
+            }
+            PinNew(i,on) if i<8=>self.routines.pin_new[i]=on,
+            AddDaily(i) if i<8=>{
+                self.monitor(false);
+                let mut v=self.reference.data.clone();
+                let result=append_daily(&mut v,i,&self.routines.pending[i],self.routines.pin_new[i])
+                    .and_then(|_|self.store.commit(&mut self.reference,v));
+                match result {
+                    Err(e)=>self.routines.add_error[i]=e,
+                    Ok(())=>{
+                        self.routines.pending[i].clear();
+                        self.routines.pin_new[i]=false;
+                        self.routines.add_error[i].clear();
+                    }
+                }
+            }
             Begin(i)=>{
                 if let Ok(b)=board(&self.reference.data) {
                     if let Some(c)=b.get(i) {
@@ -240,6 +279,25 @@ impl App {
         }
         Task::none()
     }
+}
+#[test]
+fn quick_add_pins_only_the_new_activity()->Result<()> {
+    let mut data=json!({"settings":{"routineFilter":2}});
+    let original=board(&data)?[4].activities.clone();
+    append_daily(&mut data,4,"  Hunt a world boss  ",true)?;
+    let saved=data.clone();
+    assert!(append_daily(&mut data,4,"hunt a world boss",false).is_err());
+    assert!(append_daily(&mut data,4,"  ",false).is_err());
+    assert_eq!(data,saved);
+    assert_eq!(data["settings"]["routineFilter"],0);
+    reset(&mut data);
+    let b=board(&data)?;
+    assert_eq!(&b[4].activities[..3],original.as_slice());
+    assert!(b[4].pins.contains(&3));
+    assert_eq!(b[4].activities[3].title,"Hunt a world boss");
+    assert!(!b[4].activities[3].done);
+    assert_eq!(b[0].activities.len(),3);
+    Ok(())
 }
 #[test]
 fn routine_round_trip_and_reset()->Result<()>{

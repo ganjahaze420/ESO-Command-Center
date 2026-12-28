@@ -6,12 +6,12 @@ Read the [storage and testing guide](Beta-10-testing.md) before trying recovery 
 
 ## Choose your download
 
-Open [Beta 14 on GitHub](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.14) and expand **Assets**, or choose a download below. The two automatically generated source archives are for developers.
+Open [Beta 15 on GitHub](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.15) and expand **Assets**, or choose a download below. The two automatically generated source archives are for developers.
 
 | Your computer | Download | Installation |
 | --- | --- | --- |
-| Linux Mint or Ubuntu on Intel or AMD 64-bit | [Linux AMD64 ZIP](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.14/ESO-Command-Center-linux-amd64.zip) | Extract the ZIP, open the DEB with the package installer and launch ESO Command Center from the Games menu. |
-| Windows x64 | [Windows x64 ZIP](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.14/ESO-Command-Center-windows-x64.zip) | Extract the download, then extract the application ZIP inside it. Run `eso-command-center-native.exe` from the extracted folder. |
+| Linux Mint or Ubuntu on Intel or AMD 64-bit | [Linux AMD64 ZIP](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.15/ESO-Command-Center-linux-amd64.zip) | Extract the ZIP, open the DEB with the package installer and launch ESO Command Center from the Games menu. |
+| Windows x64 | [Windows x64 ZIP](https://github.com/ganjahaze420/ESO-Command-Center/releases/download/v1.0.0-beta.15/ESO-Command-Center-windows-x64.zip) | Extract the download, then extract the application ZIP inside it. Run `eso-command-center-native.exe` from the extracted folder. |
 
 ## Protect your data
 
@@ -21,18 +21,17 @@ Use a disposable workspace for restore tests. A restore replaces current records
 
 ## Upgrading from an earlier beta
 
-Back up your data and close the app first. On Linux, extract the ZIP and open the new DEB in the package installer. From a terminal in the extracted folder you can also run `sudo apt install ./eso-command-center-native_1.0.0-beta.14_amd64.deb`. On Windows, extract the portable app into a fresh folder and launch the new EXE.
+Back up your data and close the app first. On Linux, extract the ZIP and open the new DEB in the package installer. From a terminal in the extracted folder you can also run `sudo apt install ./eso-command-center-native_1.0.0-beta.15_amd64.deb`. On Windows, extract the portable app into a fresh folder and launch the new EXE.
 
-## Try Beta 14
+## Try Beta 15
 
-- Open **Player** for characters, builds and Player Tests. Open **Companion** for the roster, builds, routines and Companion Tests. Each dashboard has large buttons with icons and counts.
-- **Companion Dailies** also has a direct shortcut. Pin individual activities to the Dashboard and switch between Open and Completed. Daily resets keep the pins.
-- **Companion Tests** has its own history and search. Choose what to measure, rate behavior and reactions from menus, and write encounter notes in a larger editor. Extra conditions and custom gear expand on demand.
-- **Economy** shows filtered income, expenses and net profit under your balances. Switch the category chart between spending and income, or minimize it and choose Show to bring it back.
-- **My checklist** shows a count of overdue tasks. A subtle highlight pulses behind the count until you open the checklist.
-- Removed an unused system theme detector and its flagged D-Bus dependency. Your selected app theme still applies.
+- **My Checklist** is back below Dashboard. Its overdue count still pulses when you are elsewhere in the app.
+- Open **Companion → Companion Dailies**. Type an activity or pick a suggestion, optionally check **Pin to Dashboard**, then press Enter or select **Add daily**. Use **Edit list** to rename, reorder or remove activities.
+- **Player Tests** asks about your rotation, bar swaps, resources, blocking and personal performance. Choose solo or group play in the encounter settings.
+- **Companion Tests** covers the companion’s decisions, movement, taunts, survival and responses to commands. A linked build is optional under extra conditions.
+- Repeating a test uses the matching journal’s questions. Previous records remain saved.
 
-See the [Beta 14 test checklist](Beta-14-testing.md) for navigation, routines, testing and Economy checks.
+See the [Beta 15 test checklist](Beta-15-testing.md) for navigation, daily activities and journal checks.
 
 ## Storage and recovery checks
 

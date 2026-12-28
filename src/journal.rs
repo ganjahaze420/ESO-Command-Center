@@ -1,43 +1,102 @@
 pub mod analysis;
-pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
+type Groups = &'static [(&'static str, &'static [(&'static str, &'static str, &'static str)])];
+
+// Keep saved metric IDs stable. The two forms own their prompts and units.
+pub fn groups(comp:bool)->Groups {
+    if comp {COMPANION_GROUPS} else {PLAYER_GROUPS}
+}
+#[test]
+fn prompts_match_the_subject(){
+    let keys=|comp|groups(comp).iter().flat_map(|g|g.1).map(|f|f.0).collect::<Vec<_>>();
+    let p=keys(false);
+    let c=keys(true);
+    for k in ["lostAggro","emergencyHeals","commandResponse","positioning","hazardResponse"] {
+        assert!(!p.contains(&k) && c.contains(&k));
+    }
+    for k in ["barSwaps","resourcePressure","blocksMissed","rotationBreaks","criticalRate"] {
+        assert!(p.contains(&k) && !c.contains(&k));
+    }
+    assert!(!CONDITIONS.iter().any(|f|f.0=="assistance"));
+    assert!(!COMPANION_EXTRAS.iter().any(|f|f.0=="consumables" || f.0=="playerSetupChanges"));
+}
+const PLAYER_GROUPS:Groups=&[
+    ("Damage / DPS",&[
+        ("damage","Your total damage","damage"),
+        ("dps","Your sustained DPS","damage/s"),
+        ("criticalRate","Your critical hit rate","%"),
+        ("criticalDamage","Your critical damage","damage"),
+        ("rotationBreaks","How often did you interrupt your rotation?","count"),
+    ]),
+    ("Healing",&[
+        ("healing","Healing you provided","healing"),
+        ("hps","Your healing per second","healing/s"),
+        ("healingReceived","Healing you received","healing"),
+        ("overhealing","Your overhealing","%"),
+    ]),
+    ("Tank / Survivability",&[
+        ("damageTaken","Damage you took","damage"),
+        ("lowestHealth","Your lowest health","%"),
+        ("deaths","Your deaths","count"),
+        ("survivalDuration","Time you survived","s"),
+        ("defensiveUptime","Your defensive skill uptime","%"),
+        ("blocksMissed","Heavy attacks you missed blocking","count"),
+    ]),
+    ("Support / Utility",&[
+        ("buffsApplied","Buffs you maintained",""),
+        ("debuffsApplied","Debuffs you applied",""),
+        ("resourcesRestored","Resources you restored","resource"),
+        ("supportNotes","How did you support the group?",""),
+    ]),
+    ("Rotation and sustain",&[
+        ("barSwaps","How did bar swapping feel?",""),
+        ("resourcePressure","Which resource limited your rotation?",""),
+        ("heavyAttacks","Heavy attacks used for sustain","count"),
+        ("rotationNotes","Which skills were difficult to maintain?",""),
+    ]),
+    ("Encounter",&[
+        ("damageDuration","Encounter duration","s"),
+        ("fluidity","How smooth was your rotation?","1–10"),
+        ("reliability","How consistent was your build?","1–10"),
+    ]),
+];
+const COMPANION_GROUPS:Groups=&[
     (
         "Damage / DPS",
         &[
-            ("damage", "Total damage dealt", "damage"),
-            ("dps", "Damage per second", "damage/s"),
+            ("damage", "Damage dealt by the companion", "damage"),
+            ("dps", "Companion DPS", "damage/s"),
 
-            ("criticalRate", "Critical hit rate", "%"),
-            ("criticalDamage", "Critical damage", "damage"),
+            ("damageFocus", "Did the companion focus the intended target?", ""),
         ],
     ),
     (
         "Healing",
         &[
-            ("healing", "Total healing", "healing"),
-            ("hps", "Healing per second", "healing/s"),
-            ("healingReceived", "Healing received", "healing"),
-            ("overhealing", "Overhealing", "%"),
+            ("healing", "Healing provided by the companion", "healing"),
+            ("hps", "Companion healing per second", "healing/s"),
+            ("healingReceived", "Healing the companion received", "healing"),
+            ("overhealing", "Companion overhealing", "%"),
         ],
     ),
     (
         "Tank / Survivability",
         &[
-            ("damageTaken", "Damage taken", "damage"),
-            ("deaths", "Deaths", "count"),
-            ("lowestHealth", "Lowest health", "%"),
-            ("emergencyHeals", "Emergency heals required", "count"),
-            ("lostAggro", "Times aggro was lost", "count"),
-            ("survivalDuration", "Time survived", "s"),
-            ("defensiveUptime", "Defensive uptime", "%"),
+            ("damageTaken", "Damage taken by the companion", "damage"),
+            ("deaths", "Companion deaths", "count"),
+            ("lowestHealth", "Lowest companion health", "%"),
+            ("emergencyHeals", "Emergency heals the companion needed", "count"),
+            ("lostAggro", "Times the companion lost aggro", "count"),
+            ("survivalDuration", "Time the companion survived", "s"),
+            ("defensiveUptime", "Companion defensive skill uptime", "%"),
         ],
     ),
     (
         "Support / Utility",
         &[
-            ("buffsApplied", "Buffs applied / maintained", ""),
-            ("debuffsApplied", "Debuffs applied / maintained", ""),
-            ("resourcesRestored", "Resources restored", "resource"),
-            ("supportNotes", "Support / utility results", ""),
+            ("buffsApplied", "Buffs the companion maintained", ""),
+            ("debuffsApplied", "Debuffs the companion applied", ""),
+            ("resourcesRestored", "Resources restored by the companion", "resource"),
+            ("supportNotes", "Which support skills made a difference?", ""),
         ],
     ),
     (
@@ -59,8 +118,8 @@ pub const GROUPS: &[(&str, &[(&str, &str, &str)])] = &[
     ]),
     ("Encounter", &[
         ("damageDuration", "Encounter / kill time", "s"),
-        ("fluidity", "Gameplay fluidity", "1–10"),
-        ("reliability", "Reliability", "1–10"),
+        ("fluidity", "How smoothly did the companion act?", "1–10"),
+        ("reliability", "How reliably did the companion perform its role?", "1–10"),
     ]),
 ];
 use crate::{notes::files, store::Result, App, Msg};
@@ -70,14 +129,21 @@ use iced::{
 };
 use serde_json::{json, Value};
 use std::path::PathBuf;
+pub const COMPANION_EXTRAS:&[(&str,&str)]=&[
+    ("encounterDetails","Enemy or boss mechanics"),
+    ("startingRange","Companion starting range"),
+    ("commands","Commands given to the companion"),
+    ("companionEffects","Effects on the companion"),
+    ("customConditions","Other companion conditions"),
+];
 pub const CONDITIONS: &[(&str, &str)] = &[
     ("activity", "Activity"),
     ("difficulty", "Difficulty"),
-    ("assistance", "Player involvement"),
+    ("party", "Were you solo or in a group?"),
     ("location", "Zone or instance"),
     ("groupSize", "Group size"),
     ("encounterDetails", "Encounter details"),
-    ("playerSetupChanges", "Player setup changes"),
+    ("playerSetupChanges", "What did you change in your build?"),
     ("buffsDebuffs", "Buffs and debuffs"),
     ("consumables", "Consumables"),
     ("environment", "Environment"),
@@ -275,7 +341,7 @@ impl State {
             return Err("Use a valid date in YYYY-MM-DD format.".into());
         }
         if stage >= 2 {
-            for (_, fields) in GROUPS {
+            for (_, fields) in groups(self.comp) {
                 for &(k, label, unit) in *fields {
                     let entry = &d["measurements"][k];
                     let x = value(entry);
@@ -742,7 +808,7 @@ mod tests {
                 set("playerBuildId", "p"),
                 set("title", "Frost staff · survivability"),
                 set("target", "Veteran dungeon"),
-                Toggle(GROUPS[2].0, true),
+                Toggle(COMPANION_GROUPS[2].0, true),
                 Step(2),
                 Measure("damageTaken", "damage", "14200".into()),
                 Measure("defensiveUptime", "%", "94".into()),
@@ -846,7 +912,7 @@ mod tests {
             [
                 New(false),
                 set("playerBuildId", "p"),
-                Toggle(GROUPS[0].0, true),
+                Toggle(PLAYER_GROUPS[0].0, true),
                 Step(2),
                 Measure("dps", "damage/s", "200".into()),
                 Step(3),

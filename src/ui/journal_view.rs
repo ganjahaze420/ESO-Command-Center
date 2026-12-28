@@ -46,10 +46,12 @@ fn companion_group(name:&'static str)->&'static str {
         _=>name
     }
 }
-fn companion_choice(d:&Value,k:&'static str,u:&'static str,l:&str)->Option<El<'static>> {
+fn metric_choice(d:&Value,k:&'static str,u:&'static str,l:&str)->Option<El<'static>> {
     let choices:&[&str]=match k {
         "fluidity"|"reliability"=>&["1","2","3","4","5","6","7","8","9","10"],
-        "tauntResponse"|"healResponse"|"commandResponse"=>&["Always","Usually","Sometimes","Never","Not tested"],
+        "barSwaps"=>&["Smooth","Occasional delay","Frequent delay","Single bar"],
+        "resourcePressure"=>&["Neither","Magicka","Stamina","Both"],
+        "damageFocus"|"tauntResponse"|"healResponse"|"commandResponse"=>&["Always","Usually","Sometimes","Never","Not tested"],
         "hazardResponse"=>&["Moved clear","Moved too late","Stayed in danger","Mixed","No hazards"],
         "ultimateUse"=>&["Automatic","On my command","Never used","Not unlocked"],
         "positioning"=>&["Held position","Too close","Too far","Out of sight","Inconsistent"],
@@ -72,7 +74,10 @@ fn form(d: &Value, g: &'static str, k: &'static str, l: &str) -> El<'static> {
     let opts: &[&str] = match k {
         "activity" => &["World boss","Dungeon","Trial","Arena","Delve","Training dummy","Overland","Other"],
         "difficulty" => &["Normal","Veteran","Hard mode","Not applicable"],
-        "assistance" => &["Companion alone","Player with companion","Solo player","Group"],
+        "party" => &["Solo","Group"],
+        "assistance" => &["Companion alone","Player with companion","Group"],
+        "startingRange" => &["Melee","Ranged","Mixed"],
+        "commands" => &["None","Attack","Recall","Attack and recall"],
         "weaponType" => &WEAPONS,
         "weapon2" => &ONE_HAND,
         "weaponTrait" | "weapon2Trait" => &TRAITS,
@@ -511,7 +516,7 @@ impl App {
                 if let Some(other)=arr(data,key(st.comp)).get(i) {
                     let mut historical=State::default();
                     historical.load(other.clone(),st.comp,Some(i),0);
-                    body=body.push(comparison(d,&historical.draft,wide));
+                    body=body.push(comparison(d,&historical.draft,wide,st.comp));
                 }
             }
         }
@@ -553,16 +558,19 @@ impl App {
                         wide,
                     ))
                 }
-                id=id.push(choose(data,d,"playerBuildId","Player build",arr(data,"playerBuilds"),"No linked player build")).push(crate::typography::label("Selecting a build captures its current gear and skills. Existing snapshots stay unchanged unless you change the selection.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)));
+                if !st.comp {
+                    id=id.push(choose(data,d,"playerBuildId","Player build",arr(data,"playerBuilds"),"No linked player build"));
+                }
+                id=id.push(crate::typography::label("Selecting a build captures its current gear and skills. Existing snapshots stay unchanged unless you change the selection.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)));
                 body = body.push(card(id));
                 let mut types = column![
-                    sub(if st.comp {"What did you observe?"}else{"Test types"}),
+                    sub(if st.comp {"What did the companion do?"}else{"What did you test on your build?"}),
                     crate::typography::label("Select any combination, or leave blank for custom results and notes.")
                         .size(crate::typography::px(15))
                 ]
                 .spacing(10);
-                for &(t, _) in GROUPS {
-                    if t=="Encounter" || (!st.comp && matches!(t,"Behavior / AI"|"Companion tactics")){continue}
+                for &(t, _) in groups(st.comp) {
+                    if t=="Encounter" {continue}
                     types = types.push(
                         crate::keys::checkbox(if st.comp {companion_group(t)}else{t}, arr(d, "testTypes").iter().any(|x| x == t))
                             .on_toggle(move |x| j(Toggle(t, x))),
@@ -572,8 +580,7 @@ impl App {
             }
             2 => {
                 body=body.push(crate::typography::label("Optional results · blank means unmeasured. Use seconds, M:SS or H:MM:SS for times."));
-                for &(t, fields) in GROUPS.iter().rev() {
-                    if !st.comp && matches!(t,"Behavior / AI"|"Companion tactics") {continue}
+                for &(t, fields) in groups(st.comp).iter().rev() {
                     if t!="Encounter" && !arr(d, "testTypes").iter().any(|x| x == t)
                         && !fields
                             .iter()
@@ -588,9 +595,7 @@ impl App {
                         } else {
                             format!("{l}  ·  {u}")
                         };
-                        if st.comp {
-                            if let Some(choice)=companion_choice(d,k,u,&label){inputs.push(choice);continue}
-                        }
+                        if let Some(choice)=metric_choice(d,k,u,&label){inputs.push(choice);continue}
                         inputs.push(entry(&label, &value(&d["measurements"][k]), move |x| {
                             Measure(k, u, x)
                         }))
@@ -633,12 +638,15 @@ impl App {
                     let more=st.expanded.contains(&"encounterExtras");
                     body=body.push(card(column![sub("Encounter"),
                         columns(vec![form(d,"conditions","activity","Activity"),form(d,"conditions","difficulty","Difficulty"),
-                            form(d,"conditions","assistance","Who participated?"),form(d,"conditions","location","Zone or instance")],wide),
+                            form(d,"conditions","assistance","What assistance did the companion have?"),form(d,"conditions","location","Zone or instance")],wide),
                         link(if more {"Hide extra conditions and gear"}else{"More conditions and custom gear"},Expand("encounterExtras"))
                     ].spacing(12)));
+                    if more {
+                        body=body.push(card(choose(data,d,"playerBuildId","Linked build for context (optional)",arr(data,"playerBuilds"),"No linked build")));
+                    }
                 }
                 for (k, l, fields) in [
-                    ("conditions", "Test conditions", CONDITIONS),
+                    ("conditions", "Test conditions", if st.comp {COMPANION_EXTRAS}else{CONDITIONS}),
                     (
                         "customCompanionConfig",
                         "Custom companion configuration",
@@ -655,7 +663,6 @@ impl App {
                             columns(
                                 fields
                                     .iter()
-                                    .filter(|&&(a,_)| !st.comp || k!="conditions" || !matches!(a,"activity"|"difficulty"|"assistance"|"location"))
                                     .filter(|&&(a, _)| (!a.starts_with("weapon2")
                                         || crate::companions::ONE_HAND
                                             .contains(&s(&d[k], "weaponType")))
@@ -705,6 +712,7 @@ impl App {
                     ("playerBuildSnapshot", "Player build snapshot"),
                     ("companionBuildSnapshot", "Companion build snapshot"),
                 ] {
+                    if !st.comp && k=="companionBuildSnapshot" {continue}
                     if d[k].is_object() {
                         let show = st.expanded.contains(&k);
                         let mut v = column![row![
@@ -731,7 +739,7 @@ impl App {
                         if x.is_empty() {
                             continue;
                         }
-                        let (_, l, u) = GROUPS
+                        let (_, l, u) = groups(st.comp)
                             .iter()
                             .flat_map(|g| g.1)
                             .find(|f| f.0 == k)
@@ -756,6 +764,7 @@ impl App {
                     ("conditions", "Test conditions"),
                     ("customCompanionConfig", "Custom companion configuration"),
                 ] {
+                    if !st.comp && k=="customCompanionConfig" {continue}
                     if d[k]
                         .as_object()
                         .is_some_and(|m| m.values().any(|x| !val(x).is_empty()))
@@ -841,7 +850,7 @@ fn journal_uses_build_quality_palette() {
     }
 }
 
-fn comparison(a:&Value,b:&Value,wide:bool)->El<'static>{
+fn comparison(a:&Value,b:&Value,wide:bool,comp:bool)->El<'static>{
     let mut body=column![row![sub("Test comparison"),horizontal_space(),link("Close comparison",Compare(None))],
         cap("A = open test   ·   B = selected test   ·   Difference = B minus A")].spacing(10);
     if ["target","conditions","testTypes","customCompanionConfig"].iter().any(|k|a[*k]!=b[*k])
@@ -849,7 +858,7 @@ fn comparison(a:&Value,b:&Value,wide:bool)->El<'static>{
         body=body.push(crate::typography::label("Conditions differ or are incomplete. Review both setups before interpreting differences.")
             .style(crate::appearance::paint(GOLD)));
     }
-    let metrics=analysis::compare(a,b);
+    let metrics=analysis::compare(a,b,comp);
     if metrics.is_empty(){body=body.push(cap("No measured results."));}
     for m in metrics {
         let result=m.numbers();
@@ -875,9 +884,11 @@ fn comparison(a:&Value,b:&Value,wide:bool)->El<'static>{
     let mut details=vec![];
     for (prefix,d) in [("A",a),("B",b)] {
         let mut col=column![sub(format!("{prefix}  ·  {}",title(d))),cap(val(&d["date"])),
-            line("Target",val(&d["target"])),line("Companion",val(&d["companionName"]))].spacing(7).width(Fill);
+            line("Target",val(&d["target"]))].spacing(7).width(Fill);
+        if comp {col=col.push(line("Companion",val(&d["companionName"])));}
         for (k,l) in [("conditions","Conditions"),("playerBuildSnapshot","Player snapshot"),
             ("companionBuildSnapshot","Companion snapshot"),("customCompanionConfig","Custom setup")]{
+            if !comp && matches!(k,"companionBuildSnapshot"|"customCompanionConfig"){continue}
             if d[k].as_object().is_some_and(|v|!v.is_empty()){col=col.push(sub(l)).push(snapshot(&d[k],0));}
         }
         details.push(col.into());

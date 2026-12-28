@@ -981,5 +981,14 @@ fn routine_edits_and_sound_events(){
     let saved=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
     assert_eq!(routines::board(&saved).unwrap()[0].notes,"Test");
     assert_eq!(saved["settings"]["routineFilter"],1);
+    for action in [R::TypeDaily(4,"Daily hunt".into()),R::PinNew(4,true),R::AddDaily(4)]{
+        let _=app.update(Msg::Routine(action));
+    }
+    assert!(sounds::take().is_empty());
+    let after=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
+    let cards=routines::board(&after).unwrap();
+    assert_eq!(cards[4].activities.last().unwrap().title,"Daily hunt");
+    assert!(cards[4].pins.contains(&3));
+    assert!(app.routines.pending[4].is_empty() && !app.routines.pin_new[4]);
     std::fs::remove_dir_all(dir).unwrap();
 }

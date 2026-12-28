@@ -1,3 +1,25 @@
+# ESO Command Center 1.0.0-beta.15 · Open beta
+
+**Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.15/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.15/docs/Beta-15-testing.md)
+
+Create a password-protected backup in Settings and close the previous version before upgrading. Keep your original backup and password until you have checked your data.
+
+## What's new
+
+- **My Checklist** is back below Dashboard. Its overdue count still pulses when you are elsewhere in the app.
+- Open **Companion → Companion Dailies**. Type an activity or pick a suggestion, optionally check **Pin to Dashboard**, then press Enter or select **Add daily**. Use **Edit list** to rename, reorder or remove activities.
+- **Player Tests** asks about your rotation, bar swaps, resources, blocking and personal performance. Choose solo or group play in the encounter settings.
+- **Companion Tests** covers the companion’s decisions, movement, taunts, survival and responses to commands. A linked build is optional under extra conditions.
+- Repeating a test uses the matching journal’s questions. Previous records remain saved.
+
+## Upgrading
+
+Keep your previous backup. Older versions may be unable to load routines with pinned activities.
+
+- **Linux** — Extract the ZIP and install the DEB.
+- **Windows** — Extract both ZIP layers into a fresh folder and launch the EXE.
+- [Changes](https://github.com/ganjahaze420/ESO-Command-Center/compare/v1.0.0-beta.14...v1.0.0-beta.15) · [Report feedback](https://github.com/ganjahaze420/ESO-Command-Center/issues). Keep personal files private.
+
 # ESO Command Center 1.0.0-beta.14 · Open beta
 
 **Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.14/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.14/docs/Beta-14-testing.md)

@@ -1,14 +1,14 @@
 # ESO Command Center
 
-**Open beta · Beta 14 · Linux and Windows**
+**Open beta · Beta 15 · Linux and Windows**
 
 ESO Command Center is an offline desktop companion for The Elder Scrolls Online. Plan your next session, compare builds and keep your notes, tests and gold ledger together. Saves stay on your computer. The app requires no account and has no ads or analytics.
 
 ## Join the open beta
 
-Anyone can download and test Beta 14. No invitation or GitHub account is needed to download the app.
+Anyone can download and test Beta 15. No invitation or GitHub account is needed to download the app.
 
-**[Download Beta 14](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.14)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
+**[Download Beta 15](https://github.com/ganjahaze420/ESO-Command-Center/releases/tag/v1.0.0-beta.15)** · [Installation and testing guide](docs/Open-beta.md) · [Report a bug](https://github.com/ganjahaze420/ESO-Command-Center/issues/new?template=bug-report.yml)
 
 **Platform support** — Starting with Beta 11, we build and test Linux AMD64 and Windows x64 only. Earlier macOS previews remain in the release history and will receive no further updates.
 
@@ -16,16 +16,15 @@ Choose the ZIP for your computer under **Assets**. The Linux ZIP contains a Debi
 
 **Upgrading from an earlier beta?** Close older copies after making a password-protected backup in Settings. Keep the original and its password until you verify the restore. See the [storage and recovery guide](docs/Beta-10-testing.md).
 
-## New in Beta 14
+## New in Beta 15
 
-- Open **Player** for characters, builds and Player Tests. Open **Companion** for the roster, builds, routines and Companion Tests. Each dashboard has large buttons with icons and counts.
-- **Companion Dailies** also has a direct shortcut. Pin individual activities to the Dashboard and switch between Open and Completed. Daily resets keep the pins.
-- **Companion Tests** has its own history and search. Choose what to measure, rate behavior and reactions from menus, and write encounter notes in a larger editor. Extra conditions and custom gear expand on demand.
-- **Economy** shows filtered income, expenses and net profit under your balances. Switch the category chart between spending and income, or minimize it and choose Show to bring it back.
-- **My checklist** shows a count of overdue tasks. A subtle highlight pulses behind the count until you open the checklist.
-- Removed an unused system theme detector and its flagged D-Bus dependency. Your selected app theme still applies.
+- **My Checklist** is back below Dashboard. Its overdue count still pulses when you are elsewhere in the app.
+- Open **Companion → Companion Dailies**. Type an activity or pick a suggestion, optionally check **Pin to Dashboard**, then press Enter or select **Add daily**. Use **Edit list** to rename, reorder or remove activities.
+- **Player Tests** asks about your rotation, bar swaps, resources, blocking and personal performance. Choose solo or group play in the encounter settings.
+- **Companion Tests** covers the companion’s decisions, movement, taunts, survival and responses to commands. A linked build is optional under extra conditions.
+- Repeating a test uses the matching journal’s questions. Previous records remain saved.
 
-[Beta 14 testing guide](docs/Beta-14-testing.md) · [Changes](https://github.com/ganjahaze420/ESO-Command-Center/pull/64)
+[Beta 15 testing guide](docs/Beta-15-testing.md) · [Changes](https://github.com/ganjahaze420/ESO-Command-Center/compare/v1.0.0-beta.14...v1.0.0-beta.15)
 
 ## What you can do
 

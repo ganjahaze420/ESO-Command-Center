@@ -83,8 +83,8 @@ impl App {
             let i=*idx;
             let edit=move |e|send(Edit(i,e));
             let mut editor=column![
-                txt(format!("Edit routine  ·  {}",title(i))).size(22),
-                row![action("Save routine",send(Save)),card_action("Cancel",send(Cancel))].spacing(10),
+                txt(format!("{}  ·  Edit list",title(i))).size(22),
+                txt("Rename, reorder or remove activities. Checkmarks and pins follow each activity.").size(15).style(crate::appearance::paint(MUTED)),
             ].spacing(12);
             if !self.routines.warning.is_empty(){editor=editor.push(txt(self.routines.warning.clone()).style(crate::appearance::paint(GOLD)));}
             for (j,a) in c.activities.iter().enumerate(){
@@ -99,15 +99,16 @@ impl App {
                 crate::keys::picker(ideas,None::<String>,move |s|send(Suggest(s))).placeholder("Add a suggestion").padding(7)].spacing(10).wrap())
                 .push(label("Routine notes · kept after daily reset"))
                 .push(text_input("Optional notes",&c.notes).padding(9).on_input(move |s|edit(Change::Notes(s))));
-            return card(editor);
+            return card(editor.push(row![action("Save changes",send(Save)),card_action("Cancel",send(Cancel))].spacing(10)));
         }
         let reset=if settings["autoReset"]==false{"Automatic reset off".into()}else{
             cycles::countdowns(settings,chrono::Utc::now()).map(|t|format!("Reset in {}h {:02}m",t[0]/3600,t[0]/60%60)).unwrap_or_else(|_|"Reset unavailable".to_string())
         };
         let mut out=column![
-            row![horizontal_space(),
+            row![txt("Today").size(22),horizontal_space(),
+                txt(reset).size(15).style(crate::appearance::paint(GOLD)),
                 card_action(if self.routines.manage{"Done"}else{"Manage companions"},send(Manage))].spacing(10).align_y(Alignment::Center),
-            row![txt(summary),horizontal_space(),txt(reset).style(crate::appearance::paint(GOLD))].spacing(8).wrap(),
+            txt(summary).size(16).style(crate::appearance::paint(MUTED)),
             progress_bar(0.0..=1.,pct).height(7)
         ].spacing(12);
         if self.routines.manage {
@@ -158,18 +159,42 @@ impl App {
                 .push(txt(if c.complete(){"Done".into()}else{format!("{n}/{z}")}).style(crate::appearance::paint(color)))
                 .push(quiet(if c.expanded{"⌃"}else{"⌄"},Edit(i,Change::Expand)));
             let mut body=column![head,progress_bar(0.0..=1.,n as f32/z.max(1) as f32).height(5)].spacing(11);
+            if !c.expanded {
+                body=body.push(quiet("Add daily…",Edit(i,Change::Expand)));
+            }
             if c.expanded {
+                let pending=&self.routines.pending[i];
+                let add=send(AddDaily(i));
+                let mut submit=crate::keys::button(crate::typography::button_text("Add daily")).padding([9,12]);
+                if !pending.trim().is_empty(){submit=submit.on_press(add.clone());}
+                let input=text_input("What do you want to do?",pending)
+                    .on_input(move |s|send(TypeDaily(i,s))).on_submit(add).padding(10).width(Fill);
+                body=body.push(row![input,submit].spacing(8).align_y(Alignment::Center));
+                let ideas=[routines::IDEAS[i],"Review personal quest progress","Level a companion skill","Review gear and skills","Test combat performance","Complete a delve"]
+                    .into_iter().filter(|s|!c.activities.iter().any(|a|a.title.trim().eq_ignore_ascii_case(s)))
+                    .map(String::from).collect::<Vec<_>>();
+                let mut shortcuts=row![crate::keys::checkbox("Pin to Dashboard",self.routines.pin_new[i])
+                    .on_toggle(move|on|send(PinNew(i,on)))].align_y(Alignment::Center).spacing(10);
+                if !ideas.is_empty(){
+                    shortcuts=shortcuts.push(crate::keys::picker(ideas,None::<String>,move|s|send(TypeDaily(i,s)))
+                        .placeholder("Suggestions").padding(6));
+                }
+                body=body.push(shortcuts.wrap());
+                if !self.routines.add_error[i].is_empty(){
+                    body=body.push(txt(self.routines.add_error[i].clone()).style(crate::appearance::paint(iced::color!(0xff9d94))));
+                }
+                body=body.push(iced::widget::horizontal_rule(1));
                 for (j,a) in c.activities.iter().enumerate(){
                     body=body.push(row![
                         crate::keys::checkbox(a.title.clone(),a.done).width(Fill).on_toggle(move |x|edit(Change::Done(j,x))),
                         quiet(if c.pins.contains(&j){"Unpin"}else{"Pin"},Edit(i,Change::Pin(j)))
                     ].spacing(6).align_y(Alignment::Center));
                 }
-                if z==0{body=body.push(txt("Use Edit to add your first activity."));}
-                let mut bar=row![card_action("Edit",send(Begin(i)))].spacing(6).align_y(Alignment::Center);
+                if z==0{body=body.push(txt("Add your first daily above.").style(crate::appearance::paint(MUTED)));}
+                let mut bar=row![quiet("Edit list",Begin(i))].spacing(6).align_y(Alignment::Center);
                 if !c.notes.trim().is_empty(){bar=bar.push(quiet(if self.routines.note==Some(i){"Hide notes"}else{"Notes"},Note(i)));}
                 if n<z{bar=bar.push(quiet("Check all",Edit(i,Change::All)));}
-                if profile.is_some(){bar=bar.push(quiet("More…",More(i)));}
+                if profile.is_some(){bar=bar.push(quiet(if self.routines.more==Some(i){"Less"}else{"More"},More(i)));}
                 body=body.push(bar.wrap());
                 if self.routines.note==Some(i)&&!c.notes.trim().is_empty(){body=body.push(txt(c.notes.clone()));}
                 if let Some((index,p))=profile.filter(|_|self.routines.more==Some(i)){
@@ -179,7 +204,7 @@ impl App {
             cards.push(card(body));
         }
         if cards.is_empty(){out=out.push(txt("No matching routines. Try All or Manage companions."));}
-        let two=self.window_width>=SIDEBAR+2.*f32::from(CONTENT_PADDING)+850.;
+        let two=self.window_width>=SIDEBAR+2.*f32::from(CONTENT_PADDING)+940.;
         let mut iter=cards.into_iter();
         while let Some(left)=iter.next(){
             if two {
