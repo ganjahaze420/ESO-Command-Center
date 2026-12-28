@@ -31,8 +31,8 @@ const BG: Color = iced::color!(0x121510);
 const PANEL: Color = iced::color!(0x1f241c);
 const EDGE: Color = iced::color!(0x424b36);
 type El<'a> = Element<'a, Msg>;
-pub(crate) const SECTIONS: [&str;14] = ["","personal","daily","weekly","goals","","companions","builds","journal","crafting","achievements","economy","notes",""];
-pub(crate) const PAGES: [(&str, &str); 14] = [
+pub(crate) const SECTIONS: [&str;18] = ["","personal","daily","weekly","goals","","companions","builds","journal","crafting","achievements","economy","notes","","companionDaily","companionJournal","",""];
+pub(crate) const PAGES: [(&str, &str); 18] = [
     ("Dashboard", ""),
     ("My checklist", ""),
     ("Dailies", "daily"),
@@ -41,12 +41,16 @@ pub(crate) const PAGES: [(&str, &str); 14] = [
     ("Characters", "characters"),
     ("Companions", "companions"),
     ("Player builds", "playerBuilds"),
-    ("Testing journal", "playerTests"),
+    ("Player Tests", "playerTests"),
     ("Crafting", "research"),
     ("Achievements", "achievements"),
     ("Economy", "transactions"),
     ("Notes", "notes"),
     ("Settings", "settings"),
+    ("Companion Dailies", "companionDailies"),
+    ("Companion Tests", "companionTests"),
+    ("Player", ""),
+    ("Companion", ""),
 ];
 #[cfg(test)]
 pub fn theme() -> Theme {
@@ -242,12 +246,6 @@ impl App {
                 .iter()
                 .filter(|v| s(v, "type") == key)
                 .collect(),
-            8 => self
-                .reference
-                .rows(key)
-                .iter()
-                .chain(self.reference.rows("companionTests"))
-                .collect(),
             _ => self.reference.rows(key).iter().collect(),
         }
     }
@@ -293,7 +291,12 @@ impl App {
             return self.setup_view(w);
         }
         let mut menu = column![].spacing(if self.compact() { 3 } else { 6 });
-        for i in 0..PAGES.len() {
+        let native_menu=[0,16,17,1,2,14,3,4,9,10,11,12,13];
+        let sample_menu=[0,1,2,3,4,5,6,7,8,9,10,11,12,13];
+        let order:&[usize]=if self.store.native {&native_menu}else{&sample_menu};
+        for &i in order {
+            if i==17 && [6,14,15].iter().all(|&p|self.section_hidden(p)){continue}
+            if i>=14 && !self.store.native {continue}
             if (i == 5 && self.store.native) || self.section_hidden(i) {
                 continue;
             }
@@ -305,7 +308,8 @@ impl App {
             } {
                 menu = menu.push(container(label(t)).padding([10, 14]))
             }
-            menu = menu.push(nav(i, i == self.page, self.compact(), self.scheme()))
+            let active=i==self.page || (i==16 && matches!(self.page,5|7|8)) || (i==17 && matches!(self.page,6|15));
+            menu = menu.push(nav(i, active, self.compact(), self.scheme()))
         }
         let mut rail_body = column![
             row![
@@ -353,6 +357,10 @@ impl App {
             }
         }
         let mut header = row![heading(PAGES[self.page].0)].align_y(Alignment::Center);
+        if self.store.native && matches!(self.page,5|6|7|8|14|15) {
+            let parent=if matches!(self.page,6|14|15){17}else{16};
+            header=header.push(horizontal_space()).push(self.dashboard_link(parent,if parent==17{"Companion"}else{"Player"}));
+        }
         if !self.store.native && !matches!(self.page, 1 | 13) {
             header = header
                 .push(horizontal_space())
@@ -382,7 +390,9 @@ impl App {
             .into(),
             6 if self.store.native => self.companion_view(),
             7 if self.store.native => self.player_view(),
-            8 if self.store.native => self.journal_view(),
+            8 | 15 if self.store.native => self.journal_view(),
+            14 if self.store.native => self.routine_panel(false),
+            16 | 17 if self.store.native => self.section_home(self.page==17),
             10 if self.store.native => self.achievement_view(),
             9 if self.store.native => self.craft_view(),
             11 if self.store.native => self.economy_view(),
@@ -496,6 +506,63 @@ impl App {
                 self.dashboard_link(5, "Manage characters"),
             ),
         )
+    }
+
+    fn section_home(&self, companion:bool)->El<'static> {
+        use crate::typography::{label as text,px};
+        let data=&self.reference.data;
+        let accent=self.scheme().accent;
+        let tile=|page:usize,name:&'static str,description:&'static str,summary:String|->El<'static>{
+            let content=column![
+                row![image(navigation::icon(page,accent)).width(36).height(36),
+                    horizontal_space(),text(summary).size(px(16)).style(appearance::paint(SAGE))]
+                    .align_y(Alignment::Center).spacing(10),
+                text(name).font(crate::typography::HEADING).size(px(24)),
+                text(description).size(px(16)).style(appearance::paint(MUTED))
+            ].width(Fill).spacing(12);
+            crate::keys::button(content).width(Fill).padding(22).on_press(Msg::Page(page))
+                .style(|theme,status|{
+                    let p=appearance::palette(theme);
+                    let over=matches!(status,button::Status::Hovered|button::Status::Pressed);
+                    button::Style{
+                        background:Some(if over {p.active}else{p.panel}.into()),
+                        border:Border{width:1.,radius:12.into(),color:if over {p.accent}else{p.map(EDGE)}},
+                        text_color:p.ink,..Default::default()
+                    }
+                }).into()
+        };
+        let mut body=Column::new().spacing(16);
+        let (primary,second,tests)=if companion {(6,14,15)}else{(7,5,8)};
+        if !self.section_hidden(primary) {
+            body=body.push(if companion {
+                tile(6,"Roster & builds","Choose a companion to review rapport, gear, skills and saved builds.",
+                    format!("{} companions",self.records(6).len()))
+            }else{
+                tile(7,"Player builds","Plan equipment and skill bars or change a character’s active build.",
+                    format!("{} builds",self.records(7).len()))
+            });
+        }
+        let mut pair=Vec::new();
+        if !self.section_hidden(second){
+            pair.push(if companion {
+                let status=crate::routines::board(data).map(|cards|{
+                    let (done,total)=cards.iter().enumerate().filter(|(i,_)|crate::routines::included(data,*i))
+                        .map(|(_,c)|c.progress()).fold((0,0),|(a,b),(x,y)|(a+x,b+y));
+                    format!("{done} / {total} activities")
+                }).unwrap_or_else(|_|"Review routines".into());
+                tile(14,"Companion Dailies","Check off activities and pin favorites to the Dashboard.",status)
+            }else{
+                tile(5,"Characters","Manage character profiles and classes.",format!("{} characters",self.records(5).len()))
+            });
+        }
+        if !self.section_hidden(tests){
+            pair.push(tile(tests,PAGES[tests].0,if companion {"Record an encounter and compare companion behavior."}
+                else {"Log performance and compare player builds."},format!("{} tests",self.records(tests).len())));
+        }
+        if self.window_width>=1120. && pair.len()==2 {
+            body=body.push(iced::widget::Row::with_children(pair).spacing(16));
+        }else{for item in pair {body=body.push(item);}}
+        body.into()
     }
 
     fn dashboard(&self) -> El<'_> {
@@ -710,7 +777,7 @@ impl App {
             tasks = tasks.push("No daily records.")
         }
         let mut roster = column![crate::typography::label("Roster").size(crate::typography::px(21))].spacing(14);
-        for i in [5, 6, 7, 8] {
+        for i in [5, 6, 7, 8, 15] {
             if self.section_hidden(i) { continue; }
             roster = roster.push(
                 row![
@@ -792,6 +859,9 @@ impl App {
             widgets.push((
                 "pinned_daily",
                 self.dashboard_pinned("daily", "Pinned Dailies", 2),
+            ));
+            widgets.push((
+                "pinned_companion", self.dashboard_pinned("companion", "Pinned Companion Dailies", 14),
             ));
             widgets.push((
                 "pinned_weekly",

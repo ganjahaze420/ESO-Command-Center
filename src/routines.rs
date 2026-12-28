@@ -22,6 +22,8 @@ pub const ROSTER:[(&str,&str,&str);8]=[
 #[serde(deny_unknown_fields)]
 pub struct Card {
     pub expanded:bool,
+    #[serde(default,skip_serializing_if="std::collections::BTreeSet::is_empty")]
+    pub pins:std::collections::BTreeSet<usize>,
     pub notes:String,
     pub activities:Vec<Step>,
 }
@@ -37,13 +39,14 @@ impl Card {
 pub type Board=[Card;8];
 pub fn board(v:&Value)->Result<Board>{
     if v["companionDailies"].is_null(){
-        return Ok(std::array::from_fn(|i|Card{expanded:true,notes:String::new(),
+        return Ok(std::array::from_fn(|i|Card{pins:Default::default(),expanded:true,notes:String::new(),
             activities:["Review gear and skills",IDEAS[i],"Test combat performance"].into_iter()
                 .map(|name|Step{title:name.into(),done:false}).collect()}));
     }
     let b:Board=serde_json::from_value(v["companionDailies"].clone())
         .map_err(|_|"Cannot read companion routines. Original data preserved.")?;
     if b.iter().any(|c|c.activities.len()>100){return Err("Too many companion activities.".into());}
+    if b.iter().any(|c|c.pins.iter().any(|&j|j>=c.activities.len())) {return Err("Invalid companion pin.".into());}
     Ok(b)
 }
 pub fn totals(b:&Board)->(usize,usize,usize){
@@ -63,7 +66,6 @@ pub fn reset(v:&mut Value){
 }
 #[derive(Default)]
 pub struct State {
-    pub open:bool,
     pub draft:Option<(usize,Card,Card)>,
     pub manage:bool,
     pub more:Option<usize>,
@@ -81,7 +83,7 @@ pub enum Action {
 #[derive(Clone,Debug)]
 pub enum Edit {
     Expand, Notes(String), Add, All, Title(usize,String), Done(usize,bool),
-    Delete(usize), Move(usize,usize),
+    Pin(usize), Delete(usize), Move(usize,usize),
 }
 fn change(v:&mut Value,i:usize,edit:Edit)->Result<()> {
     let mut b=board(v)?;
@@ -100,8 +102,18 @@ fn apply(c:&mut Card,edit:Edit)->Result<()> {
         All=>for a in list {a.done=true},
         Title(j,s) if j<list.len()=>list[j].title=s,
         Done(j,d) if j<list.len()=>list[j].done=d,
-        Delete(j) if j<list.len()=>{list.remove(j);}
-        Move(j,k) if j<list.len() && k<list.len()=>list.swap(j,k),
+        Pin(j) if j<list.len()=>{if !c.pins.remove(&j){c.pins.insert(j);}}
+        Delete(j) if j<list.len()=>{
+            list.remove(j);
+            c.pins=c.pins.iter().copied().filter(|&p|p!=j).map(|p|if p>j{p-1}else{p}).collect();
+        }
+        Move(j,k) if j<list.len() && k<list.len()=>{
+            list.swap(j,k);
+            let a=c.pins.remove(&j);
+            let b=c.pins.remove(&k);
+            if a {c.pins.insert(k);}
+            if b {c.pins.insert(j);}
+        }
         _=>return Err("Activity unavailable or 100 activity limit reached.".into()),
     }
     Ok(())
@@ -154,17 +166,7 @@ impl App {
             More(i)=>toggle(&mut self.routines.more,i),
             Note(i)=>toggle(&mut self.routines.note,i),
             Manage=>self.routines.manage = !self.routines.manage,
-            Show(open)=>{
-                if open {self.companions.photos=crate::companions::State::load(&self.reference.data).photos;}
-                if self.page!=2 {
-                    let task=self.update(Msg::Page(2));
-                    if self.page==2 {self.routines.open=open;}
-                    return task;
-                }
-                self.routines.open=open;
-                self.routines.confirm=false;
-            }
-
+            Show(open)=>return self.update(Msg::Page(if open {14}else{2})),
             Ask(b)=>self.routines.confirm=b,
             Profile(i)=>{
                 let nav=self.update(Msg::Page(6));
@@ -172,8 +174,8 @@ impl App {
                 return nav;
             }
             Journal(id)=>{
-                let nav=self.update(Msg::Page(8));
-                if self.page==8 {
+                let nav=self.update(Msg::Page(15));
+                if self.page==15 {
                     let new=self.journal_update(crate::journal::Action::New(true));
                     return nav.chain(new).chain(self.journal_update(crate::journal::Action::Set("","companionId",id)));
                 }
@@ -200,7 +202,7 @@ impl App {
                             let (i,original,draft)=self.routines.draft.as_ref().ok_or("No routine selected")?;
                             let mut cards=board(&v)?;
                             let current=&cards[*i];
-                            if current.notes!=original.notes || current.activities!=original.activities{
+                            if current.pins!=original.pins || current.notes!=original.notes || current.activities!=original.activities{
                                 return Err("The daily reset or another change updated this routine. Cancel and reopen it before editing.".into())
                             }
                             if draft.activities.iter().any(|a|a.title.trim().is_empty()){
@@ -245,6 +247,7 @@ fn routine_round_trip_and_reset()->Result<()>{
     assert_eq!(totals(&board(&v)?),(0,0,24));
     change(&mut v,0,Edit::Notes("Keep".into()))?;
     change(&mut v,0,Edit::Add)?;
+    change(&mut v,0,Edit::Pin(3))?;
     change(&mut v,0,Edit::Move(3,0))?;
     change(&mut v,0,Edit::All)?;
     change(&mut v,1,Edit::Done(0,true))?;
@@ -256,8 +259,10 @@ fn routine_round_trip_and_reset()->Result<()>{
     assert_eq!(totals(&b),(0,0,25));
     assert!(b[0].expanded);
     assert_eq!(b[0].notes,"Keep");
+    assert!(b[0].pins.contains(&0));
     assert_eq!(b[0].activities[0].title,"New activity");
     for _ in 0..4 {change(&mut v,0,Edit::Delete(0))?;}
     assert!(!board(&v)?[0].complete());
+    assert!(board(&v)?[0].pins.is_empty());
     Ok(())
 }

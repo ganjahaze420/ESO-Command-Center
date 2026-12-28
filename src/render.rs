@@ -51,7 +51,7 @@ fn screens() {
                 44..=46 => 13,
                 47 => 0,
                 48 => 13,
-                49 => 2,
+                49 => 14,
                 50 => 1,
                 51 => 11,
                 _ => screen,
@@ -135,7 +135,6 @@ fn screens() {
                 let _ = app.update(Msg::Backup(backup::Action::Reset));
             }
             if screen==49 {
-                app.routines.open=true;
                 let mut b=routines::board(&app.reference.data).unwrap();
                 b[0].expanded=true;
                 app.reference.data["companionDailies"]=serde_json::json!(b);
@@ -447,7 +446,7 @@ fn remembered_filters_pins_and_research() {
     assert_eq!(a.tasks.status, "Open");
     assert_eq!(a.tasks.q, "writ");
     assert_eq!(a.tasks.who, "a");
-    assert_eq!(a.pinned_done, [false, false, true]);
+    assert_eq!(a.pinned_done, [false, false, true, false]);
     assert_eq!(a.reference.data["items"][2]["pinned"], true);
     let _ = a.update(Msg::Page(3));
     assert_eq!(a.tasks.status, "Pinned");
@@ -938,7 +937,8 @@ fn companion_daily_navigation_and_storage() {
     assert!(!routines::board(&app.reference.data).unwrap()[0].complete());
     let _=app.update(Msg::Routine(R::Show(true)));
     let _=app.update(Msg::Routine(R::Journal("comp_bastian".into())));
-    assert_eq!(app.page,8);
+    assert_eq!(app.page,15);
+    assert!(app.journal.companion_list);
     assert_eq!(app.journal.draft["companionId"],"comp_bastian");
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -304,6 +304,16 @@ impl App {
                 )
                 .push(label("CURRENT BALANCES"))
                 .push(totals(b));
+        let result=st.report(d, chrono::Utc::now().with_timezone(&tz).date_naive());
+        if let Ok(report)=&result {
+            let r=report.sums;
+            body=body.push(row![
+                amount("INCOME",Some(r.income),GREEN),
+                amount("EXPENSES",Some(r.expense),RED),
+                amount("NET PROFIT",Some(r.net()),tint(r.net()))
+            ].spacing(12)).push(crate::typography::label(format!("{} · totals follow transaction filters",st.selection("period")))
+                .size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)));
+        }
             if f.review {
                 if f.mode == "reset" {
                     body=body.push(card(crate::typography::label(format!("This clears all {} transactions (including hidden entries), starting balances and trade history. Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
@@ -459,7 +469,7 @@ impl App {
             .on_input(|x| E(Field("search", x))),
         );
         body = body.push(card(filters));
-        let report = match st.report(d, chrono::Utc::now().with_timezone(&tz).date_naive()) {
+        let report = match result {
             Ok(r) => r,
             Err(e) => {
                 return body
@@ -467,10 +477,21 @@ impl App {
                     .into()
             }
         };
-        let (total, spending) = spending(&report);
-        let mut chart = column![title("Spending by category"),
-            crate::typography::label(format!("{} spent in this view · excludes balance adjustments", gold(total)))].spacing(9);
-        for (category, amount) in spending {
+        let income=st.chart_income;
+        let mut chart=column![row![
+            title(if income {"Income by category"}else{"Spending by category"}),
+            horizontal_space(),
+            link(if st.chart_hidden {"Show"}else{"Minimize"},ToggleChart)
+        ].align_y(Alignment::Center)].spacing(9);
+        if !st.chart_hidden {
+            let (total,entries)=by_category(&report,income);
+            chart=chart.push(btn(if income {"Show spending"}else{"Show income"},ToggleDirection));
+            chart=chart.push(crate::typography::label(if total==0 {
+                "No matching transactions. Check the type and category filters.".to_string()
+            }else{
+                format!("{} {} in this view · excludes balance adjustments",gold(total),if income{"earned"}else{"spent"})
+            }));
+        for (category, amount) in entries {
             let share = amount as f32 / total as f32;
             chart = chart.push(row![
                 crate::keys::button(crate::typography::button_text(category.clone()))
@@ -480,18 +501,11 @@ impl App {
             ].align_y(Alignment::Center))
             .push(progress_bar(0.0..=1.0, share).height(7));
         }
+        }
         body = body.push(card(chart));
         let r = report.sums;
         let limit = st.limit.max(50);
         body = body
-            .push(
-                row![
-                    amount("INCOME", Some(r.income), GREEN),
-                    amount("EXPENSES", Some(r.expense), RED),
-                    amount("NET PROFIT", Some(r.net()), tint(r.net()))
-                ]
-                .spacing(12),
-            )
             .push(
                 crate::typography::label(format!(
                     "Transactions   {}     /     Transfers   {}     /     {}",
