@@ -1,7 +1,7 @@
 //! A small visual companion to the reset engine's timezone-aware countdown.
 //! Only keep the latest two textures, even after theme and schedule changes.
 use super::*;
-use iced::widget::image::Handle;
+use iced::widget::{column, image::Handle};
 use std::cell::RefCell;
 
 const SIDE: u32 = 128;

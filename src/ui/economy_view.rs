@@ -508,7 +508,11 @@ impl App {
             chart=chart.push(crate::typography::label(if total==0 {
                 "No matching transactions. Check the type and category filters.".to_string()
             }else{
-                format!("{} {} in this view · excludes balance adjustments",gold(total),if income{"earned"}else{"spent"})
+                if income {
+                    format!("{} in this view · includes reconciled income", gold(total))
+                } else {
+                    format!("{} spent in this view · excludes balance adjustments", gold(total))
+                }
             }));
         for (category, amount) in entries {
             let share = amount as f32 / total as f32;

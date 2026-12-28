@@ -521,7 +521,7 @@ impl App {
                 ]
                 .align_y(Alignment::Center),
             );
-            body = body.push(test_progress(steps, st.step, wide && crate::typography::px(16) <= 18));
+            body = body.push(test_progress(steps, st.step, wide && crate::typography::px(16) <= 18.0));
         } else {
             body = body.push(
                 row![
