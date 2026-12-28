@@ -20,6 +20,25 @@ fn btn(name: &'static str, action: Action) -> El<'static> {
         .on_press(E(action))
         .into()
 }
+fn chart_mode(income: bool) -> El<'static> {
+    let segment = |name: &'static str, selected: bool| -> El<'static> {
+        let caption = crate::typography::button_text(name);
+        if selected {
+            container(caption.style(appearance::paint(SAGE)))
+                .padding([7, 14])
+                .style(|theme| {
+                    let palette = appearance::palette(theme);
+                    surface(theme, palette.active, palette.accent)
+                }).into()
+        } else {
+            crate::keys::button(caption).padding([7, 14]).style(button::text)
+                .on_press(E(ToggleDirection)).into()
+        }
+    };
+    row![segment("Spending", !income), segment("Income", income)]
+        .spacing(3).align_y(Alignment::Center).into()
+}
+
 fn reset_button(name: &'static str, action: Action) -> El<'static> {
     crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .padding([9, 14])
@@ -479,13 +498,13 @@ impl App {
         };
         let income=st.chart_income;
         let mut chart=column![row![
-            title(if income {"Income by category"}else{"Spending by category"}),
+            widget_heading(if income {"Income by category"}else{"Spending by category"}),
             horizontal_space(),
             link(if st.chart_hidden {"Show"}else{"Minimize"},ToggleChart)
         ].align_y(Alignment::Center)].spacing(9);
         if !st.chart_hidden {
             let (total,entries)=by_category(&report,income);
-            chart=chart.push(btn(if income {"Show spending"}else{"Show income"},ToggleDirection));
+            chart = chart.push(chart_mode(income));
             chart=chart.push(crate::typography::label(if total==0 {
                 "No matching transactions. Check the type and category filters.".to_string()
             }else{
