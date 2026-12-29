@@ -22,15 +22,17 @@ pub fn fixed_modes() -> impl Iterator<Item = &'static str> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Companion { Bastian, Sharp, Tanlorin }
+enum Companion { Bastian, Mirri, Sharp, Tanlorin }
 
 fn companion(c: &Value) -> Option<Companion> {
     match val(c, "id") {
         "comp_bastian" => Some(Companion::Bastian),
+        "comp_mirri" => Some(Companion::Mirri),
         "comp_sharp" => Some(Companion::Sharp),
         "comp_tanlorin" => Some(Companion::Tanlorin),
         _ => match val(c, "name").trim().to_ascii_lowercase().as_str() {
             "bastian hallix" => Some(Companion::Bastian),
+            "mirri elendis" => Some(Companion::Mirri),
             "sharp-as-night" => Some(Companion::Sharp),
             "tanlorin" => Some(Companion::Tanlorin),
             _ => None,
@@ -58,6 +60,7 @@ fn asset(who: Companion, art: Art) -> (&'static str, &'static [u8]) {
     }
     match who {
         Companion::Bastian => collection!("bastian"),
+        Companion::Mirri => collection!("mirri"),
         Companion::Sharp => collection!("sharp"),
         Companion::Tanlorin => collection!("tanlorin"),
     }
@@ -219,6 +222,7 @@ mod tests {
         let cache = Cache::default();
         let roster = [
             ("comp_bastian", "Bastian Hallix", Companion::Bastian),
+            ("comp_mirri", "Mirri Elendis", Companion::Mirri),
             ("comp_sharp", "Sharp-as-Night", Companion::Sharp),
             ("comp_tanlorin", "Tanlorin", Companion::Tanlorin),
         ];
