@@ -27,12 +27,13 @@ fn screens() {
         crate::typography::test_font(),
         Pixels(16.),
     ));
-    for (w, h) in [(1440, 900), (900, 660), (1912, 1010), (1748, 900)] {
+    for (w, h) in [(996, 1046), (1440, 900), (900, 660), (1912, 1010), (1748, 900)] {
         app.backups = Default::default();
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
         for page in 0..57 {
+            if w == 996 && !matches!(page,49..=51 | 53..=55) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55) {
                 continue;
             }
@@ -177,12 +178,14 @@ fn screens() {
             }
             if screen==50 {
                 app.path=Some("render-only".into());
-                app.planner.tasks=vec![Entry{title:"Test task".into(),expanded:true,steps:vec![data::Step::default()],..Default::default()}];
+                app.planner.tasks=vec![Entry{title:"Complete Telvanni Dailies".into(),expanded:true,steps:vec![data::Step{title:"Complete Delve Daily".into(),..Default::default()},data::Step{title:"Complete Bastian Nymic".into(),..Default::default()}],..Default::default()}];
             }
             if screen==51 {
-                app.reference.data["startingBalances"]=serde_json::json!({"carried":75000,"bank":700000});
+                app.economy.chart_income=false;
+                app.reference.data["startingBalances"]=serde_json::json!({"carried":0,"bank":1153000});
                 app.reference.data["transactions"]=serde_json::json!([
-                    {"id":"a","date":"2026-12-29T12:00:00Z","kind":"expense","category":"Repairs","amount":6500},
+                    {"id":"inc","date":"2026-12-29T10:00:00Z","kind":"income","category":"Loot & Rewards","amount":187636},
+                    {"id":"a","date":"2026-12-29T12:00:00Z","kind":"expense","category":"Repairs","amount":2896},
                     {"id":"b","date":"2026-12-29T13:00:00Z","kind":"expense","category":"Outfit Station","amount":9750},
                     {"id":"c","date":"2026-12-29T14:00:00Z","kind":"expense","category":"Gear","amount":13000},
                     {"id":"d","date":"2026-12-29T15:00:00Z","kind":"expense","category":"Wayshrine Travel","amount":3250}

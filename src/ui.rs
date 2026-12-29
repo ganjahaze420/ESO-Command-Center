@@ -385,7 +385,7 @@ impl App {
         }
         let mut rail_body = column![
             row![
-                image(self.logo.clone()).width(66).height(66),
+                image(navigation::ledger(navigation::Ledger::Compass,self.scheme().gold)).width(66).height(66),
                 crate::typography::label("ESO\nCommand\nCenter")
                     .font(crate::typography::HEADING).size(crate::typography::px(23))
             ]
@@ -596,7 +596,7 @@ impl App {
         use crate::typography::{label as text,px};
         let data=&self.reference.data;
         let accent=self.scheme().gold;
-        let wide = self.window_width >= 1250. && px(16) <= 18.;
+        let wide = self.window_width >= 1210. && px(16) <= 18.;
         let tile=|page:usize,name:&'static str,description:&'static str,summary:String|->El<'static>{
             let mut label=column![
                 text(name).font(crate::typography::HEADING).size(px(if wide {23} else {21})),
@@ -609,10 +609,10 @@ impl App {
                     label=label.push(meter(100. * done as f32 / total.max(1) as f32, SAGE));
                 }
             }
-            let content=row![image(navigation::icon(page,accent)).width(43).height(43),
+            let content=row![image(navigation::icon(page,accent)).width(48).height(48),
                 label, text("›").size(px(32)).style(appearance::paint(GOLD))]
                 .align_y(Alignment::Center).spacing(13).width(Fill);
-            let content = iced::widget::tooltip(container(content).center_y(if wide {96} else {80}),
+            let content = iced::widget::tooltip(container(content).center_y(if wide {104} else {68}),
                 text(description),iced::widget::tooltip::Position::Bottom).style(container::rounded_box);
             crate::keys::button(content).width(Fill).padding(14).on_press(Msg::Page(page))
                 .style(|theme,status|{

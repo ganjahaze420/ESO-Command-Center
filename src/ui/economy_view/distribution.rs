@@ -72,8 +72,20 @@ pub(super) fn view(scheme: &appearance::Scheme, total: i128, entries: Vec<(Strin
     for (i, (category, amount)) in entries.into_iter().enumerate() {
         let share = amount as f32 / total as f32;
         let tint = palette[i % palette.len()];
+        let glyph = match category.as_str() {
+            "Gear" => navigation::icon(15,scheme.gold),
+            "Materials" => navigation::ledger(Ledger::Leaf,scheme.gold),
+            "Outfit Station" => navigation::ledger(Ledger::Outfit,scheme.gold),
+            "Wayshrine Travel" => navigation::ledger(Ledger::Wayshrine,scheme.gold),
+            "Repairs" => navigation::ledger(Ledger::Repair,scheme.gold),
+            "Loot & Rewards" => navigation::ledger(Ledger::Loot,scheme.gold),
+            "Housing & Furnishings" => navigation::icon(0,scheme.gold),
+            "Listing Fees" | "Guild Trader Sales" => navigation::icon(11,scheme.gold),
+            _ => navigation::ledger(Ledger::Tag,scheme.gold),
+        };
         let name = crate::keys::button(crate::typography::button_text(category.clone()))
             .style(button::text).on_press(E(Field("category", category)));
+        let name=row![image(glyph).width(26).height(26), name].spacing(4).align_y(Alignment::Center);
         let value = crate::typography::label(format!("{}  ·  {:.1}%", gold(amount), share * 100.));
         let bar=progress_bar(0.0..=1., share).height(16)
             .style(move |theme| iced::widget::progress_bar::Style {
@@ -86,7 +98,7 @@ pub(super) fn view(scheme: &appearance::Scheme, total: i128, entries: Vec<(Strin
                 bar.width(iced::Length::FillPortion(3)),container(value).width(190).align_x(Alignment::End)]
                 .spacing(14).align_y(Alignment::Center));
         } else {
-            bars=bars.push(row![name,value].spacing(8).wrap()).push(bar);
+            bars=bars.push(row![container(name).width(Fill),value].spacing(8).align_y(Alignment::Center)).push(bar);
         }
     }
     match ring {

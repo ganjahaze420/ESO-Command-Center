@@ -26,16 +26,23 @@ impl App {
         if t.expanded {
             let editing=self.task_note.as_ref().filter(|(j,_)|*j==i);
             body=body.push(iced::widget::horizontal_rule(1)).push(row![card_action("+ Add subtask",send(Add)),
-                action(if editing.is_some(){"Done editing notes"}else{"Edit notes"},send(EditNotes))].spacing(8));
+                card_action(if editing.is_some(){"Done editing notes"}else{"Edit notes"},send(EditNotes))].spacing(12).wrap());
             if let Some((_,editor))=editing {
                 body=body.push(text_editor(editor).height(150).padding(12).on_action(move |x|send(Notes(x))));
-            } else if !t.notes.is_empty() {body=body.push(txt(t.notes.as_str()));}
+            } else if !t.notes.is_empty() {body=body.push(txt(t.notes.as_str()).style(appearance::paint(MUTED)));}
             for (j,s) in t.steps.iter().enumerate() {
-                let mut r=row![crate::keys::checkbox(format!("{}",j+1),s.done).on_toggle(move |b|send(Check(j,b))),
-                    text_input("Subtask",&s.title).on_input(move |x|send(Title(j,x))).padding(6)].spacing(6).align_y(Alignment::Center);
-                if j>0 { r=r.push(action("Up",send(Move(j,j-1)))); }
-                if j+1<t.steps.len(){ r=r.push(action("Down",send(Move(j,j+1)))); }
-                body=body.push(r.push(card_action("Delete",send(Delete(j)))));
+                let move_button = |name: &'static str, target: Option<usize>| {
+                    crate::keys::button(crate::typography::button_text(name))
+                        .style(button::text).width(68)
+                        .on_press_maybe(target.map(|to|send(Move(j,to))))
+                };
+                body=body.push(row![
+                    crate::keys::checkbox("",s.done).on_toggle(move |b|send(Check(j,b))),
+                    text_input("Subtask",&s.title).on_input(move |x|send(Title(j,x))).padding(9),
+                    move_button("Up",j.checked_sub(1)),
+                    move_button("Down",(j+1<t.steps.len()).then_some(j+1)),
+                    card_action("Delete",send(Delete(j)))
+                ].spacing(8).align_y(Alignment::Center));
             }
             if let Some(clock)=self.reminder.as_ref().filter(|c|c.task==i) {
                 let options=|end| (0..end).map(|n|format!("{n:02}")).collect::<Vec<_>>();
@@ -47,8 +54,8 @@ impl App {
                     ].align_y(Alignment::Center).spacing(7))
                     .push(row![action("Schedule",send(Due(clock.stamp()))),action("Cancel",send(Cancel))].spacing(8));
             } else {
-                let mut tools=row![action(if t.due.is_empty(){"Set reminder"}else{"Edit reminder"},send(Schedule))].spacing(8);
-                if !t.due.is_empty(){tools=tools.push(action("Clear reminder",send(Due(String::new()))));}
+                let mut tools=row![card_action(if t.due.is_empty(){"Set reminder"}else{"Edit reminder"},send(Schedule))].spacing(8);
+                if !t.due.is_empty(){tools=tools.push(card_action("Clear reminder",send(Due(String::new()))));}
                 body=body.push(tools);
             }
         }

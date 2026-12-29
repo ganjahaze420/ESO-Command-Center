@@ -56,31 +56,32 @@ impl App {
         // Leave the middle clear for the healer's hand. Let long names and
         // enlarged text wrap freely below the art instead of clipping the stack.
         let lines = [&name, &identity, &level, &title, &weapon];
-        if width < px(16) * 56. || name.chars().count() > 19 ||
+        let small = width < px(16) * 56.;
+        if width < px(16) * 38. || (small && lines.iter().any(|v| v.chars().count() > 23)) || name.chars().count() > 19 ||
             lines.iter().any(|v| v.chars().count() > 32 || v.contains('\n')) {
             return column![art, fallback].spacing(6).into();
         }
         let large = width >= px(16)*67.;
-        let mut stats = column![].spacing(if large {12} else {7});
+        let mut stats = column![].spacing(if small {5} else if large {12} else {7});
         if c["favorite"] == true {
             stats = stats.push(text("★  Favorite").size(px(16)).color(GOLD));
         }
-        let name_size = if name.chars().count() > 15 {32} else if large {44} else {36};
+        let name_size = if small {26} else if name.chars().count() > 15 {32} else if large {44} else {36};
         stats = stats.push(text(name).size(px(name_size)).font(crate::typography::HEADING).color(INK))
-            .push(text(details(&[&format!("Level {}",stat(c,"level")), &identity])).size(px(20)).color(INK));
+            .push(text(details(&[&format!("Level {}",stat(c,"level")), &identity])).size(px(if small {16} else {20})).color(INK));
         if !weapon.is_empty() && !title.to_lowercase().contains(&weapon.to_lowercase()) {
-            stats=stats.push(text(weapon).size(px(18)).color(INK));
+            stats=stats.push(text(weapon).size(px(if small {15} else {18})).color(INK));
         }
-        stats=stats.push(text(title).font(crate::typography::HEADING).size(px(24)).color(GOLD));
+        stats=stats.push(text(title).font(crate::typography::HEADING).size(px(if small {18} else {24})).color(GOLD));
         let rapport = stat(c,"rapport");
-        stats=stats.push(row![text("Rapport").size(px(19)).color(INK),
-            text(rapport.clone()).size(px(19)).color(SAGE)].spacing(16));
+        stats=stats.push(row![text("Rapport").size(px(if small {16} else {19})).color(INK),
+            text(rapport.clone()).size(px(if small {16} else {19})).color(SAGE)].spacing(16));
         // Stored rapport is a tier. Never infer points within the tier.
         if let Some(rank) = ["Disdainful","Irritated","Wary","Cordial","Friendly","Close","Allied","Companion"]
             .iter().position(|tier| *tier == rapport) {
             stats=stats.push(meter(rank as f32 * 100. / 7., SAGE));
         }
-        let panel=container(stats).padding(24).width(width * 0.42).center_y(Fill)
+        let panel=container(stats).padding(if small {14} else {24}).width(width * if small {0.48} else {0.42}).center_y(Fill)
             .style(|_|container::Style{background:Some(Color::from_rgba(0.02,0.04,0.02,0.32).into()),..Default::default()});
         container(iced::widget::stack![art,panel].width(Fill))
             .style(|theme|surface(theme,BG,EDGE)).padding(1).into()
@@ -144,19 +145,27 @@ impl App {
             .filter(|v| !s(v, "id").is_empty())
             .max_by_key(|v| (s(v,"date"),s(v,"updatedAt")))?;
         let title = journal::title(record);
-        if companion && self.window_width >= 1160. && px(16) <= 18. {
+        if companion && px(16) <= 18. {
             let build=&record["companionBuildSnapshot"];
-            let mut line=row![image(navigation::icon(15,self.scheme().gold)).width(42).height(42),
+            let mut line=row![image(navigation::ledger(navigation::Ledger::Beast,self.scheme().gold)).width(42).height(42),
                 column![text(title.clone()).size(px(22)).font(crate::typography::HEADING),
                 text(details(&[s(build,"name"),s(record,"date")])).style(appearance::paint(MUTED))]
                 .spacing(5).width(iced::Length::FillPortion(2))].spacing(14).align_y(Alignment::Center);
+            let mut metrics = row![].spacing(12).align_y(Alignment::Center).width(Fill);
             for (caption,result) in companion_view::history_highlights(record,s(build,"role")) {
-                line=line.push(column![text(caption).size(px(15)),
+                metrics=metrics.push(column![text(caption).size(px(15)),
                     text(result).font(crate::typography::HEADING).size(px(24)).style(appearance::paint(SAGE))]
                     .spacing(5).width(Fill));
             }
             let report=card_action("View report", Msg::Find(find::Action::Report(true,s(record,"id").to_owned())));
-            return Some(card(column![widget_heading("Last encounter"),line.push(report)].spacing(13)));
+            let mut summary=column![widget_heading("Last encounter")].spacing(13);
+            if self.window_width < 1200. {
+                summary=summary.push(line.push(report)).push(metrics);
+            } else {
+                line=line.push(container(metrics).width(iced::Length::FillPortion(5)));
+                summary=summary.push(line.push(report));
+            }
+            return Some(card(summary));
         }
         let mut summary = column![widget_heading(if companion { "Latest companion test" } else { "Latest player test" }),
             text(title.clone())].spacing(5).width(Fill);
