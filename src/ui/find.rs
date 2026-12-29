@@ -30,7 +30,7 @@ impl Key {
 #[derive(Debug,Clone)]
 pub(crate) enum Action {
     Open, Settings, Navigate, Query(String), Step(i32), PickPage(usize), Pick(usize), Activate, Clear, Close,
-    Context(usize,String,bool), Menu, Run(usize),
+    Report(bool, String), Context(usize,String,bool), Menu, Run(usize),
 }
 #[derive(Default)]
 pub(crate) struct State {
@@ -192,7 +192,7 @@ impl App {
                 if k.resolve(self).is_some(){self.finder.context=Some(k)}
             }
         }
-        _ if !self.finder.open=>return Task::none(),
+        _ if !self.finder.open && !matches!(a, Report(..)) => return Task::none(),
         Close=>{
             if self.finder.direct || self.finder.context.take().is_none(){self.dismiss_find();return Task::none()}
             self.finder.at=0;
@@ -210,8 +210,9 @@ impl App {
             }
         }
         Activate=>return self.find_action(if self.finder.context.is_some(){Run(self.finder.at)}else{Pick(self.finder.at)}),
-        Pick(_) | Run(_)=>{
+        Pick(_) | Run(_) | Report(..)=>{
             let (k,setting,index)=match a{
+                Report(companion, id) => (Key(if companion { 15 } else { 8 }, id, companion), None, 0),
                 Pick(i)=>{let Some(h)=self.finder.hits.get(i)else{return Task::none()};(h.key.clone(),h.setting,0)}
                 Run(i)=>{let Some(k)=self.finder.context.clone()else{return Task::none()};(k,None,i)}
                 _=>unreachable!()

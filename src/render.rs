@@ -966,6 +966,20 @@ fn deleting_a_character_only_clears_its_own_filter() {
 }
 
 #[test]
+fn section_report_opens_without_a_search_overlay() {
+    let (mut app, dir) = isolated("home-report");
+    app.setup = None;
+    let mut data = setup::fresh();
+    data["companionTests"] = serde_json::json!([{"id":"first","title":"Sharpfang"}]);
+    app.store.start(&mut app.reference, data).unwrap();
+    let _ = app.update(Msg::Page(17));
+    let _ = app.update(Msg::Find(ui::find::Action::Report(true, "first".into())));
+    assert_eq!(app.page, 15);
+    assert_eq!(app.journal.draft["id"], "first");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn companion_daily_navigation_and_storage() {
     use routines::{Action as R, Edit as E};
     let (mut app,dir)=isolated("routines");
@@ -1012,7 +1026,13 @@ fn routine_edits_and_sound_events(){
     let saved=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
     assert_eq!(routines::board(&saved).unwrap()[0].notes,"Test");
     assert_eq!(saved["settings"]["routineFilter"],1);
-    for action in [R::TypeDaily(4,"Daily hunt".into()),R::PinNew(4,true),R::AddDaily(4)]{
+    for action in [R::ToggleEntry(4), R::TypeDaily(4,"Daily hunt".into()), R::PinNew(4,true), R::ToggleEntry(4)] {
+        let _ = app.update(Msg::Routine(action));
+    }
+    assert_eq!(app.routines.adding, None);
+    assert_eq!(app.routines.pending[4], "Daily hunt");
+    assert!(app.routines.pin_new[4]);
+    for action in [R::ToggleEntry(4), R::AddDaily(4)]{
         let _=app.update(Msg::Routine(action));
     }
     assert!(sounds::take().is_empty());

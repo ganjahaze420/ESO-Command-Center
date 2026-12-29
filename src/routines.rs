@@ -66,6 +66,7 @@ pub fn reset(v:&mut Value){
 }
 #[derive(Default)]
 pub struct State {
+    pub adding: Option<usize>,
     pub pending:[String;8],
     pub pin_new:[bool;8],
     pub add_error:[String;8],
@@ -78,7 +79,7 @@ pub struct State {
 }
 #[derive(Clone,Debug)]
 pub enum Action {
-    TypeDaily(usize,String), PinNew(usize,bool), AddDaily(usize),
+    ToggleEntry(usize), TypeDaily(usize,String), PinNew(usize,bool), AddDaily(usize),
     ExpandAll(bool), Begin(usize), Cancel, Save, Manage, More(usize), Note(usize),
     Include(usize,bool), Auto(bool), Unlock(usize,bool), Suggest(String),
     Show(bool), Filter(usize), Ask(bool), Reset, Profile(usize), Journal(String),
@@ -173,6 +174,7 @@ impl App {
             if !matches!(a,Save){return Task::none()}
         }
         match a {
+            ToggleEntry(i) if i < 8 => toggle(&mut self.routines.adding, i),
             TypeDaily(i,s) if i<8=>{
                 self.routines.pending[i]=s;
                 self.routines.add_error[i].clear();
@@ -186,6 +188,7 @@ impl App {
                 match result {
                     Err(e)=>self.routines.add_error[i]=e,
                     Ok(())=>{
+                        self.routines.adding = None;
                         self.routines.pending[i].clear();
                         self.routines.pin_new[i]=false;
                         self.routines.add_error[i].clear();
