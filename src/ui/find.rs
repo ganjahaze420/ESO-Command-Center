@@ -192,7 +192,7 @@ impl App {
                 if k.resolve(self).is_some(){self.finder.context=Some(k)}
             }
         }
-        _ if !self.finder.open=>return Task::none(),
+        _ if !self.finder.open && !matches!(a, Report(..)) => return Task::none(),
         Close=>{
             if self.finder.direct || self.finder.context.take().is_none(){self.dismiss_find();return Task::none()}
             self.finder.at=0;

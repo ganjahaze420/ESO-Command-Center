@@ -935,6 +935,20 @@ fn deleting_a_character_only_clears_its_own_filter() {
 }
 
 #[test]
+fn section_report_opens_without_a_search_overlay() {
+    let (mut app, dir) = isolated("home-report");
+    app.setup = None;
+    let mut data = setup::fresh();
+    data["companionTests"] = serde_json::json!([{"id":"first","title":"Sharpfang"}]);
+    app.store.start(&mut app.reference, data).unwrap();
+    let _ = app.update(Msg::Page(17));
+    let _ = app.update(Msg::Find(ui::find::Action::Report(true, "first".into())));
+    assert_eq!(app.page, 15);
+    assert_eq!(app.journal.draft["id"], "first");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn companion_daily_navigation_and_storage() {
     use routines::{Action as R, Edit as E};
     let (mut app,dir)=isolated("routines");
