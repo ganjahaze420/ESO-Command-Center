@@ -162,7 +162,7 @@ pub fn balances(data: &Value) -> Balance {
 }
 #[derive(Debug, Clone)]
 pub enum Action {
-    ToggleChart, ToggleDirection,
+    ToggleChart, ToggleDirection, ToggleRing,
     Start(&'static str),
     Edit(usize),
     Delete(usize),
@@ -181,6 +181,7 @@ use Action::*;
 pub struct State {
     pub chart_hidden: bool,
     pub chart_income: bool,
+    pub ring_hidden: bool,
     pub filter: Value,
     pub limit: usize,
     pub form: Option<Form>,
@@ -554,6 +555,7 @@ impl State {
             app.store.notice.clear()
         }
         match a {
+            ToggleRing => self.ring_hidden = !self.ring_hidden,
             ToggleChart=>self.chart_hidden = !self.chart_hidden,
             ToggleDirection=>self.chart_income = !self.chart_income,
             Start(mode) => {

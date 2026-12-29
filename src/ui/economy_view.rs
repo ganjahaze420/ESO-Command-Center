@@ -1,4 +1,5 @@
 use super::*;
+mod distribution;
 use crate::companions::rows;
 use crate::economy::{Action::*, *};
 use iced::widget::{column, progress_bar};
@@ -504,7 +505,11 @@ impl App {
         ].align_y(Alignment::Center)].spacing(9);
         if !st.chart_hidden {
             let (total,entries)=by_category(&report,income);
-            chart = chart.push(chart_mode(income));
+            let mut controls = row![chart_mode(income)].spacing(12).align_y(Alignment::Center);
+            if total > 0 {
+                controls = controls.push(link(if st.ring_hidden { "Show chart" } else { "Bars only" }, ToggleRing));
+            }
+            chart = chart.push(controls.wrap());
             chart=chart.push(crate::typography::label(if total==0 {
                 "No matching transactions. Check the type and category filters.".to_string()
             }else{
@@ -514,16 +519,12 @@ impl App {
                     format!("{} spent in this view · excludes balance adjustments", gold(total))
                 }
             }));
-        for (category, amount) in entries {
-            let share = amount as f32 / total as f32;
-            chart = chart.push(row![
-                crate::keys::button(crate::typography::button_text(category.clone()))
-                    .style(button::text).on_press(E(Field("category", category))),
-                horizontal_space(),
-                crate::typography::label(format!("{}  ·  {:.1}%", gold(amount), share * 100.0))
-            ].align_y(Alignment::Center))
-            .push(progress_bar(0.0..=1.0, share).height(7));
-        }
+            if total > 0 {
+                chart = chart.push(distribution::view(
+                    self.scheme(), total, entries, !st.ring_hidden,
+                    self.window_width >= 1180. && crate::typography::px(16) <= 18.,
+                ));
+            }
         }
         body = body.push(card(chart));
         let r = report.sums;
