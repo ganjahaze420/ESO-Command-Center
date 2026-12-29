@@ -981,7 +981,13 @@ fn routine_edits_and_sound_events(){
     let saved=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
     assert_eq!(routines::board(&saved).unwrap()[0].notes,"Test");
     assert_eq!(saved["settings"]["routineFilter"],1);
-    for action in [R::TypeDaily(4,"Daily hunt".into()),R::PinNew(4,true),R::AddDaily(4)]{
+    for action in [R::ToggleEntry(4), R::TypeDaily(4,"Daily hunt".into()), R::PinNew(4,true), R::ToggleEntry(4)] {
+        let _ = app.update(Msg::Routine(action));
+    }
+    assert_eq!(app.routines.adding, None);
+    assert_eq!(app.routines.pending[4], "Daily hunt");
+    assert!(app.routines.pin_new[4]);
+    for action in [R::ToggleEntry(4), R::AddDaily(4)]{
         let _=app.update(Msg::Routine(action));
     }
     assert!(sounds::take().is_empty());

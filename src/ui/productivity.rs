@@ -149,20 +149,31 @@ impl App {
                 let val=|k|crate::companions::val(p,k);
                 if !val("level").is_empty(){meta.push_str(&format!(" · Lv. {}",val("level")));}
                 if !val("rapport").is_empty(){meta.push_str(&format!(" · {}",val("rapport")));}
-                head=head.push(crate::keys::button(super::companion_view::face(p,self.companions.photos.get(val("id")),46.))
+                head=head.push(crate::keys::button(super::companion_view::face(p,self.companions.photos.get(val("id")),56.))
                     .on_press(send(Profile(index))).padding(0).style(button::text));
             }
             let color=if c.complete(){SAGE}else{INK};
-            head=head.push(crate::keys::button(column![txt(title(i)).size(19).style(crate::appearance::paint(color)),
+            head=head.push(crate::keys::button(column![txt(title(i)).font(crate::typography::HEADING).size(crate::typography::px(21)).style(crate::appearance::paint(color)),
                 txt(meta).size(14).style(crate::appearance::paint(MUTED))].spacing(4))
                 .width(Fill).padding(1).style(button::text).on_press(edit(Change::Expand)))
-                .push(txt(if c.complete(){"Done".into()}else{format!("{n}/{z}")}).style(crate::appearance::paint(color)))
+                .push(txt(if c.complete(){"✓ Done".into()}else{format!("{n}/{z}")}).style(crate::appearance::paint(color)))
                 .push(quiet(if c.expanded{"⌃"}else{"⌄"},Edit(i,Change::Expand)));
             let mut body=column![head,progress_bar(0.0..=1.,n as f32/z.max(1) as f32).height(5)].spacing(11);
-            if !c.expanded {
-                body=body.push(quiet("Add daily…",Edit(i,Change::Expand)));
-            }
             if c.expanded {
+                for (j,a) in c.activities.iter().enumerate(){
+                    body=body.push(row![
+                        crate::keys::checkbox(a.title.clone(),a.done).width(Fill).on_toggle(move |x|edit(Change::Done(j,x))),
+                        quiet(if c.pins.contains(&j){"Unpin"}else{"Pin"},Edit(i,Change::Pin(j)))
+                    ].spacing(6).align_y(Alignment::Center));
+                }
+            }
+            let entering = self.routines.adding == Some(i);
+            if !entering {
+                let action = if !self.routines.pending[i].is_empty() { "Resume draft" }
+                    else if z == 0 { "+ Add first daily" } else { "+ Add daily" };
+                body = body.push(quiet(action, ToggleEntry(i)));
+            } else {
+                body=body.push(iced::widget::horizontal_rule(1));
                 let pending=&self.routines.pending[i];
                 let add=send(AddDaily(i));
                 let mut submit=crate::keys::button(crate::typography::button_text("Add daily")).padding([9,12]);
@@ -179,18 +190,12 @@ impl App {
                     shortcuts=shortcuts.push(crate::keys::picker(ideas,None::<String>,move|s|send(TypeDaily(i,s)))
                         .placeholder("Suggestions").padding(6));
                 }
-                body=body.push(shortcuts.wrap());
+                body=body.push(shortcuts.push(quiet("Hide entry",ToggleEntry(i))).wrap());
                 if !self.routines.add_error[i].is_empty(){
                     body=body.push(txt(self.routines.add_error[i].clone()).style(crate::appearance::paint(iced::color!(0xff9d94))));
                 }
-                body=body.push(iced::widget::horizontal_rule(1));
-                for (j,a) in c.activities.iter().enumerate(){
-                    body=body.push(row![
-                        crate::keys::checkbox(a.title.clone(),a.done).width(Fill).on_toggle(move |x|edit(Change::Done(j,x))),
-                        quiet(if c.pins.contains(&j){"Unpin"}else{"Pin"},Edit(i,Change::Pin(j)))
-                    ].spacing(6).align_y(Alignment::Center));
-                }
-                if z==0{body=body.push(txt("Add your first daily above.").style(crate::appearance::paint(MUTED)));}
+            }
+            if c.expanded {
                 let mut bar=row![quiet("Edit list",Begin(i))].spacing(6).align_y(Alignment::Center);
                 if !c.notes.trim().is_empty(){bar=bar.push(quiet(if self.routines.note==Some(i){"Hide notes"}else{"Notes"},Note(i)));}
                 if n<z{bar=bar.push(quiet("Check all",Edit(i,Change::All)));}

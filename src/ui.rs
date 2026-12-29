@@ -7,6 +7,7 @@ mod economy_view;
 mod journal_view;
 mod maintenance_view;
 mod navigation;
+mod adventurer;
 mod reset_gauge;
 mod player_view;
 mod preferences;
@@ -578,6 +579,9 @@ impl App {
         };
         let mut body=Column::new().spacing(16);
         let (primary,second,tests)=if companion {(6,14,15)}else{(7,5,8)};
+        if let Some(profile) = self.featured_profile(companion) {
+            body = body.push(profile);
+        }
         if !self.section_hidden(primary) {
             body=body.push(if companion {
                 tile(6,"Roster & builds","Choose a companion to review rapport, gear, skills and saved builds.",
@@ -607,6 +611,11 @@ impl App {
         if self.window_width>=1120. && pair.len()==2 {
             body=body.push(iced::widget::Row::with_children(pair).spacing(16));
         }else{for item in pair {body=body.push(item);}}
+        if !self.section_hidden(tests) {
+            if let Some(report) = self.latest_report(companion) {
+                body = body.push(report);
+            }
+        }
         body.into()
     }
 
