@@ -1,7 +1,8 @@
 use super::*;
 use crate::companions::rows;
 use crate::economy::{Action::*, *};
-use iced::widget::{column, progress_bar};
+use iced::widget::{column, progress_bar}; // category chart
+
 use Msg::Economy as E;
 const GREEN: Color = iced::color!(0x9ad19a);
 const RED: Color = iced::color!(0xf09d96);
@@ -220,7 +221,7 @@ impl App {
         let b = balances(&self.reference.data);
         card(
             column![
-                widget_heading("Economy"),
+                widget_title(self.scheme(), 11, "Economy"),
                 crate::typography::label(display(b.total()))
                     .size(crate::typography::px(24))
                     .style(crate::appearance::paint(GOLD)),
@@ -234,7 +235,7 @@ impl App {
     }
     pub(super) fn goal_widget(&self) -> El<'_> {
         let d = &self.reference.data;
-        let mut v = column![widget_heading("Gold goal")].spacing(9);
+        let mut v = column![widget_title(self.scheme(), 4, "Gold goal")].spacing(9);
         if let Some(t) = self.reference.rows("items").iter().find(|t| {
             tasks::economy(t)
                 && !tasks::completed(d, t)
@@ -247,9 +248,9 @@ impl App {
             };
             let p = tasks::percent(d, t);
             v = v
-                .push(title(s(t, "title")))
+                .push(crate::typography::label(s(t, "title")).font(crate::typography::BUTTON))
                 .push(crate::typography::label(format!("{m}   ·   {p:.0}%")).style(crate::appearance::paint(SAGE)))
-                .push(progress_bar(0.0..=100.0, p).height(8))
+                .push(meter(p, GOLD))
                 .push(
                     crate::typography::label(format!(
                         "{} / {}",
