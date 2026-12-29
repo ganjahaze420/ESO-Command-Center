@@ -4,7 +4,7 @@ use crate::{
     cycles,
     tasks::{Action::*, *},
 };
-use iced::widget::{column, horizontal_rule, progress_bar, Row};
+use iced::widget::{column, horizontal_rule, Row};
 use Msg::Tracker as T;
 fn btn(t: &'static str, a: Action) -> El<'static> {
     crate::keys::button(crate::typography::button_text(t).size(crate::typography::px(15)))
@@ -243,7 +243,7 @@ fn task_card<'a>(
     if numeric || !subs.is_empty() {
         let pct = percent(v, t);
         let mut progress = row![
-            progress_bar(0.0..=100., pct).height(9),
+            meter(pct, SAGE),
             crate::typography::label(format!("{}%", pct.floor()))
                 .style(crate::appearance::paint(SAGE))
                 .size(crate::typography::px(14))
@@ -474,7 +474,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         };
 
         let summary = row![
-            progress_bar(0.0..=100.0, percentage).height(8),
+            meter(percentage, SAGE),
             crate::typography::label(format!("{:.0}%", percentage))
                 .size(crate::typography::px(14))
                 .style(crate::appearance::paint(SAGE))
@@ -602,10 +602,8 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         let slot = if page==14 {3} else {page-2};
         let done = self.pinned_done[slot];
         let mut group = column![
-            row![
-                crate::typography::label(title).width(Fill).style(crate::appearance::paint(SAGE)),
-                self.dashboard_link(page, "View all")
-            ].spacing(6).align_y(Alignment::Center),
+            widget_title(self.scheme(), page, title),
+            self.dashboard_link(page, "View all"),
             row![
                 crate::keys::button(crate::typography::button_text("Open").size(crate::typography::px(15)))
                     .padding([3, 9])
@@ -624,7 +622,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                     })
                     .on_press(Msg::PinnedView(slot, true))
             ]
-            .spacing(5)
+            .spacing(5).wrap()
         ]
         .spacing(9);
 
@@ -639,8 +637,16 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                     let activity=&c.activities[j];
                     if activity.done!=done {continue}
                     if first {
-                        let name=routines::profile(v,i).map(|(_,p)|s(p,"name")).filter(|x|!x.is_empty()).unwrap_or(routines::ROSTER[i].1);
-                        group=group.push(crate::typography::label(name.to_owned()).style(crate::appearance::paint(GOLD)));
+                        let profile = routines::profile(v, i).map(|(_, p)| p);
+                        let name = profile.map(|p| s(p, "name")).filter(|x| !x.is_empty())
+                            .unwrap_or(routines::ROSTER[i].1);
+                        let mut identity = row![].align_y(Alignment::Center).spacing(8);
+                        if let Some(p) = profile {
+                            let photo = self.companions.photos.get(s(p, "id"));
+                            identity = identity.push(super::companion_view::face(p, photo, 36.));
+                        }
+                        group = group.push(identity.push(crate::typography::label(name.to_owned())
+                            .font(crate::typography::BUTTON).style(appearance::paint(GOLD))));
                         first=false;
                     }
                     group=group.push(row![
@@ -663,12 +669,17 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         }
         }
 
+        if n > 0 {
+            group = group.push(crate::typography::label(format!("{n} {}",
+                if done { "completed" } else { "remaining" }))
+                .size(crate::typography::px(14)).style(appearance::paint(if done { SAGE } else { MUTED })));
+        }
         if n == 0 {
             group = group.push(
                 crate::typography::label(if done {
-                    "No completed pins."
+                    "Completed pinned tasks will appear here."
                 } else {
-                    "No open pins."
+                    "Pin an unfinished task from the full list to see it here."
                 })
                 .size(crate::typography::px(14))
                 .style(crate::appearance::paint(MUTED)),

@@ -232,14 +232,15 @@ pub fn route(t: &Value) -> String {
     }
     .into()
 }
-/// Use the filtered ledger, including actual repairs paid during reconciliation.
+/// Count all income, including reconciled gold. Only actual paid repairs
+/// count as spending among reconciled expenses.
 pub fn by_category(report: &Report<'_>, income:bool) -> (i128, Vec<(String, i128)>) {
     let mut totals = std::collections::BTreeMap::new();
     let mut total = 0;
     for (_, t, _) in &report.list {
         let kind=if income {"income"}else{"expense"};
         let repair=!income && (t["paidRepair"]==true || t["description"]=="Repairs already paid");
-        if t["kind"] != kind || (t["reconciliation"] == true && !repair) {
+        if t["kind"] != kind || (!income && t["reconciliation"] == true && !repair) {
             continue;
         }
         let amount = i128::from(num(&t["amount"]));
@@ -256,6 +257,7 @@ pub fn by_category(report: &Report<'_>, income:bool) -> (i128, Vec<(String, i128
 pub fn category(t: &Value) -> &str {
     let s = val(t, "category");
     match s.trim() {
+        "" if t["kind"] == "income" && t["reconciliation"] == true => "Loot & Rewards",
         "" => "Uncategorized",
         "Services & Travel" => "Outfit Station",
         label => label,
@@ -855,6 +857,31 @@ mod tests {
         assert_eq!(a.reference.data["transactions"][0]["amount"], 1001);
         fs::remove_dir_all(dir).unwrap()
     }
+    #[test]
+    fn reconciled_gold_in_income_breakdown() {
+        let mut data = json!({"transactions":[
+            {"kind":"income","category":"Other","amount":40000},
+            {"kind":"income","category":"Guild Trader Sales","amount":32550},
+            {"kind":"income","category":"Loot & Rewards","amount":2545,"reconciliation":true},
+            {"kind":"expense","category":"Repairs","amount":25,"paidRepair":true,"reconciliation":true},
+            {"kind":"transfer","amount":72000}
+        ]});
+        let mut state = State::default();
+        let day = Utc::now().date_naive();
+        let report = state.report(&data, day).unwrap();
+        let (total, parts) = by_category(&report, true);
+        assert_eq!(total, 75095);
+        assert_eq!(parts[2], ("Loot & Rewards".into(), 2545));
+        assert_eq!(by_category(&report, false).0, 25);
+
+        data["transactions"][2]["category"] = json!("");
+        state.filter = json!({"category":"Loot & Rewards"});
+        assert_eq!(by_category(&state.report(&data, day).unwrap(), true).0, 2545);
+        data["transactions"][2]["category"] = json!("Other");
+        state.filter = json!({"category":"Other"});
+        assert_eq!(by_category(&state.report(&data, day).unwrap(), true).0, 42545);
+    }
+
     #[test]
     fn spending_history() {
         let mut v = json!({"transactions":[

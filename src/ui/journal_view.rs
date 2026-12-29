@@ -35,6 +35,58 @@ fn entry(label: &str, x: &str, cb: impl Fn(String) -> Action + 'static) -> El<'s
     .width(Fill)
     .into()
 }
+fn test_progress(steps: [&'static str; 4], current: u8, wide: bool) -> El<'static> {
+    use crate::typography::{label as text, px};
+    let mut bar = iced::widget::Row::new().spacing(5);
+    for (i, name) in steps.into_iter().enumerate() {
+        let number = i as u8 + 1;
+        let completed = number < current;
+        let active = number == current;
+        let tint = if completed { SAGE } else if active { GOLD } else { MUTED };
+        let mark = if completed { "✓".to_owned() } else { number.to_string() };
+        let circle = container(text(mark).font(crate::typography::BUTTON)
+            .style(appearance::paint(tint)))
+            .center(px(32))
+            .style(move |theme| {
+                let p = appearance::palette(theme);
+                container::Style {
+                    background: Some((if active { p.panel } else { p.bg }).into()),
+                    border: Border {
+                        color: p.foreground(tint),
+                        width: if active { 2. } else { 1. },
+                        radius: 50.into(),
+                    },
+                    ..Default::default()
+                }
+            });
+        let line = |visible: bool, filled: bool| {
+            container(horizontal_space()).width(Fill).height(2)
+                .style(move |theme| {
+                    let p = appearance::palette(theme);
+                    let color = if filled { p.accent } else { p.edge };
+                    container::Style {
+                        background: visible.then(|| color.into()),
+                        ..Default::default()
+                    }
+                })
+        };
+        let track = row![line(number > 1, number <= current), circle, line(number < 4, completed)]
+            .align_y(Alignment::Center);
+        let mut item = column![track].spacing(6).width(Fill);
+        if wide {
+            item = item.push(container(text(name).size(px(15))
+                .style(appearance::paint(tint))).center_x(Fill));
+        }
+        bar = bar.push(item);
+    }
+    if wide {
+        bar.into()
+    } else {
+        let index = usize::from(current.saturating_sub(1)).min(3);
+        column![bar, widget_heading(steps[index])].spacing(8).into()
+    }
+}
+
 fn companion_group(name:&'static str)->&'static str {
     match name {
         "Damage / DPS"=>"Damage dealt by the companion",
@@ -465,25 +517,11 @@ impl App {
                 row![
                     sub(format!("{kind} test   /   {} of 4", st.step)),
                     horizontal_space(),
-                    btn("Cancel", Leave(None, None))
+                    link("Cancel", Leave(None, None))
                 ]
                 .align_y(Alignment::Center),
             );
-            let mut tab = iced::widget::Row::new().spacing(10);
-            for (i, l) in steps.iter().enumerate() {
-                let n = i as u8 + 1;
-                tab = tab.push(
-                    crate::typography::label(format!("{n}  {l}"))
-                        .size(if wide { 16 } else { 13 })
-                        .style(crate::appearance::paint(if n == st.step {
-                            GOLD
-                        } else {
-                            MUTED
-                        }))
-                        .width(Fill),
-                )
-            }
-            body = body.push(tab);
+            body = body.push(test_progress(steps, st.step, wide && crate::typography::px(16) <= 18.0));
         } else {
             body = body.push(
                 row![

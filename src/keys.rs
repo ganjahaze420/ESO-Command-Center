@@ -19,9 +19,23 @@ pub(crate) struct Control<W,M>{
     checked:Option<bool>,
     arrows:Option<Box<(M,M)>>,
 }
+// Keep pointer and keyboard controls on the same geometry in every scheme.
+fn finish_button(mut style: btn::Style, theme: &Theme, status: btn::Status) -> btn::Style {
+    let p = crate::appearance::palette(theme);
+    if style.border.width == 0. {
+        style.border.radius = 7.into();
+    }
+    if matches!(status, btn::Status::Hovered | btn::Status::Pressed)
+        && style.border.width == 0. {
+        style.border.color = iced::Color { a: 0.75, ..p.accent };
+        style.border.width = 1.;
+    }
+    style
+}
+
 pub(crate) type KeyButton<'a,M>=Control<Button<'a,M>,M>;
 pub(crate) fn button<'a,M:Clone+'a>(body:impl Into<Element<'a,M>>)->KeyButton<'a,M>{
-    Control{widget:btn(body),action:None,arrows:None,checked:None}
+    Control{widget:btn(body).padding([7, 11]).style(|theme, status| finish_button(btn::primary(theme,status), theme,status)),action:None,arrows:None,checked:None}
 }
 impl<'a,M:Clone+'a> Control<Button<'a,M>,M>{
     pub fn on_press(self,m:M)->Self{self.on_press_maybe(Some(m))}
@@ -33,7 +47,7 @@ impl<'a,M:Clone+'a> Control<Button<'a,M>,M>{
     pub fn width(mut self,w:impl Into<Length>)->Self{self.widget=self.widget.width(w);self}
     pub fn padding(mut self,p:impl Into<Padding>)->Self{self.widget=self.widget.padding(p);self}
     pub fn style(mut self,s:impl Fn(&Theme,btn::Status)->btn::Style+'a)->Self{
-        self.widget=self.widget.style(s);self
+        self.widget=self.widget.style(move |theme,status| finish_button(s(theme,status), theme,status));self
     }
 }
 pub(crate) fn checkbox<'a,M:Clone+'a>(name:impl Into<String>,checked:bool)->Control<Checkbox<'a,M>,M>{
@@ -99,7 +113,7 @@ impl<M:Clone,W:Widget<M,Theme,Renderer>> Widget<M,Theme,Renderer> for Control<W,
     fn draw(&self,t:&Tree,r:&mut Renderer,theme:&Theme,style:&renderer::Style,l:Layout<'_>,c:mouse::Cursor,v:&Rectangle){
         self.widget.draw(&t.children[0],r,theme,style,l,c,v);
         if t.state.downcast_ref::<Focus>().0{
-            r.fill_quad(renderer::Quad{bounds:l.bounds().expand(2.),border:Border{width:2.,radius:3.into(),color:theme.palette().text},..Default::default()},iced::Color::TRANSPARENT);
+            r.fill_quad(renderer::Quad{bounds:l.bounds().expand(2.),border:Border{width:2.,radius:8.into(),color:crate::appearance::palette(theme).gold},..Default::default()},iced::Color::TRANSPARENT);
         }
     }
     fn overlay<'b>(&'b mut self,t:&'b mut Tree,l:Layout<'_>,r:&Renderer,v:iced::Vector)->Option<iced::advanced::overlay::Element<'b,M,Theme,Renderer>>{
@@ -160,7 +174,20 @@ where T:Clone+ToString+PartialEq+'a,L:Borrow<[T]>+'a,M:Clone+'a{
         let next=at.map_or(0,|i|(i+1)%n);
         Box::new((choose(list[previous].clone()),choose(list[next].clone())))
     });
-    Control{widget:PickList::new(options,selected,choose).text_size(crate::typography::px(16)),checked:None,arrows,action:None}
+    Control{widget:PickList::new(options,selected,choose).text_size(crate::typography::px(16))
+        .padding([8,10]).style(|theme, status| {
+            let p = crate::appearance::palette(theme);
+            let mut style = iced::widget::pick_list::default(theme, status);
+            style.background = p.rail.into();
+            style.text_color = p.ink;
+            style.placeholder_color = p.muted;
+            style.handle_color = p.gold;
+            style.border = Border {
+                radius: 7.into(), width: 1.,
+                color: if matches!(status, iced::widget::pick_list::Status::Active) { p.edge } else { p.accent }
+            };
+            style
+        }),checked:None,arrows,action:None}
 }
 impl<'a,T,L,M> Control<PickList<'a,T,L,T,M>,M>
 where T:Clone+ToString+PartialEq+'a,L:Borrow<[T]>+'a,M:Clone+'a{

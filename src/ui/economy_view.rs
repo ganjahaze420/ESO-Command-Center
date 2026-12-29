@@ -1,7 +1,8 @@
 use super::*;
 use crate::companions::rows;
 use crate::economy::{Action::*, *};
-use iced::widget::{column, progress_bar};
+use iced::widget::{column, progress_bar}; // category chart
+
 use Msg::Economy as E;
 const GREEN: Color = iced::color!(0x9ad19a);
 const RED: Color = iced::color!(0xf09d96);
@@ -20,6 +21,25 @@ fn btn(name: &'static str, action: Action) -> El<'static> {
         .on_press(E(action))
         .into()
 }
+fn chart_mode(income: bool) -> El<'static> {
+    let segment = |name: &'static str, selected: bool| -> El<'static> {
+        let caption = crate::typography::button_text(name);
+        if selected {
+            container(caption.style(appearance::paint(SAGE)))
+                .padding([7, 14])
+                .style(|theme| {
+                    let palette = appearance::palette(theme);
+                    surface(theme, palette.active, palette.accent)
+                }).into()
+        } else {
+            crate::keys::button(caption).padding([7, 14]).style(button::text)
+                .on_press(E(ToggleDirection)).into()
+        }
+    };
+    row![segment("Spending", !income), segment("Income", income)]
+        .spacing(3).align_y(Alignment::Center).into()
+}
+
 fn reset_button(name: &'static str, action: Action) -> El<'static> {
     crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
         .padding([9, 14])
@@ -201,7 +221,7 @@ impl App {
         let b = balances(&self.reference.data);
         card(
             column![
-                label("ECONOMY"),
+                widget_title(self.scheme(), 11, "Economy"),
                 crate::typography::label(display(b.total()))
                     .size(crate::typography::px(24))
                     .style(crate::appearance::paint(GOLD)),
@@ -215,7 +235,7 @@ impl App {
     }
     pub(super) fn goal_widget(&self) -> El<'_> {
         let d = &self.reference.data;
-        let mut v = column![label("GOLD GOAL")].spacing(9);
+        let mut v = column![widget_title(self.scheme(), 4, "Gold goal")].spacing(9);
         if let Some(t) = self.reference.rows("items").iter().find(|t| {
             tasks::economy(t)
                 && !tasks::completed(d, t)
@@ -228,9 +248,9 @@ impl App {
             };
             let p = tasks::percent(d, t);
             v = v
-                .push(title(s(t, "title")))
+                .push(crate::typography::label(s(t, "title")).font(crate::typography::BUTTON))
                 .push(crate::typography::label(format!("{m}   ·   {p:.0}%")).style(crate::appearance::paint(SAGE)))
-                .push(progress_bar(0.0..=100.0, p).height(8))
+                .push(meter(p, GOLD))
                 .push(
                     crate::typography::label(format!(
                         "{} / {}",
@@ -479,17 +499,21 @@ impl App {
         };
         let income=st.chart_income;
         let mut chart=column![row![
-            title(if income {"Income by category"}else{"Spending by category"}),
+            widget_heading(if income {"Income by category"}else{"Spending by category"}),
             horizontal_space(),
             link(if st.chart_hidden {"Show"}else{"Minimize"},ToggleChart)
         ].align_y(Alignment::Center)].spacing(9);
         if !st.chart_hidden {
             let (total,entries)=by_category(&report,income);
-            chart=chart.push(btn(if income {"Show spending"}else{"Show income"},ToggleDirection));
+            chart = chart.push(chart_mode(income));
             chart=chart.push(crate::typography::label(if total==0 {
                 "No matching transactions. Check the type and category filters.".to_string()
             }else{
-                format!("{} {} in this view · excludes balance adjustments",gold(total),if income{"earned"}else{"spent"})
+                if income {
+                    format!("{} in this view · includes reconciled income", gold(total))
+                } else {
+                    format!("{} spent in this view · excludes balance adjustments", gold(total))
+                }
             }));
         for (category, amount) in entries {
             let share = amount as f32 / total as f32;

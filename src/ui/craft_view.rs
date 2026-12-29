@@ -145,10 +145,10 @@ impl App {
         if active.is_empty() && !self.dashboard_customizing {
             return None;
         }
-        let mut out = column![label(if keep {
-            "TRAIT RESEARCH"
+        let mut out = column![widget_title(self.scheme(), 9, if keep {
+            "Trait research"
         } else {
-            "ACTIVE RESEARCH"
+            "Active research"
         })]
         .spacing(9);
         if active.is_empty() {
@@ -159,7 +159,7 @@ impl App {
                 .push(crate::typography::label(line(v)))
                 .push(small(format!("{}   ·   {}", owner(v, d), s(v, "craft"))))
                 .push(crate::typography::label(show_time(t)).style(crate::appearance::paint(SAGE)))
-                .push(progress_bar(0.0..=100.0, t.progress).height(5))
+                .push(meter(t.progress, SAGE))
         }
         if active.len() > 4 {
             out = out.push(small(format!("{} more in Crafting", active.len() - 4)))

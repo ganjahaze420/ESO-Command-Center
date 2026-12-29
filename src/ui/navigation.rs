@@ -33,6 +33,17 @@ const ICONS: [&[Line]; super::PAGES.len()] = [
       &[(14,9),(12,6),(15,3),(18,6),(16,9),(14,9)], &[(12,11),(15,10),(18,12),(19,17)]],
 ];
 
+pub(super) fn group(page: usize, native: bool) -> &'static str {
+    match page {
+        0 | 1 => "OVERVIEW",
+        13 => "APPLICATION",
+        _ if !native => "SAMPLE DATA",
+        16 | 17 => "ADVENTURERS",
+        2..=4 => "PROGRESSION",
+        _ => "ACTIVITIES",
+    }
+}
+
 fn pixels(page: usize, rgba: [u8; 4]) -> Vec<u8> {
     let mut path = PathBuilder::new();
     for line in ICONS[page] {
@@ -74,6 +85,16 @@ pub(super) fn icon(page: usize, color: Color) -> Handle {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sections_keep_their_group_when_neighbors_are_hidden() {
+        assert_eq!(group(1, true), group(0, true));
+        assert_eq!(group(17, true), "ADVENTURERS");
+        assert_eq!(group(4, true), "PROGRESSION");
+        assert_eq!(group(12, true), "ACTIVITIES");
+        assert_eq!(group(12, false), "SAMPLE DATA");
+        assert_eq!(group(13, false), "APPLICATION");
+    }
 
     #[test]
     fn every_destination_has_a_distinct_visible_icon() {

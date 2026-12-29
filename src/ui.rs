@@ -7,6 +7,7 @@ mod economy_view;
 mod journal_view;
 mod maintenance_view;
 mod navigation;
+mod reset_gauge;
 mod player_view;
 mod preferences;
 mod privacy_view;
@@ -108,10 +109,37 @@ fn card_action(label: &'static str, msg: Msg) -> El<'static> {
         .on_press(msg)
         .into()
 }
+fn meter<'a>(value: f32, color: Color) -> El<'a> {
+    let pct = value.clamp(0., 100.);
+    iced::widget::progress_bar(0.0..=100., pct).height(8)
+        .style(move |theme| {
+            let p = appearance::palette(theme);
+            iced::widget::progress_bar::Style {
+                background: p.edge.into(),
+                bar: p.foreground(if pct >= 100. { SAGE } else { color }).into(),
+                border: Border { radius: 4.into(), ..Default::default() },
+            }
+        }).into()
+}
+
+fn widget_title(scheme: &appearance::Scheme, page: usize, name: &'static str) -> El<'static> {
+    row![
+        image(navigation::icon(page, scheme.gold)).width(20).height(20),
+        widget_heading(name).width(Fill)
+    ].spacing(9).align_y(Alignment::Center).width(Fill).into()
+}
+
 fn card<'a>(body: impl Into<El<'a>>) -> El<'a> {
     container(body)
         .width(Fill)
-        .style(|theme| surface(theme, PANEL, EDGE))
+        .style(|theme| container::Style {
+            shadow: iced::Shadow {
+                color: Color { a: if appearance::palette(theme).light() { 0.07 } else { 0.18 }, ..Color::BLACK },
+                offset: iced::Vector::new(0., 2.),
+                blur_radius: 5.,
+            },
+            ..surface(theme, PANEL, EDGE)
+        })
         .padding(16)
         .into()
 }
@@ -124,6 +152,24 @@ fn heading(s: &str) -> iced::widget::Text<'_> {
 fn label(s: &str) -> iced::widget::Text<'_> {
     crate::typography::label(s).size(crate::typography::px(13)).style(crate::appearance::paint(GOLD))
 }
+fn widget_heading(title: &str) -> iced::widget::Text<'_> {
+    crate::typography::label(title)
+        .font(crate::typography::HEADING)
+        .size(crate::typography::px(20))
+        .style(appearance::paint(INK))
+}
+
+fn ornament() -> El<'static> {
+    let line = || container(horizontal_space()).height(1).width(Fill)
+        .style(|theme| {
+            let mut gold = appearance::palette(theme).gold;
+            gold.a = 0.55;
+            container::Style { background: Some(gold.into()), ..Default::default() }
+        });
+    row![line(), crate::typography::label("◇").size(14).style(appearance::paint(GOLD)), line()]
+        .spacing(6).align_y(Alignment::Center).into()
+}
+
 fn destination(page: usize, title: &'static str, color: Color, compact: bool) -> El<'static> {
     let side: u16 = if compact { 16 } else { 20 };
     row![
@@ -146,23 +192,31 @@ impl App {
 }
 
 fn nav(i: usize, active: bool, compact: bool, scheme: &appearance::Scheme, overdue:usize) -> El<'static> {
-    let tint = if active { scheme.accent } else { scheme.ink };
+    let tint = if active { scheme.accent } else { scheme.gold };
     let mut content=destination(i,PAGES[i].0,tint,compact);
     if overdue>0 {
         // Reuse the existing one-second UI tick. Only the badge background changes.
-        let bright = !active && chrono::Utc::now().timestamp().rem_euclid(4)<2;
+        let pulse = if active { 0.0 } else {
+            [0.0, 0.5, 1.0, 0.5][chrono::Utc::now().timestamp().rem_euclid(4) as usize]
+        };
         let badge=container(crate::typography::label(overdue.to_string())
             .size(crate::typography::px(15)).style(appearance::paint(iced::color!(0xff9d94))))
             .padding([2,7]).style(move|theme|{
                 let mut color=appearance::palette(theme).foreground(iced::color!(0xff9d94));
-                color.a=if bright {0.23}else{0.07};
+                color.a = 0.07 + 0.16 * pulse;
                 container::Style{background:Some(color.into()),border:Border{radius:12.into(),..Default::default()},..Default::default()}
             });
         content=row![content,horizontal_space(),badge].spacing(4).align_y(Alignment::Center).into();
     }
-    crate::keys::button(content)
+    let marker = container(horizontal_space()).width(3).height(if compact { 16 } else { 21 })
+        .style(move |theme| container::Style {
+            background: active.then(|| appearance::palette(theme).gold.into()),
+            border: Border { radius: 2.into(), ..Default::default() },
+            ..Default::default()
+        });
+    crate::keys::button(row![marker, content].spacing(8).align_y(Alignment::Center))
         .width(Fill)
-        .padding([if compact { 4 } else { 10 }, 12])
+        .padding([if compact { 3 } else { 7 }, 6])
         .on_press(Msg::Page(i))
         .style(move |theme, status| {
             let p = crate::appearance::palette(theme);
@@ -303,7 +357,8 @@ impl App {
         if let Some(w) = &self.setup {
             return self.setup_view(w);
         }
-        let mut menu = column![].spacing(if self.compact() { 3 } else { 6 });
+        let mut menu = column![].spacing(if self.compact() { 2 } else { 3 });
+        let mut previous_group = "";
         let native_menu=[0,1,16,17,2,3,4,9,10,11,12,13];
         let sample_menu=[0,1,2,3,4,5,6,7,8,9,10,11,12,13];
         let order:&[usize]=if self.store.native {&native_menu}else{&sample_menu};
@@ -313,13 +368,16 @@ impl App {
             if (i == 5 && self.store.native) || self.section_hidden(i) {
                 continue;
             }
-            if let Some(t) = match i {
-                0 => Some("NAVIGATION"),
-                2 if !self.store.native => Some("SAMPLE DATA"),
-                13 => Some("APPLICATION"),
-                _ => None,
-            } {
-                menu = menu.push(container(label(t)).padding([10, 14]))
+            // Resolve groups after filtering so hiding the first page never
+            // leaves an empty group or removes the next visible page's label.
+            let group = navigation::group(i, self.store.native);
+            if group != previous_group {
+                menu = menu.push(container(crate::typography::label(group)
+                    .size(crate::typography::px(13))
+                    .font(crate::typography::BUTTON)
+                    .style(appearance::paint(MUTED)))
+                    .padding([if self.compact() { 3 } else { 6 }, 10]));
+                previous_group = group;
             }
             let active=i==self.page || (i==16 && matches!(self.page,5|7|8)) || (i==17 && matches!(self.page,6|14|15));
             menu = menu.push(nav(i, active, self.compact(), self.scheme(),if i==1 {self.overdue_count()}else{0}))
@@ -379,15 +437,20 @@ impl App {
                 .push(horizontal_space())
                 .push(label("SAMPLE DATA   /   READ ONLY"));
         }
-        let mut main = column![header].spacing(if self.compact() { 12 } else { 22 });
+        let mut main = column![column![header, ornament()].spacing(3)]
+            .spacing(if self.compact() { 10 } else { 16 });
         if self.section_hidden(self.page){
             main=main.push(crate::typography::label("Hidden from navigation. Restore this section in Settings → Visible sections."));
         }
         if !self.error.is_empty() {
-            main = main.push(crate::typography::label(&self.error).style(crate::appearance::paint(GOLD)))
+            main = main.push(crate::typography::label(format!("Error · {}", self.error)).style(appearance::paint(iced::color!(0xff9d94))))
         }
         if !self.store.notice.is_empty() {
-            main = main.push(crate::typography::label(&self.store.notice).style(crate::appearance::paint(GOLD)))
+            main = main.push(container(row![
+                label("NOTICE"),
+                crate::typography::label(&self.store.notice).width(Fill)
+            ].spacing(12).align_y(Alignment::Center)).width(Fill).padding([9, 12])
+                .style(|theme| surface(theme, PANEL, EDGE)))
         }
         main = main.push(match self.page {
             0 => self.dashboard(),
@@ -458,7 +521,7 @@ impl App {
 
     fn character_overview(&self) -> El<'_> {
         let v = &self.reference.data;
-        let mut body = column![crate::typography::label("Character overview").size(crate::typography::px(21))].spacing(9);
+        let mut body = column![widget_title(self.scheme(), 5, "Character overview")].spacing(9);
         let mut shown = 0;
         for c in self
             .reference
@@ -512,7 +575,7 @@ impl App {
             }
         }
         if shown == 0 {
-            body = body.push("No matching character.")
+            body = body.push(crate::typography::label("Add a character or change the Dashboard filter.").style(appearance::paint(MUTED)))
         }
         card(
             body.push(
@@ -746,15 +809,8 @@ impl App {
 
         let timers = cycles::countdowns(settings, chrono::Utc::now());
 
-        let format_timer = |index: usize| match &timers {
-            Ok(times) if times[index] >= 0 => {
-                let n = times[index];
-                format!("{}d {:02}h {:02}m", n / 86400, n / 3600 % 24, n / 60 % 60)
-            }
-            _ => "Unavailable".to_owned(),
-        };
         let mut tasks = column![row![
-            crate::typography::label("Daily checklist").size(crate::typography::px(21)),
+            widget_heading("Daily checklist"),
             horizontal_space(),
             self.dashboard_link(2, "View all")
         ]
@@ -787,9 +843,9 @@ impl App {
             )
         }
         if visible.is_empty() {
-            tasks = tasks.push("No daily records.")
+            tasks = tasks.push(crate::typography::label("Open Dailies to add a task or change the character filter.").style(appearance::paint(MUTED)))
         }
-        let mut roster = column![crate::typography::label("Roster").size(crate::typography::px(21))].spacing(14);
+        let mut roster = column![widget_title(self.scheme(), 6, "Roster")].spacing(14);
         for i in [5, 6, 7, 8, 15] {
             if self.section_hidden(i) { continue; }
             roster = roster.push(
@@ -806,27 +862,13 @@ impl App {
 
         let mut widgets: Vec<(&str, El<'_>)> = Vec::new();
 
-        for (key, title, index) in [
-            ("daily_reset", "DAILY RESET", 0),
-            ("weekly_reset", "WEEKLY RESET", 1),
-        ] {
-            widgets.push((
-                key,
-                card(
-                    column![
-                        label(title),
-                        crate::typography::label(format_timer(index)).size(crate::typography::px(24)),
-                        crate::typography::label(if settings["autoReset"] == false {
-                            "Automatic resets off"
-                        } else {
-                            "Automatic resets on"
-                        })
-                        .size(crate::typography::px(13))
-                        .style(crate::appearance::paint(MUTED))
-                    ]
-                    .spacing(8),
-                ),
-            ));
+        for (key, index) in [("daily_reset", 0), ("weekly_reset", 1)] {
+            if dash::visible(settings, key) {
+                let seconds = timers.as_ref().map(|times| times[index]).unwrap_or(-1);
+                widgets.push((key, reset_gauge::widget(
+                    self.scheme(), index == 1, seconds, settings["autoReset"] != false,
+                )));
+            }
         }
 
         for (key, page) in [
@@ -855,12 +897,12 @@ impl App {
                 key,
                 card(
                     column![
-                        label(PAGES[page].0),
+                        widget_title(self.scheme(), page, PAGES[page].0),
                         crate::typography::label(format!("{done} / {}", all.len())).size(crate::typography::px(28)),
-                        crate::typography::label(format!("{percent:.0}% completed"))
+                        crate::typography::label(if !all.is_empty() && done == all.len() { "✓ All complete".to_owned() } else { format!("{percent:.0}% completed") })
                             .size(crate::typography::px(14))
                             .style(crate::appearance::paint(MUTED)),
-                        iced::widget::progress_bar(0.0..=100.0, percent).height(8),
+                        meter(percent, SAGE),
                         self.dashboard_link(page, "View all")
                     ]
                     .spacing(8),
@@ -912,7 +954,7 @@ impl App {
             "personal",
             card(
                 column![
-                    crate::typography::label("My Checklist").size(crate::typography::px(21)),
+                    widget_title(self.scheme(), 1, "My Checklist"),
                     crate::typography::label(format!("{n} open tasks  ·  {} overdue", self.overdue_count()))
                         .size(crate::typography::px(15))
                         .style(crate::appearance::paint(MUTED)),
