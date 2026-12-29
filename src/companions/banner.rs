@@ -22,13 +22,15 @@ pub fn fixed_modes() -> impl Iterator<Item = &'static str> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Companion { Sharp, Tanlorin }
+enum Companion { Bastian, Sharp, Tanlorin }
 
 fn companion(c: &Value) -> Option<Companion> {
     match val(c, "id") {
+        "comp_bastian" => Some(Companion::Bastian),
         "comp_sharp" => Some(Companion::Sharp),
         "comp_tanlorin" => Some(Companion::Tanlorin),
         _ => match val(c, "name").trim().to_ascii_lowercase().as_str() {
+            "bastian hallix" => Some(Companion::Bastian),
             "sharp-as-night" => Some(Companion::Sharp),
             "tanlorin" => Some(Companion::Tanlorin),
             _ => None,
@@ -55,6 +57,7 @@ fn asset(who: Companion, art: Art) -> (&'static str, &'static [u8]) {
         };
     }
     match who {
+        Companion::Bastian => collection!("bastian"),
         Companion::Sharp => collection!("sharp"),
         Companion::Tanlorin => collection!("tanlorin"),
     }
@@ -207,23 +210,32 @@ mod tests {
         c["activeBuildId"] = json!("c");
         assert!(cache.get(&c).is_none());
         c["activeBuildId"] = json!("a");
-        c["id"] = json!("comp_mirri");
+        c["id"] = json!("comp_unknown");
         assert!(cache.get(&c).is_none());
     }
 
     #[test]
     fn all_fixed_images_decode_and_match_automatic_equipment() {
         let cache = Cache::default();
+        let roster = [
+            ("comp_bastian", "Bastian Hallix", Companion::Bastian),
+            ("comp_sharp", "Sharp-as-Night", Companion::Sharp),
+            ("comp_tanlorin", "Tanlorin", Companion::Tanlorin),
+        ];
+        let mut keys = std::collections::HashSet::new();
         for (art, label) in OPTIONS {
-            let c = json!({"id":"comp_sharp","bannerMode":label});
-            assert!(source(&c) == Some(Source::BuiltIn(art)));
-            assert!(cache.get(&c).is_some(), "{label}");
-            let tan = json!({"id":"comp_tanlorin", "bannerMode":label});
-            assert!(source(&tan) == Some(Source::BuiltIn(art)));
-            assert!(cache.get(&tan).is_some(), "Tanlorin {label}");
-            assert_eq!(cache.0.borrow().as_ref().unwrap().key, asset(Companion::Tanlorin, art).0);
-            assert_ne!(asset(Companion::Sharp, art).0, asset(Companion::Tanlorin, art).0);
+            for (id, name, expected) in roster {
+                let c = json!({"id":id, "bannerMode":label});
+                assert_eq!(companion(&c), Some(expected));
+                assert_eq!(companion(&json!({"name":name})), Some(expected));
+                assert!(source(&c) == Some(Source::BuiltIn(art)));
+                assert!(cache.get(&c).is_some(), "{name} {label}");
+                let key = asset(expected, art).0;
+                assert_eq!(cache.0.borrow().as_ref().unwrap().key, key);
+                assert!(keys.insert(key), "Duplicate banner key {key}");
+            }
         }
+        assert_eq!(keys.len(), roster.len() * OPTIONS.len());
         for (first, second, expected) in [
             ("Sword", "Shield", Art::Shield), ("Shield", "Mace", Art::Shield),
             ("Axe", "Dagger", Art::Dual), ("Sword", "Sword", Art::Dual),
