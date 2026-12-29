@@ -110,10 +110,37 @@ fn card_action(label: &'static str, msg: Msg) -> El<'static> {
         .on_press(msg)
         .into()
 }
+fn meter<'a>(value: f32, color: Color) -> El<'a> {
+    let pct = value.clamp(0., 100.);
+    iced::widget::progress_bar(0.0..=100., pct).height(8)
+        .style(move |theme| {
+            let p = appearance::palette(theme);
+            iced::widget::progress_bar::Style {
+                background: p.edge.into(),
+                bar: p.foreground(if pct >= 100. { SAGE } else { color }).into(),
+                border: Border { radius: 4.into(), ..Default::default() },
+            }
+        }).into()
+}
+
+fn widget_title(scheme: &appearance::Scheme, page: usize, name: &'static str) -> El<'static> {
+    row![
+        image(navigation::icon(page, scheme.gold)).width(20).height(20),
+        widget_heading(name).width(Fill)
+    ].spacing(9).align_y(Alignment::Center).width(Fill).into()
+}
+
 fn card<'a>(body: impl Into<El<'a>>) -> El<'a> {
     container(body)
         .width(Fill)
-        .style(|theme| surface(theme, PANEL, EDGE))
+        .style(|theme| container::Style {
+            shadow: iced::Shadow {
+                color: Color { a: if appearance::palette(theme).light() { 0.07 } else { 0.18 }, ..Color::BLACK },
+                offset: iced::Vector::new(0., 2.),
+                blur_radius: 5.,
+            },
+            ..surface(theme, PANEL, EDGE)
+        })
         .padding(16)
         .into()
 }
@@ -420,7 +447,11 @@ impl App {
             main = main.push(crate::typography::label(format!("Error · {}", self.error)).style(appearance::paint(iced::color!(0xff9d94))))
         }
         if !self.store.notice.is_empty() {
-            main = main.push(crate::typography::label(&self.store.notice).style(crate::appearance::paint(GOLD)))
+            main = main.push(container(row![
+                label("NOTICE"),
+                crate::typography::label(&self.store.notice).width(Fill)
+            ].spacing(12).align_y(Alignment::Center)).width(Fill).padding([9, 12])
+                .style(|theme| surface(theme, PANEL, EDGE)))
         }
         main = main.push(match self.page {
             0 => self.dashboard(),
@@ -491,7 +522,7 @@ impl App {
 
     fn character_overview(&self) -> El<'_> {
         let v = &self.reference.data;
-        let mut body = column![crate::typography::label("Character overview").size(crate::typography::px(21))].spacing(9);
+        let mut body = column![widget_title(self.scheme(), 5, "Character overview")].spacing(9);
         let mut shown = 0;
         for c in self
             .reference
@@ -545,7 +576,7 @@ impl App {
             }
         }
         if shown == 0 {
-            body = body.push("No matching character.")
+            body = body.push(crate::typography::label("Add a character or change the Dashboard filter.").style(appearance::paint(MUTED)))
         }
         card(
             body.push(
@@ -821,9 +852,9 @@ impl App {
             )
         }
         if visible.is_empty() {
-            tasks = tasks.push("No daily records.")
+            tasks = tasks.push(crate::typography::label("Open Dailies to add a task or change the character filter.").style(appearance::paint(MUTED)))
         }
-        let mut roster = column![widget_heading("Roster")].spacing(14);
+        let mut roster = column![widget_title(self.scheme(), 6, "Roster")].spacing(14);
         for i in [5, 6, 7, 8, 15] {
             if self.section_hidden(i) { continue; }
             roster = roster.push(
@@ -875,12 +906,12 @@ impl App {
                 key,
                 card(
                     column![
-                        widget_heading(PAGES[page].0),
+                        widget_title(self.scheme(), page, PAGES[page].0),
                         crate::typography::label(format!("{done} / {}", all.len())).size(crate::typography::px(28)),
-                        crate::typography::label(format!("{percent:.0}% completed"))
+                        crate::typography::label(if !all.is_empty() && done == all.len() { "✓ All complete".to_owned() } else { format!("{percent:.0}% completed") })
                             .size(crate::typography::px(14))
                             .style(crate::appearance::paint(MUTED)),
-                        iced::widget::progress_bar(0.0..=100.0, percent).height(8),
+                        meter(percent, SAGE),
                         self.dashboard_link(page, "View all")
                     ]
                     .spacing(8),
@@ -932,7 +963,7 @@ impl App {
             "personal",
             card(
                 column![
-                    widget_heading("My Checklist"),
+                    widget_title(self.scheme(), 1, "My Checklist"),
                     crate::typography::label(format!("{n} open tasks  ·  {} overdue", self.overdue_count()))
                         .size(crate::typography::px(15))
                         .style(crate::appearance::paint(MUTED)),

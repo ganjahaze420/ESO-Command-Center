@@ -201,6 +201,37 @@ fn screens() {
     }
 }
 #[test]
+fn dashboard_layouts_cover_every_palette_and_text_scale() {
+    let mut app = App::default();
+    app.setup = None;
+    app.store.native = true;
+    app.reference.data = setup::fresh();
+    let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
+        crate::typography::test_font(), Pixels(16.),
+    ));
+    for scheme in &appearance::SCHEMES {
+        let theme = scheme.theme();
+        for (width, compact, percent) in [(900., true, 125), (1440., false, 100)] {
+            let settings = &mut app.reference.data["settings"];
+            settings["nativeTheme"] = serde_json::json!(scheme.name);
+            settings["nativeCompact"] = serde_json::json!(compact);
+            settings["uiText"] = serde_json::json!(percent);
+            app.window_width = width;
+            assert_eq!(app.scheme().name, scheme.name);
+            for page in [0, 9, 10, 11, 13] {
+                app.page = page;
+                let mut layout = iced_runtime::UserInterface::build(
+                    app.view(), Size::new(width, 800.), Default::default(), &mut renderer,
+                );
+                let _ = layout.draw(&mut renderer, &theme,
+                    &iced_core::renderer::Style { text_color: scheme.ink },
+                    iced_core::mouse::Cursor::Unavailable);
+            }
+        }
+    }
+}
+
+#[test]
 fn checklist_actions() {
     let folder = crate::test_support::temp_dir("command-ui");
     let path = folder.join("local.json");
