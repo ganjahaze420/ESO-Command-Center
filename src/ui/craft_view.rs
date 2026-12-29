@@ -5,7 +5,7 @@ use crate::{
     economy::timezone,
 };
 use chrono::Utc;
-use iced::widget::{column, progress_bar};
+use iced::widget::column;
 use Msg::Craft as C;
 fn btn(x: &'static str, a: Action) -> El<'static> {
     crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
@@ -20,9 +20,8 @@ fn link(x: &'static str, a: Action) -> El<'static> {
         .into()
 }
 fn head(x: impl Into<String>) -> iced::widget::Text<'static> {
-    crate::typography::label(x.into())
-        .size(crate::typography::px(20))
-        .style(crate::appearance::paint(SAGE))
+    crate::typography::label(x.into()).font(crate::typography::HEADING)
+        .size(crate::typography::px(20)).style(crate::appearance::paint(INK))
 }
 fn small(x: impl Into<String>) -> iced::widget::Text<'static> {
     crate::typography::label(x.into())
@@ -158,7 +157,7 @@ impl App {
             out = out
                 .push(crate::typography::label(line(v)))
                 .push(small(format!("{}   ·   {}", owner(v, d), s(v, "craft"))))
-                .push(crate::typography::label(show_time(t)).style(crate::appearance::paint(SAGE)))
+                .push(crate::typography::label(show_time(t)).font(crate::typography::BUTTON).style(crate::appearance::paint(SAGE)))
                 .push(meter(t.progress, SAGE))
         }
         if active.len() > 4 {
@@ -294,13 +293,13 @@ impl App {
         body = body
             .push(
                 row![
-                    head(format!("{count} active")),
+                    head(format!("Active research · {count}")),
                     small(crate::setup::zone(&d["settings"]).to_string()),
                     horizontal_space(),
                     btn("Add research", Edit(None))
                 ]
                 .spacing(14)
-                .align_y(Alignment::Center),
+                .align_y(Alignment::Center).wrap(),
             )
             .push(
                 crate::keys::checkbox(
@@ -384,7 +383,7 @@ impl App {
                         ]
                         .align_y(Alignment::Center),
                     )
-                    .push(progress_bar(0.0..=100.0, t.progress).height(7))
+                    .push(meter(t.progress, if t.stage == 0 { GOLD } else { SAGE }))
             } else {
                 r = r.push(
                     crate::typography::label("Edit the start time or duration to resume tracking.")
@@ -394,7 +393,7 @@ impl App {
             body = body.push(find::context(card(r),9,s(v,"id"),false))
         }
         if !found {
-            body=body.push(if rows(d,"research").is_empty(){card(column![head("Track your first trait"),small("Choose Add research and enter the start time and duration shown in game.")].spacing(8))}else{no_results()})
+            body=body.push(if rows(d,"research").is_empty(){card(column![head("Track your first trait"),small("Use the start time and duration shown in game."),btn("Add research", Edit(None))].spacing(8))}else{no_results()})
         }
         body.into()
     }

@@ -70,7 +70,7 @@ fn buttons() -> El<'static> {
     .into()
 }
 fn title(s: &'static str) -> iced::widget::Text<'static> {
-    crate::typography::label(s).size(crate::typography::px(20)).style(appearance::paint(SAGE))
+    widget_heading(s)
 }
 fn opt(index: usize, name: &'static str, choices: Vec<String>, value: &str) -> El<'static> {
     column![
@@ -111,7 +111,7 @@ impl App {
                     .style(appearance::paint(MUTED))
                 ]
                 .spacing(14)
-                .align_y(Alignment::Center),
+                .align_y(Alignment::Center).wrap(),
                 crate::typography::label("Color scheme, navigation, regional settings, task resets and celebrations.")
                     .style(appearance::paint(MUTED))
                     .size(crate::typography::px(14))
@@ -269,22 +269,27 @@ impl App {
             toggle(3, "Show confetti on completion"),
             slider("Confetti intensity",d.intensity,0,100,Intensity),
             iced::widget::horizontal_rule(1),
-            label("PREVIEW SOUNDS"),
+            widget_heading("Preview sounds"),
+            label("TASKS AND REMINDERS"),
             row![
                 preview("Task", Cue::Task),
                 preview("Subtask", Cue::Step),
                 preview("Uncheck", Cue::Undo),
-                preview("Goal", Cue::Goal),
+                preview("Reminder", Cue::Reminder)
+            ].spacing(8).wrap(),
+            label("MILESTONES"),
+            row![preview("Goal", Cue::Goal),
                 preview("Achievement", Cue::Achievement)
             ]
-            .spacing(8),
+            .spacing(8).wrap(),
+            label("LEDGER"),
             row![
                 preview("Income", Cue::Income),
                 preview("Expense", Cue::Expense),
                 preview("Reconcile", Cue::Reconcile),
                 preview("Transfer", Cue::Transfer)
             ]
-            .spacing(8),
+            .spacing(8).wrap(),
             crate::typography::label("Previews use the selected volume. They leave tasks and balances unchanged.")
                 .size(crate::typography::px(14))
                 .style(appearance::paint(MUTED))

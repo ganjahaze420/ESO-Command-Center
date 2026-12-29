@@ -3,7 +3,7 @@ use crate::{
     achievements::{Action::*, *},
     companions::rows,
 };
-use iced::widget::{column, progress_bar, text_editor};
+use iced::widget::{column, text_editor};
 use Msg::Achievement as A;
 fn btn<'b>(x: &'static str, a: Action) -> El<'b> {
     crate::keys::button(crate::typography::button_text(x).size(crate::typography::px(15)))
@@ -18,9 +18,8 @@ fn link<'b>(x: &'static str, a: Action) -> El<'b> {
         .into()
 }
 fn head<'b>(x: impl Into<String>) -> iced::widget::Text<'b> {
-    crate::typography::label(x.into())
-        .size(crate::typography::px(20))
-        .style(crate::appearance::paint(SAGE))
+    crate::typography::label(x.into()).font(crate::typography::HEADING)
+        .size(crate::typography::px(20)).style(crate::appearance::paint(INK))
 }
 fn small<'b>(x: impl Into<String>) -> iced::widget::Text<'b> {
     crate::typography::label(x.into())
@@ -103,13 +102,13 @@ fn progress<'b>(v: &Value) -> El<'b> {
                 .size(crate::typography::px(15))
                 .style(crate::appearance::paint(INK))
                 .width(Fill),
-            crate::typography::label(format!("{pct:.0}%")).style(crate::appearance::paint(if done(v) {
+            crate::typography::label(if done(v) { "✓ Complete".to_owned() } else { format!("{pct:.0}%") }).style(crate::appearance::paint(if done(v) {
                 SAGE
             } else {
                 GOLD
             }))
         ],
-        progress_bar(0.0..=100., pct).height(8)
+        meter(pct, if nearly_done(v) { GOLD } else { SAGE })
     ]
     .spacing(6)
     .into()
@@ -341,8 +340,7 @@ impl App {
         }
         body = body
             .push(
-                bar.push(horizontal_space())
-                    .push(btn("New tracker", Edit(None))),
+                bar.push(btn("New tracker", Edit(None))).wrap(),
             )
             .push(
                 row![
@@ -396,7 +394,13 @@ impl App {
             .filter(|(_, v)| st.visible(v, d))
             .collect::<Vec<_>>();
         if visible.is_empty() {
-            body=body.push(card(if all.is_empty(){column![head("Start your first tracker"),small("Choose New tracker to follow an achievement, gear set, motif collection, antiquity or zone.")].spacing(10)}else{column![small("No trackers match this view. Choose All or reset the filters.")]}))
+            body = body.push(card(if all.is_empty() {
+                column![head("Start your first tracker"),
+                    small("Track an achievement, gear set, motif collection, antiquity or zone."),
+                    btn("New tracker", Edit(None))].spacing(10)
+            } else {
+                column![head("No matching trackers"), link("Reset filters", Clear)].spacing(8)
+            }));
         }
         for (position, &(i, t)) in visible.iter().enumerate() {
             let p = s(t, "priority");

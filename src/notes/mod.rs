@@ -1202,7 +1202,8 @@ impl Editor {
         }
         let mut content = row![].spacing(16);
         if self.side {
-            let mut list = column![].spacing(6);
+            let mut list = column![].spacing(5);
+            let mut matches_count = 0usize;
             let mut any = false;
             let mut notes = self.book.notes.iter().enumerate().collect::<Vec<_>>();
             match self.sort.as_str() {
@@ -1247,19 +1248,20 @@ impl Editor {
                     continue;
                 }
                 any = true;
+                matches_count += 1;
                 let line = column![
                     crate::typography::button_text(if item.title.is_empty() {
                         "Untitled"
                     } else {
                         &item.title
                     })
-                    .size(16),
-                    crate::typography::button_text(format!(
+                    .size(crate::typography::px(16)),
+                    crate::typography::label(format!(
                         "{}{}",
                         if item.pinned { "Pinned  ·  " } else { "" },
                         item.category
                     ))
-                    .size(15)
+                    .size(crate::typography::px(14))
                 ]
                 .spacing(4);
                 list = list.push(
@@ -1276,7 +1278,7 @@ impl Editor {
             }
             if !any {
                 list = list
-                    .push(text("No matching notes"))
+                    .push(crate::typography::label("No notes match these filters.").style(crate::appearance::paint(MUTED)))
                     .push(btn("Clear filters", Extra(extra::Action::ResetFilters)))
             }
             let mut cats = self.categories();
@@ -1285,7 +1287,7 @@ impl Editor {
             locations.extend(self.locations().into_iter().map(|x| Browse(Some(x.0))));
             let side = column![
                 row![
-                    tag("NOTEBOOK"),
+                    crate::typography::label("Notebook").font(crate::typography::HEADING).size(crate::typography::px(19)),
                     horizontal_space(),
                     crate::keys::button(crate::typography::button_text("+ New")).on_press(New)
                 ]
@@ -1326,8 +1328,10 @@ impl Editor {
                 )
                 .width(Fill)
                 .padding(7),
+                crate::typography::label(format!("{} of {} notes", matches_count, self.book.notes.len()))
+                    .size(crate::typography::px(13)).style(crate::appearance::paint(MUTED)),
                 scrollable(list).height(Fill),
-                row![btn("Duplicate", Duplicate), btn("Delete", Ask(1))].spacing(8)
+                row![btn("Duplicate", Duplicate), btn("Delete", Ask(1))].spacing(8).wrap()
             ]
             .spacing(12);
             content = content.push(
@@ -1343,7 +1347,8 @@ impl Editor {
         let mut page = column![
             row![
                 text_input("Untitled", &n.title)
-                    .size(21)
+                    .font(crate::typography::HEADING)
+                    .size(crate::typography::px(21))
                     .padding(9)
                     .on_input(|x| Field(0, x)),
                 active("Properties",Menu(8),self.menu==8),

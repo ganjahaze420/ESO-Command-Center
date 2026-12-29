@@ -1,0 +1,106 @@
+//! Render the same filtered totals as the category buttons. The chart is an
+//! optional visual aid. Amounts, percentages and filters remain available.
+use super::*;
+use iced::widget::{column, image::Handle};
+use std::cell::RefCell;
+
+type Slice = (u32, [u8; 4]);
+const SIDE: usize = 320;
+const FULL: u32 = 36000;
+thread_local! {
+    static LAST: RefCell<Option<(Vec<Slice>, Handle)>> = const { RefCell::new(None) };
+}
+
+fn slices(total: i128, entries: &[(String, i128)], palette: &[Color]) -> Vec<Slice> {
+    if total <= 0 { return Vec::new(); }
+    let mut sum = 0;
+    entries.iter().enumerate().map(|(i, (_, amount))| {
+        sum += *amount;
+        let end = (sum * i128::from(FULL) / total) as u32;
+        (end, palette[i % palette.len()].into_rgba8())
+    }).collect()
+}
+
+fn pixels(parts: &[Slice]) -> Vec<u8> {
+    let mut bytes = vec![0; SIDE * SIDE * 4];
+    if parts.is_empty() { return bytes; }
+    let center = SIDE as f32 / 2. - 0.5;
+    for (i, pixel) in bytes.chunks_exact_mut(4).enumerate() {
+        let dx = (i % SIDE) as f32 - center;
+        let dy = (i / SIDE) as f32 - center;
+        let radius = (dx * dx + dy * dy).sqrt();
+        let alpha = (158. - radius).min(radius - 101.).clamp(0., 1.);
+        if alpha == 0. { continue; }
+        let angle = (dx.atan2(-dy) / std::f32::consts::TAU).rem_euclid(1.);
+        let point = (angle * FULL as f32) as u32;
+        let index = parts.partition_point(|(end, _)| *end <= point).min(parts.len()-1);
+        pixel.copy_from_slice(&parts[index].1);
+        pixel[3] = (alpha * 255.).round() as u8;
+    }
+    bytes
+}
+
+fn texture(parts: Vec<Slice>) -> Handle {
+    LAST.with(|last| {
+        let mut last = last.borrow_mut();
+        if let Some((key, handle)) = last.as_ref() {
+            if *key == parts { return handle.clone(); }
+        }
+        let handle = Handle::from_rgba(SIDE as u32, SIDE as u32, pixels(&parts));
+        *last = Some((parts, handle.clone()));
+        handle
+    })
+}
+
+pub(super) fn view(scheme: &appearance::Scheme, total: i128, entries: Vec<(String, i128)>,
+                   show: bool, wide: bool) -> El<'static> {
+    let palette = [scheme.gold, scheme.accent, scheme.foreground(BLUE),
+        scheme.foreground(PURPLE), scheme.foreground(RED), scheme.foreground(GREEN)];
+    let ring = show.then(|| {
+        let side = if wide { 184 } else { 136 };
+        image(texture(slices(total, &entries, &palette))).width(side).height(side)
+    });
+    let mut bars = Column::new().width(Fill).spacing(8);
+    for (i, (category, amount)) in entries.into_iter().enumerate() {
+        let share = amount as f32 / total as f32;
+        let tint = palette[i % palette.len()];
+        let name = crate::keys::button(crate::typography::button_text(category.clone()))
+            .style(button::text).on_press(E(Field("category", category)));
+        let value = crate::typography::label(format!("{}  ·  {:.1}%", gold(amount), share * 100.));
+        let caption: El<'static> = if wide {
+            row![container(name).width(Fill), value].spacing(8).align_y(Alignment::Center).into()
+        } else {
+            row![name, value].spacing(8).align_y(Alignment::Center).wrap().into()
+        };
+        bars = bars.push(caption).push(progress_bar(0.0..=1., share).height(8)
+            .style(move |theme| iced::widget::progress_bar::Style {
+                background: appearance::palette(theme).edge.into(),
+                bar: tint.into(),
+                border: Border { radius: 4.into(), ..Default::default() },
+            }));
+    }
+    match ring {
+        Some(ring) if wide => row![ring, bars].align_y(Alignment::Center).spacing(22).into(),
+        Some(ring) => column![container(ring).center_x(Fill), bars].spacing(10).into(),
+        None => bars.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ring_uses_cumulative_shares_and_leaves_the_center_open() {
+        let palette = [GOLD, SAGE];
+        let parts = slices(100, &[("Gear".into(), 65), ("Repairs".into(), 35)], &palette);
+        assert_eq!(parts[0].0, 23400);
+        assert_eq!(parts[1].0, FULL);
+        let data = pixels(&parts);
+        let pixel = |x: usize| (SIDE / 2 * SIDE + x) * 4;
+        assert_eq!(data[pixel(160)+3], 0);
+        assert_eq!(&data[pixel(290)..pixel(291)], &GOLD.into_rgba8());
+        assert_eq!(&data[pixel(30)..pixel(31)], &SAGE.into_rgba8());
+        assert!(slices(0, &[], &palette).is_empty());
+    }
+}
