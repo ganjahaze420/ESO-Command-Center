@@ -163,7 +163,7 @@ fn banner_editor(st: &State) -> El<'static> {
     let c = &st.draft;
     let mut options = vec!["Automatic", "Custom", "Minimal"];
     if banner::sharp(c) {
-        options.extend([banner::TANK, banner::HEAL]);
+        options.extend(banner::fixed_modes());
     }
     let mut body = column![
         widget_heading("Dashboard banner"),

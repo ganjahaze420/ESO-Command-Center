@@ -3,10 +3,43 @@ use super::{active, decode, val, Handle, Result, Value, Engine, STANDARD};
 use std::cell::RefCell;
 use image::{DynamicImage, GenericImageView};
 
-const ICE: &[u8] = include_bytes!("../../assets/banners/sharp-ice.webp");
-const REST: &[u8] = include_bytes!("../../assets/banners/sharp-restoration.webp");
-pub const TANK: &str = "Fixed · Ice staff";
-pub const HEAL: &str = "Fixed · Restoration staff";
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Art { Ice, Restoration, Shield, Fire, Lightning, TwoHanded, Dual, Bow }
+
+const OPTIONS: [(Art, &str, &[u8]); 8] = [
+    (Art::Ice, "Fixed · Ice staff", include_bytes!("../../assets/banners/sharp-ice.webp")),
+    (Art::Restoration, "Fixed · Restoration staff", include_bytes!("../../assets/banners/sharp-restoration.webp")),
+    (Art::Shield, "Fixed · Sword and shield", include_bytes!("../../assets/banners/sharp-shield.webp")),
+    (Art::Fire, "Fixed · Inferno staff", include_bytes!("../../assets/banners/sharp-fire.webp")),
+    (Art::Lightning, "Fixed · Lightning staff", include_bytes!("../../assets/banners/sharp-lightning.webp")),
+    (Art::TwoHanded, "Fixed · Two-handed", include_bytes!("../../assets/banners/sharp-two-handed.webp")),
+    (Art::Dual, "Fixed · Dual wield", include_bytes!("../../assets/banners/sharp-dual.webp")),
+    (Art::Bow, "Fixed · Bow", include_bytes!("../../assets/banners/sharp-bow.webp")),
+];
+
+pub fn fixed_modes() -> impl Iterator<Item = &'static str> {
+    OPTIONS.into_iter().map(|(_, name, _)| name)
+}
+
+fn automatic(build: &Value) -> Option<Art> {
+    let first = val(build, "weapon").trim().to_ascii_lowercase();
+    let second = val(build, "weapon2").trim().to_ascii_lowercase();
+    let melee = |s: &str| matches!(s, "axe" | "dagger" | "mace" | "sword");
+    match first.as_str() {
+        "ice staff" | "frost staff" => Some(Art::Ice),
+        "restoration staff" => Some(Art::Restoration),
+        "inferno staff" | "fire staff" => Some(Art::Fire),
+        "lightning staff" => Some(Art::Lightning),
+        "battle axe" | "battleaxe" | "greatsword" | "maul" | "two-handed" => Some(Art::TwoHanded),
+        "bow" => Some(Art::Bow),
+        "sword and shield" | "sword & shield" => Some(Art::Shield),
+        "dual wield" => Some(Art::Dual),
+        "shield" if melee(&second) => Some(Art::Shield),
+        w if melee(w) && second == "shield" => Some(Art::Shield),
+        w if melee(w) && melee(&second) => Some(Art::Dual),
+        _ => None,
+    }
+}
 
 pub fn sharp(c: &Value) -> bool {
     val(c, "id") == "comp_sharp" || val(c, "name").trim().eq_ignore_ascii_case("Sharp-as-Night")
@@ -16,14 +49,13 @@ pub fn mode(c: &Value) -> &'static str {
     match val(c, "bannerMode") {
         "Minimal" => "Minimal",
         "Custom" => "Custom",
-        TANK if sharp(c) => TANK,
-        HEAL if sharp(c) => HEAL,
+        saved if sharp(c) => fixed_modes().find(|name| *name == saved).unwrap_or("Automatic"),
         _ => "Automatic",
     }
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]
-enum Source<'a> { Ice, Restoration, Custom(&'a str) }
+enum Source<'a> { BuiltIn(Art), Custom(&'a str) }
 
 fn source(c: &Value) -> Option<Source<'_>> {
     match mode(c) {
@@ -32,14 +64,9 @@ fn source(c: &Value) -> Option<Source<'_>> {
             let data = val(c, "bannerJpeg");
             (!data.is_empty() && data.len() <= 4_000_000).then_some(Source::Custom(data))
         }
-        TANK => Some(Source::Ice),
-        HEAL => Some(Source::Restoration),
-        _ if sharp(c) => match val(active(c), "weapon").trim().to_ascii_lowercase().as_str() {
-            "ice staff" | "frost staff" => Some(Source::Ice),
-            "restoration staff" => Some(Source::Restoration),
-            _ => None,
-        },
-        _ => None,
+        "Automatic" if sharp(c) => automatic(active(c)).map(Source::BuiltIn),
+        fixed => OPTIONS.into_iter().find(|(_, name, _)| *name == fixed)
+            .map(|(art, _, _)| Source::BuiltIn(art)),
     }
 }
 
@@ -88,15 +115,13 @@ impl Cache {
     pub fn get(&self, c: &Value) -> Option<Handle> {
         let src = source(c)?;
         let key = match src {
-            Source::Ice => ":ice",
-            Source::Restoration => ":restoration",
+            Source::BuiltIn(art) => OPTIONS.iter().find(|entry| entry.0 == art)?.1,
             Source::Custom(data) => data,
         };
         let mut slot = self.0.borrow_mut();
         if slot.as_ref().is_none_or(|e| e.key != key) {
             let im = match src {
-                Source::Ice => decode(ICE).ok(),
-                Source::Restoration => decode(REST).ok(),
+                Source::BuiltIn(art) => decode(OPTIONS.iter().find(|entry| entry.0 == art)?.2).ok(),
                 Source::Custom(data) => STANDARD.decode(data).ok()
                     .and_then(|b| decode(&b).ok())
                     .filter(|im| im.width() <= 1920 && im.height() <= 1440),
@@ -129,17 +154,17 @@ mod tests {
         let mut c = json!({"id":"comp_sharp","weapon":"Ice Staff","builds":[
             {"id":"a","weapon":"Frost Staff","role":"Tank"},
             {"id":"b","weapon":"Restoration Staff","role":"Healer"},
-            {"id":"c","weapon":"Bow"}]});
+            {"id":"c","weapon":"Unknown"}]});
         let cache = Cache::default();
         assert!(cache.get(&c).is_none());
         c["activeBuildId"] = json!("a");
-        assert!(source(&c) == Some(Source::Ice));
+        assert!(source(&c) == Some(Source::BuiltIn(Art::Ice)));
         assert!(cache.get(&c).is_some());
         c["activeBuildId"] = json!("b");
-        assert!(source(&c) == Some(Source::Restoration));
+        assert!(source(&c) == Some(Source::BuiltIn(Art::Restoration)));
         assert!(cache.get(&c).is_some());
-        c["bannerMode"] = json!(TANK);
-        assert!(source(&c) == Some(Source::Ice));
+        c["bannerMode"] = json!("Fixed · Ice staff");
+        assert!(source(&c) == Some(Source::BuiltIn(Art::Ice)));
         assert_eq!(super::super::role(&c), "Healer");
         c["bannerMode"] = json!("Minimal");
         assert!(cache.get(&c).is_none());
@@ -152,9 +177,32 @@ mod tests {
     }
 
     #[test]
+    fn all_fixed_images_decode_and_match_automatic_equipment() {
+        let cache = Cache::default();
+        for (art, label, _) in OPTIONS {
+            let c = json!({"id":"comp_sharp","bannerMode":label});
+            assert!(source(&c) == Some(Source::BuiltIn(art)));
+            assert!(cache.get(&c).is_some(), "{label}");
+        }
+        for (first, second, expected) in [
+            ("Sword", "Shield", Art::Shield), ("Shield", "Mace", Art::Shield),
+            ("Axe", "Dagger", Art::Dual), ("Sword", "Sword", Art::Dual),
+            ("Bow", "", Art::Bow), ("Battle Axe", "", Art::TwoHanded),
+            ("Greatsword", "", Art::TwoHanded), ("Maul", "", Art::TwoHanded),
+            ("Inferno Staff", "", Art::Fire), ("Fire Staff", "", Art::Fire),
+            ("Lightning Staff", "", Art::Lightning), ("Ice Staff", "", Art::Ice),
+            ("Restoration Staff", "", Art::Restoration),
+        ] {
+            assert_eq!(automatic(&json!({"weapon":first,"weapon2":second})), Some(expected));
+        }
+        assert!(automatic(&json!({"weapon":"Shield","weapon2":"Shield"})).is_none());
+        assert!(automatic(&json!({"weapon":"Sword"})).is_none());
+    }
+
+    #[test]
     fn screenshot_survives_serialization_and_invalid_data_falls_back() {
         let cache = Cache::default();
-        let mut c = json!({"bannerMode":"Custom","bannerJpeg":import(ICE).unwrap(),
+        let mut c = json!({"bannerMode":"Custom","bannerJpeg":import(OPTIONS[0].2).unwrap(),
             "photo":"separate","bannerZoom":999,"bannerX":40,"bannerY":80});
         c = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
         assert_eq!(crop(&c), [300,40,80]);
