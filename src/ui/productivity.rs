@@ -105,7 +105,7 @@ impl App {
             cycles::countdowns(settings,chrono::Utc::now()).map(|t|format!("Reset in {}h {:02}m",t[0]/3600,t[0]/60%60)).unwrap_or_else(|_|"Reset unavailable".to_string())
         };
         let mut out=column![
-            row![txt("Today").size(22),horizontal_space(),
+            row![widget_heading("Today"),horizontal_space(),
                 txt(reset).size(15).style(crate::appearance::paint(GOLD)),
                 card_action(if self.routines.manage{"Done"}else{"Manage companions"},send(Manage))].spacing(10).align_y(Alignment::Center),
             txt(summary).size(16).style(crate::appearance::paint(MUTED)),
@@ -128,8 +128,12 @@ impl App {
         let filter=settings["routineFilter"].as_u64().filter(|f|*f<5).unwrap_or(0) as usize;
         let mut filters=iced::widget::Row::new().spacing(7);
         for (i,name) in ["All","Incomplete","Completed","Favorites","Unlocked"].into_iter().enumerate(){
-            let mut btn=crate::keys::button(crate::typography::button_text(name)).on_press(send(Filter(i)));
-            if i!=filter {btn=btn.style(button::secondary);}
+            let mut btn=crate::keys::button(crate::typography::button_text(name)).padding([9,16]).on_press(send(Filter(i)));
+            if i!=filter {btn=btn.style(|theme,status| {
+                let p=appearance::palette(theme);
+                button::Style{background:Some(if status==button::Status::Hovered {p.active}else{p.bg}.into()),
+                    text_color:p.ink,border:Border{color:p.map(EDGE),width:1.,radius:8.into()},..Default::default()}
+            });}
             filters=filters.push(btn);
         }
         let open=b.iter().enumerate().any(|(i,c)|selected(i)&&!c.expanded);
@@ -149,19 +153,25 @@ impl App {
                 let val=|k|crate::companions::val(p,k);
                 if !val("level").is_empty(){meta.push_str(&format!(" · Lv. {}",val("level")));}
                 if !val("rapport").is_empty(){meta.push_str(&format!(" · {}",val("rapport")));}
-                head=head.push(crate::keys::button(super::companion_view::face(p,self.companions.photos.get(val("id")),56.))
+                head=head.push(crate::keys::button(super::companion_view::face(p,self.companions.photos.get(val("id")),if self.compact(){54.}else{84.}))
                     .on_press(send(Profile(index))).padding(0).style(button::text));
             }
             let color=if c.complete(){SAGE}else{INK};
-            head=head.push(crate::keys::button(column![txt(title(i)).font(crate::typography::HEADING).size(crate::typography::px(21)).style(crate::appearance::paint(color)),
-                txt(meta).size(14).style(crate::appearance::paint(MUTED))].spacing(4))
-                .width(Fill).padding(1).style(button::text).on_press(edit(Change::Expand)))
+            head=head.push(crate::keys::button(column![txt(title(i)).font(crate::typography::HEADING).size(crate::typography::px(28)).style(crate::appearance::paint(color)),
+                txt(meta).size(17).style(crate::appearance::paint(MUTED))].spacing(4))
+                .width(Fill).padding(1).style(button::text).on_press(edit(Change::Expand)));
+            let wide=self.window_width>=1150. && crate::typography::px(16)<=18.;
+            if wide && z>0 && !c.complete(){
+                head=head.push(container(meter(100.*n as f32/z as f32,SAGE)).width(230));
+            }
+            head=head
                 .push(txt(if c.complete(){"✓ Done".into()}else{format!("{n}/{z}")}).style(crate::appearance::paint(color)))
                 .push(quiet(if c.expanded{"⌃"}else{"⌄"},Edit(i,Change::Expand)));
-            let mut body=column![head,progress_bar(0.0..=1.,n as f32/z.max(1) as f32).height(5)].spacing(11);
+            let mut body=column![head].spacing(14);
+            if !wide && z>0 {body=body.push(meter(100.*n as f32/z as f32,SAGE));}
             if c.expanded {
                 for (j,a) in c.activities.iter().enumerate(){
-                    body=body.push(row![
+                    body=body.push(iced::widget::horizontal_rule(1)).push(row![
                         crate::keys::checkbox(a.title.clone(),a.done).width(Fill).on_toggle(move |x|edit(Change::Done(j,x))),
                         quiet(if c.pins.contains(&j){"Unpin"}else{"Pin"},Edit(i,Change::Pin(j)))
                     ].spacing(6).align_y(Alignment::Center));

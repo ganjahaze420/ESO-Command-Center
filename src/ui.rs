@@ -112,7 +112,7 @@ fn card_action(label: &'static str, msg: Msg) -> El<'static> {
 }
 fn meter<'a>(value: f32, color: Color) -> El<'a> {
     let pct = value.clamp(0., 100.);
-    iced::widget::progress_bar(0.0..=100., pct).height(8)
+    iced::widget::progress_bar(0.0..=100., pct).height(12)
         .style(move |theme| {
             let p = appearance::palette(theme);
             iced::widget::progress_bar::Style {
@@ -146,7 +146,7 @@ fn card<'a>(body: impl Into<El<'a>>) -> El<'a> {
 }
 fn heading(s: &str) -> iced::widget::Text<'_> {
     crate::typography::label(s)
-        .size(crate::typography::px(32))
+        .size(crate::typography::px(42))
         .font(crate::typography::HEADING)
         .style(crate::appearance::paint(INK))
 }
@@ -156,7 +156,7 @@ fn label(s: &str) -> iced::widget::Text<'_> {
 fn widget_heading(title: &str) -> iced::widget::Text<'_> {
     crate::typography::label(title)
         .font(crate::typography::HEADING)
-        .size(crate::typography::px(20))
+        .size(crate::typography::px(25))
         .style(appearance::paint(INK))
 }
 
@@ -164,7 +164,7 @@ fn ornament() -> El<'static> {
     let line = || container(horizontal_space()).height(1).width(Fill)
         .style(|theme| {
             let mut gold = appearance::palette(theme).gold;
-            gold.a = 0.55;
+            gold.a = 0.84;
             container::Style { background: Some(gold.into()), ..Default::default() }
         });
     row![line(), crate::typography::label("◇").size(14).style(appearance::paint(GOLD)), line()]
@@ -172,10 +172,10 @@ fn ornament() -> El<'static> {
 }
 
 fn destination(page: usize, title: &'static str, color: Color, compact: bool) -> El<'static> {
-    let side: u16 = if compact { 16 } else { 20 };
+    let side: u16 = if compact { 18 } else { 25 };
     row![
         image(navigation::icon(page, color)).width(side).height(side),
-        crate::typography::button_text(title).size(crate::typography::px(if compact { 16 } else { 17 }))
+        crate::typography::button_text(title).size(crate::typography::px(if compact { 16 } else { 18 }))
     ]
     .spacing(if compact { 7 } else { 10 })
     .align_y(Alignment::Center)
@@ -209,7 +209,7 @@ fn nav(i: usize, active: bool, compact: bool, scheme: &appearance::Scheme, overd
             });
         content=row![content,horizontal_space(),badge].spacing(4).align_y(Alignment::Center).into();
     }
-    let marker = container(horizontal_space()).width(3).height(if compact { 16 } else { 21 })
+    let marker = container(horizontal_space()).width(4).height(if compact { 18 } else { 28 })
         .style(move |theme| container::Style {
             background: active.then(|| appearance::palette(theme).gold.into()),
             border: Border { radius: 2.into(), ..Default::default() },
@@ -385,11 +385,9 @@ impl App {
         }
         let mut rail_body = column![
             row![
-                image(self.logo.clone()).width(54).height(54),
-                column![
-                    crate::typography::label("ESO").size(crate::typography::px(22)).style(crate::appearance::paint(GOLD)),
-                    crate::typography::label("Command Center").size(crate::typography::px(15))
-                ]
+                image(self.logo.clone()).width(66).height(66),
+                crate::typography::label("ESO\nCommand\nCenter")
+                    .font(crate::typography::HEADING).size(crate::typography::px(23))
             ]
             .align_y(Alignment::Center)
             .spacing(10),
@@ -429,6 +427,17 @@ impl App {
             }
         }
         let mut header = row![heading(PAGES[self.page].0)].align_y(Alignment::Center);
+        if self.page==11 && self.store.native && self.economy.form.is_none() && self.economy.leave.is_none() {
+            header=header.push(horizontal_space()).push(economy_view::primary_actions());
+        }
+        if self.page==0 && self.store.native {
+            header=header.push(horizontal_space()).push(card_action(
+                if self.dashboard_customizing {"Done customizing"} else {"Customize"},
+                Msg::Tracker(tasks::Action::DashboardCustomize)));
+        }
+        if self.page==17 && self.store.native && !self.section_hidden(6) {
+            header=header.push(horizontal_space()).push(adventurer::companion_picker(&self.reference.data,&self.companions.featured));
+        }
         if self.store.native && matches!(self.page,5|6|7|8|14|15) {
             let parent=if matches!(self.page,6|14|15){17}else{16};
             header=header.push(horizontal_space()).push(self.dashboard_link(parent,if parent==17{"Companion"}else{"Player"}));
@@ -486,7 +495,7 @@ impl App {
         let narrow=self.window_width < 940.;
         let page = scrollable(
             container(main)
-                .padding(if self.compact() { 16 } else { CONTENT_PADDING })
+                .padding([if self.compact() { 12 } else { 16 }, if self.compact() { 16 } else { CONTENT_PADDING }])
                 .width(if narrow {iced::Length::Fixed(680.)}else{Fill}),
         )
         .direction(if narrow{scrollable::Direction::Both{vertical:Default::default(),horizontal:Default::default()}}else{scrollable::Direction::default()})
@@ -588,16 +597,26 @@ impl App {
     fn section_home(&self, companion:bool)->El<'static> {
         use crate::typography::{label as text,px};
         let data=&self.reference.data;
-        let accent=self.scheme().accent;
+        let accent=self.scheme().gold;
+        let wide = self.window_width >= 1250. && px(16) <= 18.;
         let tile=|page:usize,name:&'static str,description:&'static str,summary:String|->El<'static>{
-            let content=column![
-                row![image(navigation::icon(page,accent)).width(36).height(36),
-                    horizontal_space(),text(summary).size(px(16)).style(appearance::paint(SAGE))]
-                    .align_y(Alignment::Center).spacing(10),
-                text(name).font(crate::typography::HEADING).size(px(24)),
-                text(description).size(px(16)).style(appearance::paint(MUTED))
-            ].width(Fill).spacing(12);
-            crate::keys::button(content).width(Fill).padding(22).on_press(Msg::Page(page))
+            let mut label=column![
+                text(name).font(crate::typography::HEADING).size(px(if wide {23} else {21})),
+                text(summary).size(px(17)).style(appearance::paint(INK))
+            ].spacing(6).width(Fill);
+            if page == 14 {
+                if let Ok(cards) = routines::board(data) {
+                    let (done,total) = cards.iter().enumerate().filter(|(i,_)| routines::included(data,*i))
+                        .map(|(_,c)|c.progress()).fold((0,0),|(a,b),(x,y)|(a+x,b+y));
+                    label=label.push(meter(100. * done as f32 / total.max(1) as f32, SAGE));
+                }
+            }
+            let content=row![image(navigation::icon(page,accent)).width(43).height(43),
+                label, text("›").size(px(32)).style(appearance::paint(GOLD))]
+                .align_y(Alignment::Center).spacing(13).width(Fill);
+            let content = iced::widget::tooltip(container(content).center_y(if wide {96} else {80}),
+                text(description),iced::widget::tooltip::Position::Bottom).style(container::rounded_box);
+            crate::keys::button(content).width(Fill).padding(14).on_press(Msg::Page(page))
                 .style(|theme,status|{
                     let p=appearance::palette(theme);
                     let over=matches!(status,button::Status::Hovered|button::Status::Pressed);
@@ -613,16 +632,16 @@ impl App {
         if let Some(profile) = self.featured_profile(companion) {
             body = body.push(profile);
         }
+        let mut pair=Vec::new();
         if !self.section_hidden(primary) {
-            body=body.push(if companion {
-                tile(6,"Roster & builds","Choose a companion to review rapport, gear, skills and saved builds.",
+            pair.push(if companion {
+                tile(6,"Roster & Builds","Choose a companion to review rapport, gear, skills and saved builds.",
                     format!("{} companions",self.records(6).len()))
             }else{
                 tile(7,"Player builds","Plan equipment and skill bars or change a character’s active build.",
                     format!("{} builds",self.records(7).len()))
             });
         }
-        let mut pair=Vec::new();
         if !self.section_hidden(second){
             pair.push(if companion {
                 let status=crate::routines::board(data).map(|cards|{
@@ -639,7 +658,7 @@ impl App {
             pair.push(tile(tests,PAGES[tests].0,if companion {"Record an encounter and compare companion behavior."}
                 else {"Log performance and compare player builds."},format!("{} tests",self.records(tests).len())));
         }
-        if self.window_width>=1120. && pair.len()==2 {
+        if wide && !pair.is_empty() {
             body=body.push(iced::widget::Row::with_children(pair).spacing(16));
         }else{for item in pair {body=body.push(item);}}
         if !self.section_hidden(tests) {
@@ -658,46 +677,20 @@ impl App {
         let order = dash::order(settings);
         let mut body = Column::new().spacing(16);
 
-        let mut header = row![
-            crate::typography::label(format!(
-                "{}    /    {}",
-                if s(settings, "server").is_empty() {
-                    "NA"
-                } else {
-                    s(settings, "server")
-                },
-                setup::zone(settings)
-            ))
-            .style(crate::appearance::paint(MUTED)),
-            horizontal_space()
-        ]
-        .spacing(12)
-        .align_y(Alignment::Center);
-
+        let aligned = settings["nativeDashboardRows"] != false;
+        let zone = setup::zone(settings);
+        let server = s(settings, "server");
+        let mut toolbar = row![crate::typography::label(format!("{}   ·   {zone}",
+            if server.is_empty() { "NA" } else { server })).style(appearance::paint(MUTED))]
+            .align_y(Alignment::Center).spacing(12);
         if self.store.native {
-            header = header.push(
-                crate::keys::button(crate::typography::button_text(
-                    if self.dashboard_customizing {
-                        "Done customizing"
-                    } else {
-                        "Customize Dashboard"
-                    },
-                ))
-                .on_press(Msg::Tracker(tasks::Action::DashboardCustomize)),
-            );
+            toolbar=toolbar.push(self.dashboard_character_filter())
+                .push(card_action(if aligned {"Custom grid"} else {"Aligned rows"},
+                    Msg::Tracker(tasks::Action::DashboardRows(!aligned))));
         }
-
-        body = body.push(header);
-
-        if self.store.native {
-            body = body.push(
-                row![
-                    crate::typography::label("Character filter").style(crate::appearance::paint(MUTED)),
-                    self.dashboard_character_filter()
-                ]
-                .spacing(12)
-                .align_y(Alignment::Center),
-            );
+        body=body.push(toolbar.wrap());
+        if self.store.native && self.dashboard_customizing && aligned {
+            body=body.push(crate::typography::label("Aligned rows group key widgets automatically. Switch to Custom grid to use your saved positions and widths.").style(appearance::paint(MUTED)));
         }
 
         if self.store.native && self.dashboard_customizing {
@@ -875,7 +868,7 @@ impl App {
             if dash::visible(settings, key) {
                 let seconds = timers.as_ref().map(|times| times[index]).unwrap_or(-1);
                 widgets.push((key, reset_gauge::widget(
-                    self.scheme(), index == 1, seconds, settings["autoReset"] != false,
+                    self.scheme(), index == 1, seconds, settings["autoReset"] != false, aligned && !self.dashboard_customizing,
                 )));
             }
         }
@@ -973,6 +966,30 @@ impl App {
             ),
         ));
 
+        if aligned && !self.dashboard_customizing && self.store.native {
+            // Move only visible widgets into the overview. Leave the rest in their saved grid.
+            for keys in [
+                &["daily_reset","weekly_reset","economy"][..],
+                &["pinned_daily","pinned_companion"][..],
+                &["research"][..],
+            ] {
+                let mut line = iced::widget::Row::new().spacing(16).width(Fill);
+                let mut filled = false;
+                for &key in keys {
+                    if !dash::visible(settings,key) {continue;}
+                    if let Some(index) = widgets.iter().position(|entry| entry.0 == key) {
+                        let (_, widget) = widgets.remove(index);
+                        if self.window_width < 1180. || crate::typography::px(16)>18. {
+                            body=body.push(widget);
+                        } else {
+                            line=line.push(container(widget).width(Fill));
+                            filled=true;
+                        }
+                    }
+                }
+                if filled {body=body.push(line);}
+            }
+        }
         let (columns, unit) = dash::grid(self.window_width);
 
         let mut packed: Vec<(u64, El<'_>)> = Vec::new();

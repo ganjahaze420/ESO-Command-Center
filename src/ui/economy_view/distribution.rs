@@ -53,12 +53,20 @@ fn texture(parts: Vec<Slice>) -> Handle {
 }
 
 pub(super) fn view(scheme: &appearance::Scheme, total: i128, entries: Vec<(String, i128)>,
-                   show: bool, wide: bool) -> El<'static> {
+                   show: bool, income: bool, wide: bool) -> El<'static> {
     let palette = [scheme.gold, scheme.accent, scheme.foreground(BLUE),
         scheme.foreground(PURPLE), scheme.foreground(RED), scheme.foreground(GREEN)];
     let ring = show.then(|| {
-        let side = if wide { 184 } else { 136 };
-        image(texture(slices(total, &entries, &palette))).width(side).height(side)
+        let side:u16 = if wide { 242 } else { 180 };
+        let ring=image(texture(slices(total, &entries, &palette))).width(side).height(side);
+        let figure=gold(total);
+        let mut center=column![].align_x(Alignment::Center).spacing(3);
+        let font=crate::typography::px(if wide {24} else {18});
+        if figure.len() as f32 * font * 0.6 < side as f32 * 0.57 {
+            center=center.push(crate::typography::label(figure).font(crate::typography::HEADING).size(font));
+        }
+        center=center.push(label(if income {"EARNED"} else {"SPENT"}));
+        iced::widget::stack![ring,container(center).center(side)].width(side).height(side)
     });
     let mut bars = Column::new().width(Fill).spacing(8);
     for (i, (category, amount)) in entries.into_iter().enumerate() {
@@ -67,17 +75,19 @@ pub(super) fn view(scheme: &appearance::Scheme, total: i128, entries: Vec<(Strin
         let name = crate::keys::button(crate::typography::button_text(category.clone()))
             .style(button::text).on_press(E(Field("category", category)));
         let value = crate::typography::label(format!("{}  ·  {:.1}%", gold(amount), share * 100.));
-        let caption: El<'static> = if wide {
-            row![container(name).width(Fill), value].spacing(8).align_y(Alignment::Center).into()
-        } else {
-            row![name, value].spacing(8).align_y(Alignment::Center).wrap().into()
-        };
-        bars = bars.push(caption).push(progress_bar(0.0..=1., share).height(8)
+        let bar=progress_bar(0.0..=1., share).height(16)
             .style(move |theme| iced::widget::progress_bar::Style {
                 background: appearance::palette(theme).edge.into(),
                 bar: tint.into(),
                 border: Border { radius: 4.into(), ..Default::default() },
-            }));
+            });
+        if wide {
+            bars=bars.push(row![container(name).width(iced::Length::FillPortion(2)),
+                bar.width(iced::Length::FillPortion(3)),container(value).width(190).align_x(Alignment::End)]
+                .spacing(14).align_y(Alignment::Center));
+        } else {
+            bars=bars.push(row![name,value].spacing(8).wrap()).push(bar);
+        }
     }
     match ring {
         Some(ring) if wide => row![ring, bars].align_y(Alignment::Center).spacing(22).into(),

@@ -570,7 +570,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
             crate::typography::button_text(format!("{action}  ({count}/{})", steps.len())).size(crate::typography::px(15))
         )
         .padding([3, 7])
-        .style(button::secondary)
+                .style(button::text)
         .on_press(T(ToggleDashboardSteps(id.into())))]
         .spacing(7);
         if !hidden {
@@ -603,8 +603,8 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         let done = self.pinned_done[slot];
         let mut group = column![
             widget_title(self.scheme(), page, title),
-            self.dashboard_link(page, "View all"),
             row![
+                self.dashboard_link(page, "View all"),
                 crate::keys::button(crate::typography::button_text("Open").size(crate::typography::px(15)))
                     .padding([3, 9])
                     .style(if done {
@@ -643,7 +643,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                         let mut identity = row![].align_y(Alignment::Center).spacing(8);
                         if let Some(p) = profile {
                             let photo = self.companions.photos.get(s(p, "id"));
-                            identity = identity.push(super::companion_view::face(p, photo, 36.));
+                            identity = identity.push(super::companion_view::face(p, photo, 54.));
                         }
                         group = group.push(identity.push(crate::typography::label(name.to_owned())
                             .font(crate::typography::BUTTON).style(appearance::paint(GOLD))));
@@ -664,7 +664,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                 && matches_character(t, &self.tasks.who)
                 && completed(v, t) == done
         }) {
-            group = group.push(self.dashboard_task(t, true));
+            group = group.push(horizontal_rule(1)).push(self.dashboard_task(t, true));
             n += 1;
         }
         }

@@ -26,7 +26,7 @@ fn screens() {
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
         for page in 0..57 {
-            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41) {
+            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55) {
                 continue;
             }
             app.prefs = None;
@@ -139,6 +139,28 @@ fn screens() {
             if screen == 46 {
                 let _ = app.update(Msg::Backup(backup::Action::Reset));
             }
+            if matches!(screen,49|51|53..=55) {
+                use serde_json::json;
+                let party=demo_party();
+                let data=&mut app.reference.data;
+                data["companions"]=party["companions"].clone();
+                data["companions"][4]["favorite"]=json!(true);
+                data["companionTests"]=json!([{
+                    "id":"preview","companionId":"comp_sharp","buildId":"b4",
+                    "companionBuildSnapshot":{"name":"Ice Staff Tank","role":"Tank"},
+                    "target":"Sharpfang","title":"Sharpfang","date":"2026-12-29",
+                    "measurements":{"damageDuration":450,"deaths":0,"lowestHealth":36,"lostAggro":0},
+                    "testTypes":["Companion tactics"]
+                }]);
+                app.companions=companions::State::load(data);
+                app.companions.featured="comp_sharp".into();
+                app.journal=Default::default();
+                if screen==54 {
+                    app.journal.comp=true;
+                    app.journal.step=3;
+                    app.journal.draft=data["companionTests"][0].clone();
+                }
+            }
             if screen==49 {
                 let mut b=routines::board(&app.reference.data).unwrap();
                 b[0].expanded=true;
@@ -149,7 +171,12 @@ fn screens() {
                 app.planner.tasks=vec![Entry{title:"Test task".into(),expanded:true,steps:vec![data::Step::default()],..Default::default()}];
             }
             if screen==51 {
-                app.reference.data["transactions"]=serde_json::json!([{"kind":"expense","category":"Repairs","amount":20}]);
+                app.reference.data["transactions"]=serde_json::json!([
+                    {"id":"a","date":"2026-12-29T12:00:00Z","kind":"expense","category":"Repairs","amount":6500},
+                    {"id":"b","date":"2026-12-29T13:00:00Z","kind":"expense","category":"Outfit Station","amount":9750},
+                    {"id":"c","date":"2026-12-29T14:00:00Z","kind":"expense","category":"Gear","amount":13000},
+                    {"id":"d","date":"2026-12-29T15:00:00Z","kind":"expense","category":"Wayshrine Travel","amount":3250}
+                ]);
             }
             if screen==55 {
                 app.planner.tasks=vec![Entry{title:"Overdue".into(),due:"2000-01-01 00:00".into(),..Default::default()}];

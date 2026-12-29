@@ -33,6 +33,7 @@ pub enum Action {
     WidgetSize(String, u64),
     WidgetMove(String, i32),
     DashboardCustomize,
+    DashboardRows(bool),
     DashboardResetRequest,
     DashboardResetCancel,
     DashboardResetConfirm,
@@ -357,6 +358,11 @@ impl App {
                 next["settings"][key] = json!(ids);
                 return self.store.write_workspace(&mut self.reference, next, false);
             }
+            DashboardRows(enabled) => {
+                let mut next = data.clone();
+                next["settings"]["nativeDashboardRows"] = json!(enabled);
+                return self.store.write_workspace(&mut self.reference, next, false);
+            }
             DashboardCustomize => {
                 self.dashboard_customizing = !self.dashboard_customizing;
                 self.dashboard_reset_pending = false;
@@ -378,6 +384,7 @@ impl App {
                 let mut next = data.clone();
                 next["settings"]["nativeWidgets"] = json!({});
                 next["settings"]["nativeLayoutReset"] = json!(true);
+                next["settings"]["nativeDashboardRows"] = json!(true);
                 next["settings"]["nativeHideChecklist"] = json!(false);
                 next["settings"]["nativeWidgetSizes"] = json!({});
                 next["settings"]["nativeWidgetOrder"] = json!([]);
