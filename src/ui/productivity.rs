@@ -11,8 +11,13 @@ impl App {
         use checklist::Action::*;
         let send=move |a|Msg::Personal(i,a);
         let n=t.steps.iter().filter(|s|s.done).count();
-        let mut status=row![card_action(if t.expanded{"Hide details"}else{"Task details"},send(Expand)),
-            txt(format!("{n}/{} steps",t.steps.len()))].spacing(10).align_y(Alignment::Center);
+        let mut status=row![].spacing(10).align_y(Alignment::Center);
+        if !t.steps.is_empty() || !t.notes.is_empty() {
+            status=status.push(card_action(if t.expanded{"Hide details"}else{"Show details"},send(Expand)));
+        }
+        if !t.steps.is_empty() {
+            status=status.push(txt(format!("{} of {} complete",n,t.steps.len())).style(appearance::paint(SAGE)));
+        }
         if !t.due.is_empty() && !t.done {
             let label=match checklist::due(t,crate::economy::timezone(&self.reference.data)) {
                 None=>"Use a valid local date and time",
@@ -21,22 +26,39 @@ impl App {
             };
             status=status.push(txt(format!("{label}  {}",t.due)).style(crate::appearance::paint(GOLD)));
         }
-        let mut body=column![line,status.wrap()].spacing(12);
+        let mut body=column![line].spacing(12);
+        if !t.steps.is_empty() || !t.notes.is_empty() || (!t.due.is_empty() && !t.done) {
+            body=body.push(status.wrap());
+        }
         if !t.steps.is_empty(){body=body.push(meter(100.*n as f32/t.steps.len() as f32,SAGE));}
         if t.expanded {
-            let editing=self.task_note.as_ref().filter(|(j,_)|*j==i);
-            body=body.push(iced::widget::horizontal_rule(1)).push(row![card_action("+ Add subtask",send(Add)),
-                card_action(if editing.is_some(){"Done editing notes"}else{"Edit notes"},send(EditNotes))].spacing(12).wrap());
-            if let Some((_,editor))=editing {
-                body=body.push(text_editor(editor).height(150).padding(12).on_action(move |x|send(Notes(x))));
-            } else if !t.notes.is_empty() {body=body.push(txt(t.notes.as_str()).style(appearance::paint(MUTED)));}
-            for (j,s) in t.steps.iter().enumerate() {
+            if !t.notes.is_empty(){body=body.push(txt(t.notes.as_str()).style(appearance::paint(MUTED)));}
+            for (j,step) in t.steps.iter().enumerate() {
+                body=body.push(container(crate::keys::checkbox(step.title.as_str(),step.done)
+                    .on_toggle(move |done|send(Check(j,done))).width(Fill)).padding([0,14]));
+            }
+        }
+        body.into()
+    }
+    pub(super) fn personal_editor<'a>(&'a self,i:usize,t:&'a Entry)->El<'a>{
+        use checklist::Action::*;
+        let send=move |a|Msg::Personal(i,a);
+        let mut info=column![label("Task title"),
+            text_input("Task title",&t.title).padding(10).on_input(Msg::TaskTitle),
+            label("Notes")].spacing(10);
+        if let Some((_,editor))=&self.task_note {
+            info=info.push(text_editor(editor).height(120).padding(12).on_action(move |x|send(Notes(x))));
+        }
+        let mut body=column![editor_heading(1,if i==self.planner.tasks.len() {"New task"} else {"Edit task"},self.scheme().gold),card(info)].spacing(16);
+        let mut steps=column![row![widget_heading("Subtasks"),horizontal_space(),
+            card_action("+ Add subtask",send(Add))].align_y(Alignment::Center)].spacing(10);
+        for (j,s) in t.steps.iter().enumerate() {
                 let move_button = |name: &'static str, target: Option<usize>| {
                     crate::keys::button(crate::typography::button_text(name))
                         .style(button::text).width(68)
                         .on_press_maybe(target.map(|to|send(Move(j,to))))
                 };
-                body=body.push(row![
+                steps=steps.push(row![
                     crate::keys::checkbox("",s.done).on_toggle(move |b|send(Check(j,b))),
                     text_input("Subtask",&s.title).on_input(move |x|send(Title(j,x))).padding(9),
                     move_button("Up",j.checked_sub(1)),
@@ -44,6 +66,8 @@ impl App {
                     card_action("Delete",send(Delete(j)))
                 ].spacing(8).align_y(Alignment::Center));
             }
+        body=body.push(card(steps));
+        if !t.due.is_empty() {body=body.push(txt(format!("Reminder  ·  {}",t.due)).style(appearance::paint(GOLD)));}
             if let Some(clock)=self.reminder.as_ref().filter(|c|c.task==i) {
                 let options=|end| (0..end).map(|n|format!("{n:02}")).collect::<Vec<_>>();
                 body=body.push(txt(format!("Reminder  ·  {}  ·  24-hour clock",crate::setup::zone(&self.reference.data["settings"]))))
@@ -58,8 +82,7 @@ impl App {
                 if !t.due.is_empty(){tools=tools.push(card_action("Clear reminder",send(Due(String::new()))));}
                 body=body.push(tools);
             }
-        }
-        body.into()
+        body.push(editor_actions(Msg::CancelTaskTitle,Msg::SaveTaskTitle,!t.title.trim().is_empty() && self.reminder.is_none())).into()
     }
 }
 

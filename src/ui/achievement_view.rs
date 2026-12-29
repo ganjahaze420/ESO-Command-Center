@@ -115,19 +115,9 @@ fn progress<'b>(v: &Value) -> El<'b> {
 }
 fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
     let t = &st.draft;
+    let heading=editor_heading(10,if st.index.is_some() {"Edit tracker"} else {"New tracker"},GOLD);
     let mut form = column![
-        row![
-            head(if st.index.is_some() {
-                "Edit tracker"
-            } else {
-                "New tracker"
-            }),
-            horizontal_space(),
-            card_action("Cancel", A(Cancel)),
-            iced::widget::horizontal_space().width(14),
-            btn("Save tracker", Save)
-        ]
-        .align_y(Alignment::Center),
+        widget_heading("Details"),
         field(t, "title", "Title"),
         row![
             menu("type", "Tracker type", &TYPES, s(t, "type"), ""),
@@ -165,7 +155,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
         }
         form = form.push(r)
     }
-    form = form
+    form = form.push(iced::widget::horizontal_rule(1)).push(widget_heading("Progress"))
         .push(
             row![
                 field(t, "current", "Manual progress"),
@@ -191,7 +181,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
         .push(
             text_editor(&st.notes)
                 .on_action(|x| A(Notes(x)))
-                .height(90)
+                .height(120)
                 .padding(9),
         );
     let mut ms = column![row![
@@ -220,14 +210,7 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
         }
         ms = ms.push(r.push(link("Remove", Remove(i))))
     }
-    if !list.is_empty() {
-        ms = ms.push(row![
-            link("Add another", Add),
-            horizontal_space(),
-            btn("Save tracker", Save)
-        ])
-    }
-    column![card(form), card(ms)].spacing(14).into()
+    column![heading,card(form), card(ms),editor_actions(A(Cancel),A(Save),true)].spacing(14).into()
 }
 pub(super) fn confetti<'b>(elapsed: f32, intensity:u8) -> El<'b> {
     let mut bytes = vec![0u8; 640 * 360 * 4];
@@ -341,7 +324,7 @@ impl App {
         }
         body = body
             .push(
-                bar.push(btn("New tracker", Edit(None))).wrap(),
+                bar.push(manage_tasks(self.managing_tasks)).push(btn("New tracker", Edit(None))).wrap(),
             )
             .push(
                 row![
@@ -406,7 +389,7 @@ impl App {
         for (position, &(i, t)) in visible.iter().enumerate() {
             let p = s(t, "priority");
             let mut line = row![
-                head(s(t, "title")).width(Fill),
+                crate::keys::checkbox(s(t,"title"),done(t)).text_size(18).width(Fill).on_toggle(move |_|A(Complete(i))),
                 crate::typography::label(format!("{p} priority"))
                     .size(crate::typography::px(14))
                     .style(crate::appearance::paint(match p {
@@ -460,6 +443,7 @@ impl App {
             ]
             .spacing(7)
             .align_y(Alignment::Center);
+            if self.managing_tasks {
             if position > 0 {
                 controls = controls.push(link("Up", Move(i, visible[position - 1].0)))
             }
@@ -467,7 +451,7 @@ impl App {
                 controls = controls.push(link("Down", Move(i, *j)))
             }
             item = item.push(
-                controls.push(link("Edit", Edit(Some(i)))).push(
+                controls.push(
                     crate::keys::button(
                         crate::typography::button_text("Delete")
                             .size(crate::typography::px(15))
@@ -477,6 +461,9 @@ impl App {
                     .on_press(A(Delete(i))),
                 ),
             );
+            } else {
+                item=item.push(controls.push(card_action("Edit",A(Edit(Some(i))))));
+            }
             body = body.push(find::context(card(item),10,s(t,"id"),false))
         }
         body.into()

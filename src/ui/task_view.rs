@@ -90,29 +90,15 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
     let eco = economy(t);
     let numeric = eco || t["useNumeric"] == true;
     let f = |k: &str, title: &'static str| named(title, input(s(t, k), k.into(), title));
-    let kind = if goal { "goal" } else { "task" };
+    let kind = if goal { "long-term goal" } else if t["type"]=="weekly" {"weekly task"} else {"daily task"};
     let heading = format!(
         "{} {}",
         if t["id"].is_null() { "New" } else { "Edit" },
         kind
     );
-    let controls = || {
-        row![
-            btn("Cancel", Cancel),
-            horizontal_space(),
-            btn("Save changes", Save)
-        ]
-        .align_y(Alignment::Center)
-    };
+    let page = if goal {4} else if t["type"]=="weekly" {3} else {2};
     let mut fields = column![
-        row![
-            crate::typography::label(heading).size(crate::typography::px(21)).style(crate::appearance::paint(SAGE)),
-            horizontal_space(),
-            btn("Cancel", Cancel),
-            btn("Save changes", Save)
-        ]
-        .spacing(10)
-        .align_y(Alignment::Center),
+        widget_heading("Details"),
         f("title", "Title *"),
         f("subtitle", "Description"),
         row![
@@ -135,6 +121,7 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
                 .on_toggle(|b| T(Flag("pinned".into(), b))),
         )
     }
+    fields=fields.push(horizontal_rule(1)).push(widget_heading("Progress"));
     if eco {
         fields = fields
             .push(
@@ -165,10 +152,7 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
         }
     }
     let subs = rows(t, "subtasks");
-    let mut steps = column![crate::typography::label(if goal { "Milestones" } else { "Subtasks" })
-        .size(crate::typography::px(19))
-        .style(crate::appearance::paint(SAGE))]
-    .spacing(10);
+    let mut steps = column![widget_heading(if goal { "Milestones" } else { "Subtasks" })].spacing(10);
     if numeric && !eco {
         steps=steps.push(crate::typography::label("Set a step’s value to add that amount when checked. Unchecking subtracts it. Zero keeps it independent. Finish all steps and reach the target to complete automatically.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)))
     }
@@ -200,7 +184,7 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
         if goal { "Add milestone" } else { "Add subtask" },
         AddPart,
     ));
-    column![card(fields), card(steps), controls()]
+    column![editor_heading(page,heading,GOLD),card(fields), card(steps), editor_actions(T(Cancel),T(Save),true)]
         .spacing(14)
         .into()
 }
@@ -210,6 +194,7 @@ fn task_card<'a>(
     previous: Option<&str>,
     next: Option<&str>,
     collapsed: bool,
+    managing: bool,
 ) -> El<'a> {
     let id = s(t, "id").to_owned();
     let done = completed(v, t);
@@ -225,10 +210,10 @@ fn task_card<'a>(
     .spacing(8)
     .align_y(Alignment::Center);
     {
-        title = title.push(link(
+        if managing {title = title.push(link(
             if t["pinned"] == true { "Unpin" } else { "Pin" },
             Pin(id.clone()),
-        ))
+        ))} else { title=title.push(card_action("Edit",T(Edit(Some(id.clone()))))); }
     }
     let mut body = column![title].spacing(10);
     if !s(t, "subtitle").is_empty() {
@@ -332,19 +317,16 @@ fn task_card<'a>(
     if goal && done {
         controls = controls.push(link("Reopen", Done(id.clone())))
     }
+    if managing {
     if let Some(k) = previous {
         controls = controls.push(link("Up", Move(id.clone(), k.into())))
     }
     if let Some(k) = next {
         controls = controls.push(link("Down", Move(id.clone(), k.into())))
     }
-    container(
-        body.push(
-            controls
-                .push(link("Edit", Edit(Some(id.clone()))))
-                .push(link("Delete", Ask(id))),
-        ),
-    )
+    controls=controls.push(card_action("Delete",T(Ask(id))));
+    }
+    container(body.push(controls))
     .width(Fill)
     .padding(16)
     .style(move |theme| {
@@ -440,6 +422,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         }
         tools = tools
             .push(horizontal_space())
+            .push(manage_tasks(self.managing_tasks))
             .push(btn(if goal { "New goal" } else { "New task" }, Edit(None)));
         let mut filters = row![
             text_input("Search title or category…", &st.q)
@@ -518,6 +501,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                 },
                 items.get(i + 1).map(|t| s(t, "id")),
                 collapsed,
+                self.managing_tasks,
             );
 
             let col = i % count;

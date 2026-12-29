@@ -32,11 +32,14 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..57 {
-            if w == 996 && !matches!(page,49..=51 | 53..=55) {continue;}
+        for page in 0..60 {
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=59) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55) {
                 continue;
             }
+            app.achievements=Default::default();
+            app.checklist_title=None;
+            app.task_note=None;
             app.prefs = None;
             app.backups = Default::default();
             app.store.native = page >= 14;
@@ -60,13 +63,14 @@ fn screens() {
                 47 => 0,
                 48 => 13,
                 49 => 14,
-                50 => 1,
+                50 | 57 => 1,
                 51 => 11,
                 52 => 16,
                 53 => 17,
                 54 => 15,
                 55 => 0,
                 56 => 11,
+                58 | 59 => 10,
                 _ => screen,
             };
             if screen == 15 {
@@ -181,10 +185,20 @@ fn screens() {
                 for (i,card) in b.iter_mut().enumerate(){card.expanded=i==0;}
                 app.reference.data["companionDailies"]=serde_json::json!(b);
             }
-            if screen==50 {
+            if screen==50 || screen==57 {
                 app.path=Some("render-only".into());
                 app.planner.tasks=vec![Entry{title:"Complete Telvanni Dailies".into(),expanded:true,steps:vec![data::Step{title:"Complete Delve Daily".into(),..Default::default()},data::Step{title:"Complete Bastian Nymic".into(),..Default::default()}],..Default::default()}];
             }
+            if matches!(screen,58|59) {
+                app.achievements=Default::default();
+                app.reference.data["achievements"]=serde_json::json!([{
+                    "id":"test-tracker","title":"Explore Vvardenfell","type":"Achievement",
+                    "priority":"Normal","scope":"account","category":"General","target":3,"current":1,
+                    "checklist":[{"title":"Discover Vivec City","completed":true},{"title":"Visit Ald’ruhn","completed":false}]
+                }]);
+                if screen==59 {let _=app.update(Msg::Achievement(achievements::Action::Edit(Some(0))));}
+            }
+            if screen==57 {let _=app.update(Msg::RenameTask(0));}
             if screen==51 {
                 app.economy.chart_income=false;
                 app.reference.data["startingBalances"]=serde_json::json!({"carried":0,"bank":1153000});
@@ -324,6 +338,11 @@ fn checklist_actions() {
     let _ = a.update(Msg::Check(0, false));
     assert_eq!(crate::sounds::take(), [crate::sounds::Cue::Undo]);
     use checklist::Action as C;
+    for m in [Msg::RenameTask(0), Msg::TaskTitle("Unsaved".into()), Msg::Personal(0,C::Add), Msg::CancelTaskTitle] {let _=a.update(m);}
+    assert_eq!(a.planner.tasks[0].title,"Gear");
+    assert!(Planner::load(&path).unwrap().tasks[0].steps.is_empty());
+    for m in [Msg::RenameTask(0),Msg::TaskTitle("Saved".into()),Msg::SaveTaskTitle] {let _=a.update(m);}
+    assert_eq!(Planner::load(&path).unwrap().tasks[0].title,"Saved");
     for action in [C::Expand,C::Add,C::Title(0,"Steps".into()),C::Add,C::Move(0,1),
         C::Check(1,true),C::Delete(0),C::Due("2001-01-01 09:00".into())] {
         let _=a.update(Msg::Personal(0,action));

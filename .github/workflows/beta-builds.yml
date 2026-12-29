@@ -56,7 +56,14 @@ jobs:
           name: native-screen-review
           path: |
             target/screen-49-*.png
+            target/screen-38-996.png
+            target/screen-39-996.png
+            target/screen-40-996.png
+            target/screen-41-996.png
             target/screen-50-*.png
+            target/screen-57-*.png
+            target/screen-58-996.png
+            target/screen-59-996.png
             target/screen-51-*.png
             target/screen-53-*.png
             target/screen-54-*.png

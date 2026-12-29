@@ -199,7 +199,8 @@ struct App {
     player: player::State,
     window_width: f32,
     window_height: f32,
-    checklist_title: Option<(usize,String)>,
+    checklist_title: Option<(usize,Entry)>,
+    managing_tasks: bool,
     dashboard_customizing: bool,
     dashboard_reset_pending: bool,
     dashboard_dragging: Option<String>,
@@ -261,7 +262,7 @@ enum Msg {
     Player(player::Action),
     WindowWidth(f32),
     Viewport(Size),
-    RenameTask(usize), TaskTitle(String), SaveTaskTitle, CancelTaskTitle,
+    ManageTasks, RenameTask(usize), TaskTitle(String), SaveTaskTitle, CancelTaskTitle,
     DashboardDragStart(String),
     DashboardDragHover(String),
     DashboardDragLeave(String),
@@ -373,6 +374,7 @@ impl App {
             window_width: 1440.,
             window_height: 900.,
             checklist_title: None,
+            managing_tasks: false,
             dashboard_customizing: false,
             task_queries: Default::default(),
             pinned_done: [false; 4],
@@ -495,6 +497,10 @@ impl App {
                 Msg::Notes(notes::Msg::Extra(notes::extra::Action::Drop(_)))=>return Task::none(),
                 _=>{}
             }
+        }
+        if self.page==1 && self.checklist_title.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)) {
+            self.error="Save or cancel the checklist changes before leaving.".into();
+            return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
         }
         if self.page==14 && self.routines.draft.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)) {
             self.routines.warning="Save or cancel your routine edits before leaving.".into();
@@ -938,6 +944,7 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
+                self.managing_tasks=false;
                 if i==14 && self.store.native {
                     self.companions.photos=companions::State::load(&self.reference.data).photos;
                 }
@@ -1024,21 +1031,35 @@ impl App {
                 self.limit += 50;
                 return Task::none();
             }
+            Msg::ManageTasks => { self.managing_tasks = !self.managing_tasks; self.remove=None; return Task::none(); }
             Msg::RenameTask(i) => {
-                if let Some(entry)=next.tasks.get(i) {
-                    self.checklist_title=Some((i,entry.title.clone()));
+                if i<=next.tasks.len() {
+                    let entry=next.tasks.get(i).cloned().unwrap_or_else(||Entry{expanded:true,..Default::default()});
+                    self.checklist_title=Some((i,entry.clone()));
+                    self.remove=None;
+                    self.reminder=None;
+                    self.task_note=Some((i,iced::widget::text_editor::Content::with_text(&entry.notes)));
                 }
-                return Task::none();
+                return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
             }
             Msg::TaskTitle(title) => {
-                if let Some((_,draft))=&mut self.checklist_title {*draft=title;}
+                if let Some((_,draft))=&mut self.checklist_title {draft.title=title;}
                 return Task::none();
             }
-            Msg::CancelTaskTitle => {self.checklist_title=None; return Task::none();}
+            Msg::CancelTaskTitle => {self.checklist_title=None; self.task_note=None; self.reminder=None; self.error.clear(); return Task::none();}
             Msg::SaveTaskTitle => {
                 let Some((i,draft))=&self.checklist_title else {return Task::none()};
-                if draft.trim().is_empty() || *i>=next.tasks.len() {return Task::none();}
-                next.tasks[*i].title=draft.trim().to_owned();
+                if draft.title.trim().is_empty() || *i>next.tasks.len() {return Task::none();}
+                if self.reminder.is_some() {
+                    self.error="Schedule or cancel the reminder before saving.".into();
+                    return Task::none();
+                }
+                let mut edited=draft.clone();
+                edited.title=edited.title.trim().to_owned();
+                if *i==next.tasks.len() {next.tasks.push(edited);} else {
+                    if edited.due==next.tasks[*i].due {edited.notified=next.tasks[*i].notified;}
+                    next.tasks[*i]=edited;
+                }
             }
             Msg::Draft(s) => {
                 self.draft = s;
@@ -1053,6 +1074,13 @@ impl App {
                 done: false,
             ..Entry::default()
             }),
+            Msg::Personal(i, ref a) if self.checklist_title.as_ref().is_some_and(|(j,_)| i==*j) => {
+                if let Some((j,mut draft))=self.checklist_title.take() {
+                    self.personal_change(i,&mut draft,a);
+                    self.checklist_title=Some((j,draft));
+                }
+                return Task::none();
+            }
             Msg::Personal(i, ref a) if i < next.tasks.len() => {
                 if !self.personal_change(i, &mut next.tasks[i], a) { return Task::none(); }
             }
@@ -1089,7 +1117,7 @@ impl App {
                             )
                         }
                     }
-                    if matches!(m,Msg::SaveTaskTitle|Msg::Delete) {self.checklist_title=None;}
+                    if matches!(m,Msg::SaveTaskTitle|Msg::Delete) {self.checklist_title=None; self.task_note=None; self.reminder=None;}
                     self.planner = next;
                     self.remove = None;
                     self.error.clear()

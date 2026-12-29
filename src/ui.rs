@@ -160,6 +160,23 @@ fn widget_heading(title: &str) -> iced::widget::Text<'_> {
         .style(appearance::paint(INK))
 }
 
+fn editor_heading(page: usize, title: impl Into<String>, color: Color) -> El<'static> {
+    row![image(navigation::icon(page,color)).width(30).height(30),
+        crate::typography::label(title.into()).font(crate::typography::HEADING).size(crate::typography::px(26))]
+        .align_y(Alignment::Center).spacing(12).into()
+}
+
+fn editor_actions(cancel: Msg, save: Msg, enabled: bool) -> El<'static> {
+    row![horizontal_space(),card_action("Cancel",cancel),
+        crate::keys::button(crate::typography::button_text("Save changes"))
+            .padding([9,18]).on_press_maybe(enabled.then_some(save))]
+        .spacing(14).align_y(Alignment::Center).into()
+}
+
+fn manage_tasks(active: bool) -> El<'static> {
+    card_action(if active {"Done managing"} else {"Manage"}, Msg::ManageTasks)
+}
+
 fn ornament() -> El<'static> {
     let line = || container(horizontal_space()).height(1).width(Fill)
         .style(|theme| {
@@ -1164,33 +1181,23 @@ impl App {
         if self.path.is_none() {
             return crate::typography::label("Check the local planner file before restarting.").into();
         }
-        let mut list = Column::new().spacing(12).push(
+        if let Some((i,draft))=&self.checklist_title {
+            return self.personal_editor(*i,draft);
+        }
+        let mut list = Column::new().spacing(16).push(
             row![
-                text_input("Add a task…", &self.draft)
-                    .padding(10)
-                    .on_input(Msg::Draft)
-                    .on_submit(Msg::Add),
-                crate::keys::button(crate::typography::button_text("Add task"))
-                    .padding(10)
-                    .on_press_maybe((!self.draft.trim().is_empty()).then_some(Msg::Add))
-            ]
-            .spacing(10),
+                crate::typography::label(format!("{} of {} complete",self.planner.tasks.iter().filter(|t|t.done).count(),self.planner.tasks.len())).style(appearance::paint(SAGE)),
+                horizontal_space(),manage_tasks(self.managing_tasks),
+                crate::keys::button(crate::typography::button_text("+ New task")).padding([9,14])
+                    .on_press(Msg::RenameTask(self.planner.tasks.len()))
+            ].align_y(Alignment::Center).spacing(12),
         );
         let overdue=self.overdue_count();
         if overdue>0 {
             list=list.push(crate::typography::label(format!("Overdue reminders  ·  {overdue}")).style(crate::appearance::paint(GOLD)));
         }
         for (i, t) in self.planner.tasks.iter().enumerate() {
-            if let Some((_,title))=self.checklist_title.as_ref().filter(|(index,_)| *index==i) {
-                list=list.push(card(column![widget_heading("Edit task"),
-                    text_input("Task title",title).padding(12).on_input(Msg::TaskTitle).on_submit(Msg::SaveTaskTitle),
-                    row![horizontal_space(),card_action("Cancel",Msg::CancelTaskTitle),
-                        crate::keys::button(crate::typography::button_text("Save changes"))
-                        .on_press_maybe((!title.trim().is_empty()).then_some(Msg::SaveTaskTitle))]
-                        .spacing(14).align_y(Alignment::Center)].spacing(12)));
-                continue;
-            }
-            let mut line = row![crate::keys::checkbox(t.title.as_str(), t.done)
+            let mut line = row![crate::keys::checkbox(t.title.as_str(), t.done).text_size(18)
                 .on_toggle(move |b| Msg::Check(i, b))
                 .width(Fill)]
             .align_y(Alignment::Center)
@@ -1205,11 +1212,11 @@ impl App {
                         .on_press(Msg::Delete),
                 )
             } else {
-                line.push(card_action("Edit title",Msg::RenameTask(i))).push(
+                if self.managing_tasks {line.push(
                     crate::keys::button(crate::typography::button_text("Remove"))
                         .style(button::text)
                         .on_press(Msg::Remove(Some(i))),
-                )
+                )} else {line.push(card_action("Edit",Msg::RenameTask(i)))}
             };
             list = list.push(card(self.personal_details(i, t, line.into())))
         }
