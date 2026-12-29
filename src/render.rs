@@ -206,6 +206,8 @@ fn dashboard_layouts_cover_every_palette_and_text_scale() {
     app.setup = None;
     app.store.native = true;
     app.reference.data = setup::fresh();
+    app.reference.data["companions"][4]["favorite"] = serde_json::json!(true);
+    app.companions.featured = "comp_sharp".into();
     let mut renderer = Renderer::Secondary(iced_tiny_skia::Renderer::new(
         crate::typography::test_font(), Pixels(16.),
     ));
@@ -218,7 +220,14 @@ fn dashboard_layouts_cover_every_palette_and_text_scale() {
             settings["uiText"] = serde_json::json!(percent);
             app.window_width = width;
             assert_eq!(app.scheme().name, scheme.name);
-            for page in [0, 9, 10, 11, 13] {
+            for page in [0, 9, 10, 11, 13, 17, 17] {
+                if page == 17 {
+                    let c = &mut app.reference.data["companions"][4];
+                    let weapon = if companions::current_weapon(c) == "Ice Staff" { "Restoration Staff" } else { "Ice Staff" };
+                    c["activeBuildId"] = serde_json::json!("kit");
+                    c["builds"] = serde_json::json!([{"id":"kit","name":"Murkmire","weapon":weapon}]);
+                    assert!(app.companions.banners.get(c).is_some());
+                }
                 app.page = page;
                 let mut layout = iced_runtime::UserInterface::build(
                     app.view(), Size::new(width, 800.), Default::default(), &mut renderer,

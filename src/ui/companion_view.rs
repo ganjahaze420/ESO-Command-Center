@@ -158,6 +158,50 @@ fn actions() -> El<'static> {
     .align_y(Alignment::Center)
     .into()
 }
+fn banner_editor(st: &State) -> El<'static> {
+    use crate::typography::{label as text, px};
+    let c = &st.draft;
+    let mut options = vec!["Automatic", "Custom", "Minimal"];
+    if banner::sharp(c) {
+        options.extend([banner::TANK, banner::HEAL]);
+    }
+    let mut body = column![
+        widget_heading("Dashboard banner"),
+        row![
+            dropdown(banner::mode(c), &options, |s| Field("bannerMode".into(), s)),
+            btn("Choose image", ChooseBanner),
+            link("Restore defaults", ClearBanner)
+        ].align_y(Alignment::Center).spacing(10)
+    ].spacing(10);
+    if let Some(handle) = st.banners.get(c) {
+        body = body.push(container(image(handle).width(Fill).height(180)
+            .content_fit(iced::ContentFit::Contain)).width(Fill));
+        if banner::mode(c) == "Custom" {
+            let values = banner::crop(c);
+            for (i, title) in ["Zoom", "Horizontal", "Vertical"].into_iter().enumerate() {
+                let range = if i == 0 { 100..=300 } else { 0..=100 };
+                body = body.push(row![
+                    text(title).width(112),
+                    iced::widget::slider(range, values[i], move |v| C(CropBanner(i, v))),
+                    text(format!("{}%", values[i])).width(64)
+                ].spacing(10).align_y(Alignment::Center));
+            }
+        }
+    }
+    let hint = match banner::mode(c) {
+        "Minimal" => "Show the portrait and live details without a banner.",
+        "Custom" if st.banners.get(c).is_none() => "Choose a PNG, JPEG or WebP under 25 MiB to preview your banner.",
+        "Custom" => "The cropped preview follows your adjustments. The image stays in your workspace and its backups.",
+        "Automatic" => "Artwork follows the active weapon when available. Otherwise the dashboard shows the portrait and details.",
+        _ => "Keep this artwork when the active build changes. Statistics still follow the build.",
+    };
+    body = body.push(text(hint).size(px(14)).style(appearance::paint(MUTED)));
+    if !val(c, "bannerJpeg").is_empty() {
+        body = body.push(text("Restore defaults removes the saved banner image when you save.").size(px(14)));
+    }
+    body.into()
+}
+
 fn profile_fields(c: &Value) -> El<'_> {
     let levels = (1..=20).map(|n| n.to_string()).collect::<Vec<_>>();
     column![
@@ -546,6 +590,7 @@ impl App {
                     ]
                     .align_y(Alignment::Center)
                     .spacing(16),
+                    banner_editor(st),
                     profile_fields(&st.draft),
                     actions()
                 ]
