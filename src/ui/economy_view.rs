@@ -74,48 +74,53 @@ fn link(name: &'static str, action: Action) -> El<'static> {
         .on_press(E(action))
         .into()
 }
-fn colored(name: &'static str, action: Action, c: Color) -> El<'static> {
-    crate::keys::button(crate::typography::button_text(name).size(crate::typography::px(15)))
-        .padding([10, 12])
-        .width(Fill)
-        .style(move |theme, status| {
-            let mut s = button::primary(theme, status);
-            s.background = Some(
-                Color {
-                    a: if status == button::Status::Hovered {
-                        1.
-                    } else {
-                        0.84
-                    },
-                    ..c
+fn ledger_actions(initialized: bool) -> El<'static> {
+    let action=|name:&'static str,mode:&'static str,tint:Color| {
+        crate::keys::button(crate::typography::button_text(name)).padding([9,14])
+            .on_press(E(Start(mode))).style(move|theme,status| {
+                let color=appearance::palette(theme).foreground(tint);
+                let hot=matches!(status,button::Status::Hovered|button::Status::Pressed);
+                button::Style {
+                    background:Some(Color{a:if hot {0.20}else{0.07},..color}.into()),
+                    border:Border{width:1.,color,radius:8.into()},
+                    text_color:color,..Default::default()
                 }
-                .into(),
-            );
-            s.text_color = BG;
-            s.border.radius = 5.into();
-            s
-        })
-        .on_press(E(action))
-        .into()
+            })
+    };
+    let setup=if initialized {reset_button("Reset economy tracker",Start("reset"))}
+        else {btn("Set starting balances",Start("opening"))};
+    row![action("+ Income","income",GREEN),action("− Expense","expense",RED),
+        action("Reconcile","reconcile",PURPLE),action("Bank transfer","transfer",BLUE),setup]
+        .spacing(12).align_y(Alignment::Center).wrap().into()
 }
 fn title(x: impl Into<String>) -> iced::widget::Text<'static> {
     crate::typography::label(x.into()).font(crate::typography::HEADING).size(crate::typography::px(20)).style(crate::appearance::paint(INK))
 }
-fn amount(scheme: &appearance::Scheme, icon: Ledger, name: &'static str, n: Option<i128>, c: Color) -> El<'static> {
+fn amount(compact: bool, scheme: &appearance::Scheme, icon: Ledger, name: &'static str, n: Option<i128>, c: Color) -> El<'static> {
     let tint = if n.is_some_and(|x| x < 0) { RED } else { c };
     let figure = match (icon, n) {
         (Ledger::Income | Ledger::Net, Some(v)) if v > 0 => format!("+{}", gold(v)),
         (Ledger::Expense, Some(v)) if v > 0 => format!("-{}", gold(v)),
         _ => display(n),
     };
-    let color = if c == INK { scheme.gold } else { scheme.foreground(tint) };
-    card(column![
-        row![image(navigation::ledger(icon, color)).width(21).height(21),
-             crate::typography::label(name).size(crate::typography::px(15)).width(Fill)]
-            .spacing(8).align_y(Alignment::Center),
-        crate::typography::label(figure).size(crate::typography::px(22))
-            .font(crate::typography::BUTTON).style(appearance::paint(tint)).width(Fill)
-    ].spacing(8))
+    let color = match icon {
+        Ledger::Income | Ledger::Expense => scheme.foreground(tint),
+        _ => scheme.gold,
+    };
+    let gap = if compact { 8 } else { 16 };
+    let side:u16 = if compact { 32 } else { 48 };
+    let base = if compact { 22 } else { 32 };
+    let size = match figure.chars().count() {
+        0..=10 => base,
+        11..=13 => base - 4,
+        _ => 16,
+    };
+    let label = crate::typography::label(name).size(crate::typography::px(16));
+    let number = crate::typography::label(figure).size(crate::typography::px(size))
+        .font(crate::typography::HEADING).style(appearance::paint(tint));
+    let symbol = image(navigation::ledger(icon,color)).width(side).height(side);
+    card(row![symbol,column![label,number].width(Fill).spacing(4)]
+        .spacing(gap).align_y(Alignment::Center))
 }
 
 fn trio([a,b,c]: [El<'static>; 3], narrow: bool) -> El<'static> {
@@ -123,11 +128,11 @@ fn trio([a,b,c]: [El<'static>; 3], narrow: bool) -> El<'static> {
     else { row![a,b,c].spacing(12).into() }
 }
 
-fn totals(scheme: &appearance::Scheme, b: Balance, narrow: bool) -> El<'static> {
+fn totals(scheme: &appearance::Scheme, b: Balance, narrow: bool, compact: bool) -> El<'static> {
     trio([
-        amount(scheme, Ledger::Purse, "Carried", b.carried, INK),
-        amount(scheme, Ledger::Bank, "Bank", Some(b.bank), INK),
-        amount(scheme, Ledger::Coins, "Total gold", b.total(), GOLD)
+        amount(compact, scheme, Ledger::Coins, "Carried", b.carried, INK),
+        amount(compact, scheme, Ledger::Bank, "Bank", Some(b.bank), INK),
+        amount(compact, scheme, Ledger::Purse, "Total gold", b.total(), GOLD)
     ], narrow)
 }
 fn field(k: &'static str, l: &'static str, s: &str) -> El<'static> {
@@ -236,10 +241,10 @@ impl App {
         let b = balances(&self.reference.data);
         card(
             column![
-                widget_title(self.scheme(), 11, "Economy"),
+                widget_title(self.scheme(), 11, "Total gold"),
                 crate::typography::label(display(b.total()))
-                    .size(crate::typography::px(24))
-                    .style(crate::appearance::paint(GOLD)),
+                    .size(crate::typography::px(32)).font(crate::typography::HEADING)
+                .style(crate::appearance::paint(SAGE)),
                 crate::typography::label(format!("Bank   {}", gold(b.bank))),
                 crate::typography::label(format!("Net profit   {}", gold(b.net())))
                     .style(crate::appearance::paint(tint(b.net()))),
@@ -287,7 +292,10 @@ impl App {
     }
     pub(super) fn economy_view(&self) -> El<'_> {
         let st = &self.economy;
-        let narrow = self.window_width < 940. || (self.window_width < 1180. && crate::typography::px(16) > 18.);
+        let scale = crate::typography::px(16) / 16.;
+        let cell = (self.window_width - SIDEBAR - 64. - 24.) / 3.;
+        let narrow = cell < 82. + 138. * scale;
+        let compact = !narrow && cell < 104. + 196. * scale;
         let scheme = self.scheme();
         let d = &self.reference.data;
         let tz = timezone(d);
@@ -340,7 +348,7 @@ impl App {
                         .align_y(Alignment::Center),
                 )
                 .push(label("CURRENT BALANCES"))
-                .push(totals(scheme, b, narrow));
+                .push(totals(scheme, b, narrow, compact));
             if f.review {
                 if f.mode == "reset" {
                     body=body.push(card(crate::typography::label(format!("This clears all {} transactions (including hidden entries), starting balances and trade history. Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
@@ -360,7 +368,7 @@ impl App {
                     Ok(next) => {
                         body = body
                             .push(label("BALANCES AFTER THIS CHANGE"))
-                            .push(totals(scheme, next, narrow));
+                            .push(totals(scheme, next, narrow, compact));
                         if next.bank < 0 || next.carried.is_some_and(|n| n < 0) {
                             body=body.push(crate::typography::label("This leaves a negative balance. Check your starting amounts and any missing transactions.").style(crate::appearance::paint(RED)))
                         }
@@ -420,52 +428,21 @@ impl App {
                 ])
                 .into();
         }
-        body = body
-            .push(
-                row![
-                    title("Gold balances"),
-                    horizontal_space(),
-                    btn(
-                        if b.carried.is_none() {
-                            "Set starting balances"
-                        } else {
-                            "Edit starting balances"
-                        },
-                        Start("opening")
-                    )
-                ]
-                .align_y(Alignment::Center),
-            )
-            .push(totals(scheme, b, narrow));
+        body = body.push(ledger_actions(opening(d).0.is_some())).push(totals(scheme, b, narrow, compact));
         let result=st.report(d, chrono::Utc::now().with_timezone(&tz).date_naive());
         if let Ok(report)=&result {
             let r=report.sums;
             body=body.push(trio([
-                amount(scheme, Ledger::Income, "Income", Some(r.income), GREEN),
-                amount(scheme, Ledger::Expense, "Expenses", Some(r.expense), RED),
-                amount(scheme, Ledger::Net, "Net profit", Some(r.net()), tint(r.net()))
+                amount(compact, scheme, Ledger::Income, "Income", Some(r.income), GREEN),
+                amount(compact, scheme, Ledger::Expense, "Expenses", Some(r.expense), RED),
+                amount(compact, scheme, Ledger::Net, "Net profit", Some(r.net()), tint(r.net()))
             ], narrow)).push(crate::typography::label(format!("{} · totals follow transaction filters",st.selection("period")))
                 .size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)));
         }
         if b.carried.is_none() {
             body=body.push(crate::typography::label("Set your starting gold to see your carried and total balances. All existing transactions will be included.").style(crate::appearance::paint(GOLD)))
         }
-        body = body.push(
-            row![
-                colored("Reconcile", Start("reconcile"), PURPLE),
-                colored("Bank transfer", Start("transfer"), BLUE),
-                colored("Expense", Start("expense"), RED),
-                colored("Income", Start("income"), GREEN)
-            ]
-            .spacing(10).wrap(),
-        );
-        body = body.push(
-            row![
-                horizontal_space(),
-                reset_button("Reset economy tracker", Start("reset"))
-            ]
-            .align_y(Alignment::Center),
-        );
+        
         let mut cats = categories(d);
         cats.insert(0, "All categories".into());
         let mut filters = column![
@@ -505,11 +482,11 @@ impl App {
             .padding(9)
             .on_input(|x| E(Field("search", x))),
         );
-        body = body.push(card(filters));
+        let filters = card(filters);
         let report = match result {
             Ok(r) => r,
             Err(e) => {
-                return body
+                return body.push(filters)
                     .push(crate::typography::label(e).style(crate::appearance::paint(GOLD)))
                     .into()
             }
@@ -538,12 +515,12 @@ impl App {
             }));
             if total > 0 {
                 chart = chart.push(distribution::view(
-                    self.scheme(), total, entries, !st.ring_hidden,
+                    self.scheme(), total, entries, !st.ring_hidden, income,
                     self.window_width >= 1180. && crate::typography::px(16) <= 18.,
                 ));
             }
         }
-        body = body.push(card(chart));
+        body = body.push(card(chart)).push(filters);
         let r = report.sums;
         let limit = st.limit.max(50);
         body = body
@@ -569,9 +546,36 @@ impl App {
                 },
             ))
         }
-        for (i, t, stamp) in report.list.iter().take(limit) {
-            body = body.push(tx_line(t, stamp.clone(), Some(*i)))
+        if !report.list.is_empty() && self.window_width>=1250. && crate::typography::px(16)<=18. {
+            let mut table=column![row![
+                label("DATE & TIME").width(160),label("TYPE").width(106),
+                label("CATEGORY").width(170),label("DESCRIPTION").width(Fill),
+                label("AMOUNT").width(130),label("ACTIONS").width(148)
+            ].spacing(10)].spacing(11);
+            for (i,t,stamp) in report.list.iter().take(limit) {
+                let n=crate::tasks::num(&t["amount"]) as i128;
+                let (sign,color)=match s(t,"kind") {"transfer"=>("",BLUE),"expense"=>("-",RED),_=>("+",GREEN)};
+                let account=format!("{}{}",route(t),if t["reconciliation"]==true {" · Reconciled"} else {""});
+                let line=row![
+                    crate::typography::label(stamp.clone()).size(crate::typography::px(14)).width(160),
+                    crate::typography::label(kind(t)).style(appearance::paint(color)).width(106),
+                    crate::typography::label(category(t).to_owned()).width(170),
+                    column![crate::typography::label(description(t)),
+                        crate::typography::label(account).size(crate::typography::px(13)).style(appearance::paint(MUTED))]
+                        .width(Fill),
+                    crate::typography::label(format!("{sign}{}",gold(n))).font(crate::typography::HEADING)
+                        .size(crate::typography::px(19)).style(appearance::paint(color)).width(130),
+                    row![link("Edit",Edit(*i)),link("Delete",Delete(*i))].width(148)
+                ].align_y(Alignment::Center).spacing(10);
+                table=table.push(iced::widget::horizontal_rule(1)).push(find::context(line,11,s(t,"id"),false));
+            }
+            body=body.push(card(table));
+        } else {
+            for (i,t,stamp) in report.list.iter().take(limit) {
+                body=body.push(tx_line(t,stamp.clone(),Some(*i)));
+            }
         }
+        
         if report.list.len() > limit {
             body = body.push(btn("Show more", More))
         }

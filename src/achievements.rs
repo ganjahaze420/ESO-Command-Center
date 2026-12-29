@@ -108,6 +108,7 @@ pub enum Action {
     Cancel,
     Delete(usize),
     Confirm,
+    Complete(usize),
     Toggle(usize, usize),
     Adjust(usize, i64),
     Move(usize, usize),
@@ -373,7 +374,7 @@ impl State {
                     }
                 }
             }
-            Save | Confirm | Toggle(..) | Adjust(..) | Move(..) => {
+            Save | Confirm | Complete(..) | Toggle(..) | Adjust(..) | Move(..) => {
                 let mut next = d.clone();
                 if next["achievements"].is_null() {
                     next["achievements"] = json!([])
@@ -420,13 +421,38 @@ impl State {
                             reset = true
                         } else {
                             let i = match a {
-                                Toggle(i, _) | Adjust(i, _) => i,
+                                Complete(i) | Toggle(i, _) | Adjust(i, _) => i,
                                 _ => unreachable!(),
                             };
                             index = Some(i);
                             t = list.get(i).ok_or("Tracker unavailable.")?.clone();
                             match a {
+                                Complete(_) => {
+                                    if done(&t) {
+                                        // Undo a manual completion without resetting earned progress.
+                                        let count=rows(&t,"checklist").len();
+                                        if count>0 && checked(&t)==count {
+                                            toggle(&mut t,count-1)?;
+                                        }
+                                        let previous=t["nativeBeforeCompletion"].as_i64().unwrap_or(manual(&t));
+                                        if linked(&t) && checked(&t) as i64 >= target(&t) {
+                                            for m in (0..count).rev() {
+                                                if (checked(&t) as i64) < target(&t) {break;}
+                                                t["checklist"][m]["completed"]=json!(false);
+                                            }
+                                        }
+                                        let credit=if linked(&t) {checked(&t) as i64} else {0};
+                                        t["current"]=json!(previous.clamp(0,target(&t)-1-credit));
+                                        t["nativeBeforeCompletion"]=Value::Null;
+                                        milestone_cue=Some(crate::sounds::Cue::Undo);
+                                    } else {
+                                        t["nativeBeforeCompletion"]=json!(manual(&t));
+                                        let credit=if linked(&t) {checked(&t) as i64} else {0};
+                                        t["current"]=json!(target(&t)-credit);
+                                    }
+                                }
                                 Toggle(_, m) => {
+                                    t["nativeBeforeCompletion"]=Value::Null;
                                     toggle(&mut t, m)?;
                                     milestone_cue =
                                         Some(if t["checklist"][m]["completed"] == true {
@@ -436,6 +462,7 @@ impl State {
                                         });
                                 }
                                 Adjust(_, delta) => {
+                                    t["nativeBeforeCompletion"]=Value::Null;
                                     t["current"] = json!(manual(&t).saturating_add(delta).max(0))
                                 }
                                 _ => {}
@@ -593,6 +620,11 @@ mod tests {
         assert_eq!(t["checklist"][1]["title"], "Boss one");
         assert_eq!(current(t), 1);
         assert!(!done(t));
+        send(&mut a, [Complete(0)]);
+        assert!(done(&a.reference.data["achievements"][0]));
+        send(&mut a, [Complete(0)]);
+        assert_eq!(current(&a.reference.data["achievements"][0]),1);
+        assert_eq!(checked(&a.reference.data["achievements"][0]),1);
         send(&mut a, [Toggle(0, 0)]);
         assert!(a.achievements.celebrating());
         assert!(done(&a.reference.data["achievements"][0]));

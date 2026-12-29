@@ -64,7 +64,13 @@ fn hit(k:Key,v:&Value)->Hit{
 }
 fn focus()->Task<Msg>{text_input::focus(text_input::Id::new("workspace-find"))}
 pub(super) fn control()->El<'static>{
- iced::widget::tooltip(crate::keys::button(bt("Search   Ctrl+Shift+F")).style(button::secondary).on_press(Msg::Find(Action::Open)),
+ iced::widget::tooltip(crate::keys::button(row![txt("Search…").width(Fill),txt("Ctrl+Shift+F").size(12).style(appearance::paint(MUTED))].align_y(Alignment::Center))
+    .width(Fill).padding([10,12]).style(|theme,status| {
+        let p=appearance::palette(theme);
+        button::Style { background:Some(p.bg.into()),text_color:p.ink,
+            border:Border{color:if status==button::Status::Hovered {p.gold} else {p.map(EDGE)},width:1.,radius:9.into()},
+            ..Default::default() }
+    }).on_press(Msg::Find(Action::Open)),
  txt("Search records and settings. F6 opens navigation."),iced::widget::tooltip::Position::Bottom).style(container::rounded_box).into()
 }
 pub(super) fn context<'a>(body:impl Into<El<'a>>,page:usize,id:&str,other:bool)->El<'a>{

@@ -88,12 +88,14 @@ impl App {
                 return false
             }
             Due(x)=>{
-                t.due=x.clone();
+                let previous=std::mem::replace(&mut t.due,x.clone());
                 if !x.is_empty() && due(t,timezone(&self.reference.data)).is_none() {
+                    t.due=previous;
                     self.error="Enter a valid date and local time. Check for a daylight saving gap.".into();
                     return false
                 }
                 self.reminder=None;
+                self.error.clear();
                 t.notified=false;
             }
             Add=>{t.steps.push(Default::default());t.done=false;}

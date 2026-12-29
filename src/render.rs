@@ -1,6 +1,13 @@
 use super::*;
 use iced::{Pixels, Rectangle, Renderer, Size};
 #[test]
+fn viewport_tracks_startup_and_ignores_minimized_dimensions() {
+    let mut app=App::default();
+    let _=app.update(Msg::Viewport(Size::new(1234.,780.)));
+    let _=app.update(Msg::Viewport(Size::new(0.,0.)));
+    assert_eq!((app.window_width,app.window_height),(1234.,780.));
+}
+#[test]
 fn screens() {
     let mut app = App::default();
     app.reference = data::Reference {
@@ -20,15 +27,19 @@ fn screens() {
         crate::typography::test_font(),
         Pixels(16.),
     ));
-    for (w, h) in [(1440, 900), (900, 660), (1912, 1010), (1748, 900)] {
+    for (w, h) in [(996, 1046), (1440, 900), (900, 660), (1912, 1010), (1748, 900)] {
         app.backups = Default::default();
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..57 {
-            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41) {
+        for page in 0..60 {
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=59) {continue;}
+            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55) {
                 continue;
             }
+            app.achievements=Default::default();
+            app.checklist_title=None;
+            app.task_note=None;
             app.prefs = None;
             app.backups = Default::default();
             app.store.native = page >= 14;
@@ -52,19 +63,22 @@ fn screens() {
                 47 => 0,
                 48 => 13,
                 49 => 14,
-                50 => 1,
+                50 | 57 => 1,
                 51 => 11,
                 52 => 16,
                 53 => 17,
                 54 => 15,
                 55 => 0,
                 56 => 11,
+                58 | 59 => 10,
                 _ => screen,
             };
             if screen == 15 {
                 let _ = app.update(Msg::Edit(Some("demo".into())));
             }
+            app.journal = Default::default();
             let _ = app.update(Msg::Page(page));
+            if matches!(screen,49|51|53..=55) {assert_eq!(app.page,page);}
             if (17..=20).contains(&screen) || screen == 22 {
                 if screen == 22 {
                     app.store.native = false;
@@ -139,19 +153,70 @@ fn screens() {
             if screen == 46 {
                 let _ = app.update(Msg::Backup(backup::Action::Reset));
             }
+            if matches!(screen,49|51|53..=55) {
+                use serde_json::json;
+                let party=demo_party();
+                let data=&mut app.reference.data;
+                data["companions"]=party["companions"].clone();
+                data["companions"][4]["favorite"]=json!(true);
+                data["companionTests"]=json!([{
+                    "id":"preview","companionId":"comp_sharp","buildId":"b4",
+                    "companionBuildSnapshot":{"name":"Ice Staff Tank","role":"Tank"},
+                    "target":"Sharpfang","title":"Sharpfang","date":"2026-12-29",
+                    "measurements":{"damageDuration":450,"deaths":0,"lowestHealth":36,"lostAggro":0},
+                    "testTypes":["Companion tactics"]
+                }]);
+                if screen==53 && w==996 {
+                    data["companionTests"][0]["title"]=json!("Black Rose Prison");
+                    data["companionTests"][0]["target"]=json!("Black Rose Prison");
+                    data["companionTests"][0]["measurements"]=json!({"deaths":3,"lowestHealth":0,"lostAggro":7,"emergencyHeals":5});
+                }
+                app.companions=companions::State::load(data);
+                app.companions.featured="comp_sharp".into();
+                app.journal=Default::default();
+                if screen==54 {
+                    app.journal.comp=true;
+                    app.journal.step=3;
+                    app.journal.draft=data["companionTests"][0].clone();
+                }
+            }
             if screen==49 {
                 let mut b=routines::board(&app.reference.data).unwrap();
-                b[0].expanded=true;
+                for (i,card) in b.iter_mut().enumerate(){card.expanded=i==0;}
                 app.reference.data["companionDailies"]=serde_json::json!(b);
             }
-            if screen==50 {
+            if screen==50 || screen==57 {
                 app.path=Some("render-only".into());
-                app.planner.tasks=vec![Entry{title:"Test task".into(),expanded:true,steps:vec![data::Step::default()],..Default::default()}];
+                app.planner.tasks=vec![Entry{title:"Complete Telvanni Dailies".into(),expanded:true,steps:vec![data::Step{title:"Complete Delve Daily".into(),..Default::default()},data::Step{title:"Complete Bastian Nymic".into(),..Default::default()}],..Default::default()}];
             }
+            if matches!(screen,58|59) {
+                app.achievements=Default::default();
+                app.reference.data["achievements"]=serde_json::json!([{
+                    "id":"test-tracker","title":"Explore Vvardenfell","type":"Achievement",
+                    "priority":"Normal","scope":"account","category":"General","target":3,"current":1,
+                    "checklist":[{"title":"Discover Vivec City","completed":true},{"title":"Visit Ald’ruhn","completed":false}]
+                }]);
+                if screen==59 {let _=app.update(Msg::Achievement(achievements::Action::Edit(Some(0))));}
+            }
+            if screen==57 {let _=app.update(Msg::RenameTask(0));}
             if screen==51 {
-                app.reference.data["transactions"]=serde_json::json!([{"kind":"expense","category":"Repairs","amount":20}]);
+                app.economy.chart_income=false;
+                app.reference.data["startingBalances"]=serde_json::json!({"carried":0,"bank":1153000});
+                app.reference.data["transactions"]=serde_json::json!([
+                    {"id":"inc","date":"2026-12-29T10:00:00Z","kind":"income","category":"Loot & Rewards","amount":187636},
+                    {"id":"a","date":"2026-12-29T12:00:00Z","kind":"expense","category":"Repairs","amount":2896},
+                    {"id":"b","date":"2026-12-29T13:00:00Z","kind":"expense","category":"Outfit Station","amount":9750},
+                    {"id":"c","date":"2026-12-29T14:00:00Z","kind":"expense","category":"Gear","amount":13000},
+                    {"id":"d","date":"2026-12-29T15:00:00Z","kind":"expense","category":"Wayshrine Travel","amount":3250}
+                ]);
             }
             if screen==55 {
+                if w==996 {
+                    app.reference.data["settings"]["nativeWidgets"]=serde_json::json!({
+                        "pinned_weekly":false,"pinned_goals":true,"pinned_daily":true,"pinned_companion":true,
+                        "daily_reset":false,"weekly_reset":false,"economy":false
+                    });
+                }
                 app.planner.tasks=vec![Entry{title:"Overdue".into(),due:"2000-01-01 00:00".into(),..Default::default()}];
                 assert_eq!(app.overdue_count(),1);
                 let mut cards=routines::board(&app.reference.data).unwrap();
@@ -273,6 +338,11 @@ fn checklist_actions() {
     let _ = a.update(Msg::Check(0, false));
     assert_eq!(crate::sounds::take(), [crate::sounds::Cue::Undo]);
     use checklist::Action as C;
+    for m in [Msg::RenameTask(0), Msg::TaskTitle("Unsaved".into()), Msg::Personal(0,C::Add), Msg::CancelTaskTitle] {let _=a.update(m);}
+    assert_eq!(a.planner.tasks[0].title,"Gear");
+    assert!(Planner::load(&path).unwrap().tasks[0].steps.is_empty());
+    for m in [Msg::RenameTask(0),Msg::TaskTitle("Saved".into()),Msg::SaveTaskTitle] {let _=a.update(m);}
+    assert_eq!(Planner::load(&path).unwrap().tasks[0].title,"Saved");
     for action in [C::Expand,C::Add,C::Title(0,"Steps".into()),C::Add,C::Move(0,1),
         C::Check(1,true),C::Delete(0),C::Due("2001-01-01 09:00".into())] {
         let _=a.update(Msg::Personal(0,action));

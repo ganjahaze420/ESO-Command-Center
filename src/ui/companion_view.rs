@@ -4,7 +4,7 @@ use iced::widget::column;
 use iced::widget::{horizontal_rule, Row};
 use Msg::Companion as C;
 const GAP: f32 = 14.;
-fn history_highlights(test: &Value, role: &str) -> Vec<(&'static str, String)> {
+pub(super) fn history_highlights(test: &Value, role: &str) -> Vec<(&'static str, String)> {
     let metrics = &test["measurements"];
     let role = role.to_lowercase();
     let mut fields = vec![
@@ -142,7 +142,8 @@ fn badge(title: &str, t: &str) -> El<'static> {
     .into()
 }
 pub(super) fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'static> {
-    let inside: El = if let Some(p) = photo {
+    let builtin = if photo.is_none() {crate::companions::banner::portrait(c)} else {None};
+    let inside: El = if let Some(p) = photo.or(builtin.as_ref()) {
         image(p.clone())
             .width(size)
             .height(size)
@@ -162,10 +163,13 @@ pub(super) fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'s
         .style(crate::appearance::paint(GOLD))
         .into()
     };
-    container(inside)
-        .center_x(size)
-        .center_y(size)
-        .style(|theme| surface(theme, BG, EDGE))
+    let round=photo.is_none();
+    container(inside).center(size).padding(2)
+        .style(move |theme| {
+            let mut style=surface(theme,BG,GOLD);
+            if round {style.border.radius=(size/2.).into();}
+            style
+        })
         .into()
 }
 fn dropdown<'a>(v: &str, options: &[&str], handler: impl Fn(String) -> Action + 'a) -> El<'a> {
