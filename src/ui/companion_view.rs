@@ -162,7 +162,7 @@ fn banner_editor(st: &State) -> El<'static> {
     use crate::typography::{label as text, px};
     let c = &st.draft;
     let mut options = vec!["Automatic", "Custom", "Minimal"];
-    if banner::sharp(c) {
+    if banner::has_art(c) {
         options.extend(banner::fixed_modes());
     }
     let mut body = column![

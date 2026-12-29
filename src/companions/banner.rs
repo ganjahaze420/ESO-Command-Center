@@ -6,19 +6,58 @@ use image::{DynamicImage, GenericImageView};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Art { Ice, Restoration, Shield, Fire, Lightning, TwoHanded, Dual, Bow }
 
-const OPTIONS: [(Art, &str, &[u8]); 8] = [
-    (Art::Ice, "Fixed · Ice staff", include_bytes!("../../assets/banners/sharp-ice.webp")),
-    (Art::Restoration, "Fixed · Restoration staff", include_bytes!("../../assets/banners/sharp-restoration.webp")),
-    (Art::Shield, "Fixed · Sword and shield", include_bytes!("../../assets/banners/sharp-shield.webp")),
-    (Art::Fire, "Fixed · Inferno staff", include_bytes!("../../assets/banners/sharp-fire.webp")),
-    (Art::Lightning, "Fixed · Lightning staff", include_bytes!("../../assets/banners/sharp-lightning.webp")),
-    (Art::TwoHanded, "Fixed · Two-handed", include_bytes!("../../assets/banners/sharp-two-handed.webp")),
-    (Art::Dual, "Fixed · Dual wield", include_bytes!("../../assets/banners/sharp-dual.webp")),
-    (Art::Bow, "Fixed · Bow", include_bytes!("../../assets/banners/sharp-bow.webp")),
+const OPTIONS: [(Art, &str); 8] = [
+    (Art::Ice, "Fixed · Ice staff"),
+    (Art::Restoration, "Fixed · Restoration staff"),
+    (Art::Shield, "Fixed · Sword and shield"),
+    (Art::Fire, "Fixed · Inferno staff"),
+    (Art::Lightning, "Fixed · Lightning staff"),
+    (Art::TwoHanded, "Fixed · Two-handed"),
+    (Art::Dual, "Fixed · Dual wield"),
+    (Art::Bow, "Fixed · Bow"),
 ];
 
 pub fn fixed_modes() -> impl Iterator<Item = &'static str> {
-    OPTIONS.into_iter().map(|(_, name, _)| name)
+    OPTIONS.into_iter().map(|(_, name)| name)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Companion { Sharp, Tanlorin }
+
+fn companion(c: &Value) -> Option<Companion> {
+    match val(c, "id") {
+        "comp_sharp" => Some(Companion::Sharp),
+        "comp_tanlorin" => Some(Companion::Tanlorin),
+        _ => match val(c, "name").trim().to_ascii_lowercase().as_str() {
+            "sharp-as-night" => Some(Companion::Sharp),
+            "tanlorin" => Some(Companion::Tanlorin),
+            _ => None,
+        }
+    }
+}
+
+pub fn has_art(c: &Value) -> bool { companion(c).is_some() }
+
+// Use each asset's unique path as its cache key, including the companion.
+fn asset(who: Companion, art: Art) -> (&'static str, &'static [u8]) {
+    macro_rules! collection {
+        ($name:literal) => {
+            match art {
+                Art::Ice => (concat!($name, "-ice"), include_bytes!(concat!("../../assets/banners/", $name, "-ice.webp")).as_slice()),
+                Art::Restoration => (concat!($name, "-restoration"), include_bytes!(concat!("../../assets/banners/", $name, "-restoration.webp")).as_slice()),
+                Art::Shield => (concat!($name, "-shield"), include_bytes!(concat!("../../assets/banners/", $name, "-shield.webp")).as_slice()),
+                Art::Fire => (concat!($name, "-fire"), include_bytes!(concat!("../../assets/banners/", $name, "-fire.webp")).as_slice()),
+                Art::Lightning => (concat!($name, "-lightning"), include_bytes!(concat!("../../assets/banners/", $name, "-lightning.webp")).as_slice()),
+                Art::TwoHanded => (concat!($name, "-two-handed"), include_bytes!(concat!("../../assets/banners/", $name, "-two-handed.webp")).as_slice()),
+                Art::Dual => (concat!($name, "-dual"), include_bytes!(concat!("../../assets/banners/", $name, "-dual.webp")).as_slice()),
+                Art::Bow => (concat!($name, "-bow"), include_bytes!(concat!("../../assets/banners/", $name, "-bow.webp")).as_slice()),
+            }
+        };
+    }
+    match who {
+        Companion::Sharp => collection!("sharp"),
+        Companion::Tanlorin => collection!("tanlorin"),
+    }
 }
 
 fn automatic(build: &Value) -> Option<Art> {
@@ -41,15 +80,11 @@ fn automatic(build: &Value) -> Option<Art> {
     }
 }
 
-pub fn sharp(c: &Value) -> bool {
-    val(c, "id") == "comp_sharp" || val(c, "name").trim().eq_ignore_ascii_case("Sharp-as-Night")
-}
-
 pub fn mode(c: &Value) -> &'static str {
     match val(c, "bannerMode") {
         "Minimal" => "Minimal",
         "Custom" => "Custom",
-        saved if sharp(c) => fixed_modes().find(|name| *name == saved).unwrap_or("Automatic"),
+        saved if has_art(c) => fixed_modes().find(|name| *name == saved).unwrap_or("Automatic"),
         _ => "Automatic",
     }
 }
@@ -64,9 +99,9 @@ fn source(c: &Value) -> Option<Source<'_>> {
             let data = val(c, "bannerJpeg");
             (!data.is_empty() && data.len() <= 4_000_000).then_some(Source::Custom(data))
         }
-        "Automatic" if sharp(c) => automatic(active(c)).map(Source::BuiltIn),
-        fixed => OPTIONS.into_iter().find(|(_, name, _)| *name == fixed)
-            .map(|(art, _, _)| Source::BuiltIn(art)),
+        "Automatic" if has_art(c) => automatic(active(c)).map(Source::BuiltIn),
+        fixed => OPTIONS.into_iter().find(|(_, name)| *name == fixed)
+            .map(|(art, _)| Source::BuiltIn(art)),
     }
 }
 
@@ -115,13 +150,13 @@ impl Cache {
     pub fn get(&self, c: &Value) -> Option<Handle> {
         let src = source(c)?;
         let key = match src {
-            Source::BuiltIn(art) => OPTIONS.iter().find(|entry| entry.0 == art)?.1,
+            Source::BuiltIn(art) => asset(companion(c)?, art).0,
             Source::Custom(data) => data,
         };
         let mut slot = self.0.borrow_mut();
         if slot.as_ref().is_none_or(|e| e.key != key) {
             let im = match src {
-                Source::BuiltIn(art) => decode(OPTIONS.iter().find(|entry| entry.0 == art)?.2).ok(),
+                Source::BuiltIn(art) => decode(asset(companion(c)?, art).1).ok(),
                 Source::Custom(data) => STANDARD.decode(data).ok()
                     .and_then(|b| decode(&b).ok())
                     .filter(|im| im.width() <= 1920 && im.height() <= 1440),
@@ -179,10 +214,15 @@ mod tests {
     #[test]
     fn all_fixed_images_decode_and_match_automatic_equipment() {
         let cache = Cache::default();
-        for (art, label, _) in OPTIONS {
+        for (art, label) in OPTIONS {
             let c = json!({"id":"comp_sharp","bannerMode":label});
             assert!(source(&c) == Some(Source::BuiltIn(art)));
             assert!(cache.get(&c).is_some(), "{label}");
+            let tan = json!({"id":"comp_tanlorin", "bannerMode":label});
+            assert!(source(&tan) == Some(Source::BuiltIn(art)));
+            assert!(cache.get(&tan).is_some(), "Tanlorin {label}");
+            assert_eq!(cache.0.borrow().as_ref().unwrap().key, asset(Companion::Tanlorin, art).0);
+            assert_ne!(asset(Companion::Sharp, art).0, asset(Companion::Tanlorin, art).0);
         }
         for (first, second, expected) in [
             ("Sword", "Shield", Art::Shield), ("Shield", "Mace", Art::Shield),
@@ -200,9 +240,18 @@ mod tests {
     }
 
     #[test]
+    fn tanlorin_automatic_resolves_their_own_art() {
+        let c = json!({"name":"Tanlorin", "activeBuildId":"tank",
+            "builds":[{"id":"tank","weapon":"Ice Staff"}]});
+        let cache = Cache::default();
+        assert!(cache.get(&c).is_some());
+        assert_eq!(cache.0.borrow().as_ref().unwrap().key, "tanlorin-ice");
+    }
+
+    #[test]
     fn screenshot_survives_serialization_and_invalid_data_falls_back() {
         let cache = Cache::default();
-        let mut c = json!({"bannerMode":"Custom","bannerJpeg":import(OPTIONS[0].2).unwrap(),
+        let mut c = json!({"bannerMode":"Custom","bannerJpeg":import(asset(Companion::Sharp, Art::Ice).1).unwrap(),
             "photo":"separate","bannerZoom":999,"bannerX":40,"bannerY":80});
         c = serde_json::from_slice(&serde_json::to_vec(&c).unwrap()).unwrap();
         assert_eq!(crop(&c), [300,40,80]);
