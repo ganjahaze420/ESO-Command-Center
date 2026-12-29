@@ -969,6 +969,7 @@ impl App {
             for keys in [
                 &["daily_reset","weekly_reset","economy"][..],
                 &["pinned_daily","pinned_companion"][..],
+                &["pinned_weekly","pinned_goals"][..],
                 &["research"][..],
             ] {
                 let mut line = iced::widget::Row::new().spacing(16).width(Fill);

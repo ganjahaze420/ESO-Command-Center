@@ -41,6 +41,13 @@ fn stat(c: &Value, key: &str) -> String {
     }
 }
 
+fn rapport_meter(c: &Value) -> Option<El<'static>> {
+    let tier=stat(c,"rapport");
+    ["Disdainful","Irritated","Wary","Cordial","Friendly","Close","Allied","Companion"]
+        .iter().position(|name| *name == tier)
+        .map(|rank| meter(rank as f32 * 100. / 7., SAGE))
+}
+
 impl App {
     fn illustrated_profile(&self, c: &Value, handle: image::Handle, fallback: El<'static>) -> El<'static> {
         let width = if self.window_width < 940. { 680. } else { self.window_width - SIDEBAR }
@@ -57,12 +64,12 @@ impl App {
         // enlarged text wrap freely below the art instead of clipping the stack.
         let lines = [&name, &identity, &level, &title, &weapon];
         let small = width < px(16) * 56.;
-        if width < px(16) * 38. || (small && lines.iter().any(|v| v.chars().count() > 23)) || name.chars().count() > 19 ||
+        if width < px(16) * 38. || (small && [&name,&identity,&title,&weapon].iter().any(|v| v.chars().count() > 23)) || name.chars().count() > 19 ||
             lines.iter().any(|v| v.chars().count() > 32 || v.contains('\n')) {
             return column![art, fallback].spacing(6).into();
         }
         let large = width >= px(16)*67.;
-        let mut stats = column![].spacing(if small {5} else if large {12} else {7});
+        let mut stats = column![].spacing(if small {4} else if large {12} else {7});
         if c["favorite"] == true {
             stats = stats.push(text("★  Favorite").size(px(16)).color(GOLD));
         }
@@ -77,10 +84,7 @@ impl App {
         stats=stats.push(row![text("Rapport").size(px(if small {16} else {19})).color(INK),
             text(rapport.clone()).size(px(if small {16} else {19})).color(SAGE)].spacing(16));
         // Stored rapport is a tier. Never infer points within the tier.
-        if let Some(rank) = ["Disdainful","Irritated","Wary","Cordial","Friendly","Close","Allied","Companion"]
-            .iter().position(|tier| *tier == rapport) {
-            stats=stats.push(meter(rank as f32 * 100. / 7., SAGE));
-        }
+        if let Some(bar) = rapport_meter(c) {stats=stats.push(bar);}
         let panel=container(stats).padding(if small {14} else {24}).width(width * if small {0.48} else {0.42}).center_y(Fill)
             .style(|_|container::Style{background:Some(Color::from_rgba(0.02,0.04,0.02,0.32).into()),..Default::default()});
         container(iced::widget::stack![art,panel].width(Fill))
@@ -124,6 +128,9 @@ impl App {
         if !summary.is_empty() {
             info = info.push(text(summary).font(crate::typography::BUTTON).style(appearance::paint(SAGE)));
         }
+        if companion {
+            if let Some(bar)=rapport_meter(c) {info=info.push(bar);}
+        }
         let side = if self.compact() { 54. } else { 86. };
         let badge: El<'static> = if companion {
             companion_view::face(c, self.companions.photos.get(s(c, "id")), side)
@@ -145,7 +152,7 @@ impl App {
             .filter(|v| !s(v, "id").is_empty())
             .max_by_key(|v| (s(v,"date"),s(v,"updatedAt")))?;
         let title = journal::title(record);
-        if companion && px(16) <= 18. {
+        if companion {
             let build=&record["companionBuildSnapshot"];
             let mut line=row![image(navigation::ledger(navigation::Ledger::Beast,self.scheme().gold)).width(42).height(42),
                 column![text(title.clone()).size(px(22)).font(crate::typography::HEADING),
@@ -159,7 +166,7 @@ impl App {
             }
             let report=card_action("View report", Msg::Find(find::Action::Report(true,s(record,"id").to_owned())));
             let mut summary=column![widget_heading("Last encounter")].spacing(13);
-            if self.window_width < 1200. {
+            if self.window_width < 1200. || px(16)>18. {
                 summary=summary.push(line.push(report)).push(metrics);
             } else {
                 line=line.push(container(metrics).width(iced::Length::FillPortion(5)));

@@ -162,6 +162,11 @@ fn screens() {
                     "measurements":{"damageDuration":450,"deaths":0,"lowestHealth":36,"lostAggro":0},
                     "testTypes":["Companion tactics"]
                 }]);
+                if screen==53 && w==996 {
+                    data["companionTests"][0]["title"]=json!("Black Rose Prison");
+                    data["companionTests"][0]["target"]=json!("Black Rose Prison");
+                    data["companionTests"][0]["measurements"]=json!({"deaths":3,"lowestHealth":0,"lostAggro":7,"emergencyHeals":5});
+                }
                 app.companions=companions::State::load(data);
                 app.companions.featured="comp_sharp".into();
                 app.journal=Default::default();
@@ -192,6 +197,12 @@ fn screens() {
                 ]);
             }
             if screen==55 {
+                if w==996 {
+                    app.reference.data["settings"]["nativeWidgets"]=serde_json::json!({
+                        "pinned_weekly":false,"pinned_goals":true,"pinned_daily":true,"pinned_companion":true,
+                        "daily_reset":false,"weekly_reset":false,"economy":false
+                    });
+                }
                 app.planner.tasks=vec![Entry{title:"Overdue".into(),due:"2000-01-01 00:00".into(),..Default::default()}];
                 assert_eq!(app.overdue_count(),1);
                 let mut cards=routines::board(&app.reference.data).unwrap();
