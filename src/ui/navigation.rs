@@ -44,9 +44,26 @@ pub(super) fn group(page: usize, native: bool) -> &'static str {
     }
 }
 
+// Ledger symbols use the same stroke, scale and palette cache as navigation.
+#[derive(Clone, Copy)]
+pub(super) enum Ledger { Purse, Bank, Coins, Income, Expense, Net }
+const LEDGER: [&[Line]; 6] = [
+    &[&[(7,6),(5,2),(15,2),(13,6),(18,12),(18,15),(15,18),(5,18),(2,15),(2,12),(7,6),(13,6)], &[(10,10),(10,14)]],
+    &[&[(2,7),(10,2),(18,7),(2,7)], &[(4,9),(4,15)], &[(10,9),(10,15)], &[(16,9),(16,15)], &[(2,18),(18,18)]],
+    &[&[(3,5),(6,3),(14,3),(17,5),(14,7),(6,7),(3,5),(3,15),(6,17),(14,17),(17,15),(17,5)], &[(3,10),(6,12),(14,12),(17,10)]],
+    &[&[(2,16),(8,10),(11,13),(18,4)], &[(11,4),(18,4),(18,11)]],
+    &[&[(2,4),(8,10),(11,7),(18,16)], &[(11,16),(18,16),(18,9)]],
+    &[&[(10,2),(10,17)], &[(6,18),(14,18)], &[(4,5),(16,5)], &[(4,5),(1,12),(7,12),(4,5)], &[(16,5),(13,12),(19,12),(16,5)]],
+];
+
+pub(super) fn ledger(symbol: Ledger, tint: Color) -> Handle {
+    icon(ICONS.len() + symbol as usize, tint)
+}
+
 fn pixels(page: usize, rgba: [u8; 4]) -> Vec<u8> {
     let mut path = PathBuilder::new();
-    for line in ICONS[page] {
+    let lines = if page < ICONS.len() { ICONS[page] } else { LEDGER[page - ICONS.len()] };
+    for line in lines {
         let (x, y) = line[0];
         path.move_to(x.into(), y.into());
         for &(x, y) in &line[1..] {
@@ -99,7 +116,7 @@ mod tests {
     #[test]
     fn every_destination_has_a_distinct_visible_icon() {
         let mut unique = std::collections::HashSet::new();
-        for i in 0..ICONS.len() {
+        for i in 0..ICONS.len() + LEDGER.len() {
             let data = pixels(i, [20, 90, 140, 255]);
             assert!(data.chunks_exact(4).any(|p| p[3] == 255));
             assert!(data.chunks_exact(4).any(|p| p[3] == 0));

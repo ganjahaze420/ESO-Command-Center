@@ -58,7 +58,7 @@ impl Mix {
             (4.18, 0.066, 54.),
             (5.44, 0.04, 33.),
         ] {
-            self.tone(start, hz * ratio, g * gain, 5., decay)
+            self.tone(start, hz * ratio, g * gain, 12., decay)
         }
     }
     fn wood(&mut self, start: usize, hz: f32, g: f32) {
@@ -73,7 +73,7 @@ impl Mix {
         }
     }
     fn coin(&mut self, start: usize, hz: f32, g: f32, damp: f32) {
-        self.texture(start, 9, g * 0.66, false);
+        self.texture(start, 9, g * 0.22, false);
         for (ratio, gain, decay) in [
             (1., 0.57, 65.),
             (1.023, 0.28, 44.),
@@ -81,18 +81,18 @@ impl Mix {
             (2.44, 0.21, 21.),
             (314.0 / 100.0, 0.08, 12.),
         ] {
-            self.tone(start, hz * ratio, g * gain, 0.45, decay * damp)
+            self.tone(start, hz * ratio, g * gain, 2.5, decay * damp)
         }
     }
     fn harp(&mut self, start: usize, hz: f32, g: f32) {
-        self.texture(start, 11, g * 0.22, true);
+        self.texture(start, 11, g * 0.13, true);
         for i in 1..=5 {
             let h = i as f32;
             self.tone(
                 start,
                 hz * h * (1. + 0.0001 * h * h),
-                g / h.powf(1.5),
-                2.,
+                g / h.powf(1.8),
+                4.,
                 164. / h.sqrt(),
             )
         }
@@ -113,7 +113,7 @@ impl Mix {
         for delay in [37, 59, 93] {
             let d = delay * MS;
             for i in d..self.0.len() {
-                self.0[i] += self.0[i - d] * 0.115;
+                self.0[i] += self.0[i - d] * 0.078;
             }
         }
     }
@@ -121,140 +121,132 @@ impl Mix {
         for (i, x) in self.0.iter_mut().rev().take(14 * MS).enumerate() {
             *x *= i as f32 / (14 * MS) as f32
         }
+        // Match the strongest 50 ms window across timbres. Leave headroom for
+        // simultaneous events, including a reconciliation with a repair.
         let high = self.0.iter().fold(0f32, |a, x| a.max(x.abs())).max(0.01);
-        self.0
-            .into_iter()
-            .map(|x| (x / high * peak * 32767.) as i16)
-            .collect()
+        let rms = self.0.chunks(50 * MS).map(|chunk| {
+            (chunk.iter().map(|x| x * x).sum::<f32>() / chunk.len() as f32).sqrt()
+        }).fold(0.001_f32, f32::max);
+        let scale = (peak / high).min(0.052 / rms);
+        self.0.into_iter().map(|x| (x * scale * 32767.) as i16).collect()
+    }
+
+    // A lightly doubled string with a quiet lower resonance.
+    fn lute(&mut self, at: usize, hz: f32, gain: f32) {
+        self.harp(at, hz, gain);
+        self.tone(at + 5, hz * 0.998, gain * 0.28, 8., 104.);
+        self.tone(at, hz * 0.5, gain * 0.20, 9., 76.);
+    }
+    fn pouch(&mut self, at: usize, gain: f32) {
+        self.texture(at, 145, gain * 0.46, true);
+        self.wood(at + 16, 174., gain * 0.32);
+        self.tone(at + 12, 122., gain * 0.45, 6., 36.);
     }
 }
+
+// A common D pentatonic palette keeps rapid check/uncheck pairs consonant.
 pub(super) fn render(cue: Cue) -> Vec<i16> {
     use Cue::*;
+    let (duration, peak) = match cue {
+        Step => (220, 0.118),
+        Task => (540, 0.155),
+        Undo => (365, 0.105),
+        Reminder => (1160, 0.155),
+        Goal => (1240, 0.18),
+        Achievement => (1480, 0.19),
+        Income => (480, 0.145),
+        Expense => (405, 0.132),
+        Transfer => (535, 0.14),
+        Reconcile => (795, 0.155),
+    };
+    let mut m = Mix::new(duration);
     match cue {
-        Reminder => {
-            let mut m = Mix::new(1050);
-            m.bell(0, 523.25, 0.8);
-            m.bell(300, 659.25, 0.8);
-            m.room();
-            m.finish(0.15)
+        Step => {
+            m.wood(0, 293.66, 0.26);
+            m.lute(4, 440., 0.85);
         }
         Task => {
-            let mut m = Mix::new(865);
-            m.bell(0, 783.99, 1.);
-            m.room();
-            m.finish(0.16)
-        }
-        Step => {
-            let mut m = Mix::new(125);
-            m.wood(0, 568., 1.);
-            m.finish(0.185)
+            m.lute(0, 440., 0.78);
+            m.lute(82, 587.33, 0.90);
+            m.bell(90, 880., 0.24);
         }
         Undo => {
-            let mut m = Mix::new(315);
-            m.texture(0, 16, 0.22, true);
-            // Integrate a rapidly falling pitch for a damped string release.
-            m.layer(0, 310, |t| {
-                let phase = TAU * (219.99 * t + 13.5 * (1. - (-19. * t).exp()));
-                (phase.sin() + 0.35 * (2. * phase).sin() + 0.11 * (3. * phase).sin())
-                    * (t * 700.).min(1.)
-                    * (-18. * t).exp()
-            });
-            m.finish(0.16)
+            m.lute(0, 440., 0.62);
+            m.lute(73, 293.66, 0.69);
+        }
+        Reminder => {
+            m.tone(0, 293.66, 0.21, 42., 250.);
+            m.bell(0, 587.33, 0.77);
+            m.bell(340, 440., 0.81);
+            m.tone(355, 660., 0.12, 58., 190.);
         }
         Goal => {
-            let mut m = Mix::new(1480);
-            // A short horn call rising into a D major chord with a struck bell.
-            for (start, hz, body) in [
-                (0, 220., 128.),
-                (135, 293.66, 147.),
-                (285, 369.99, 164.),
-                (445, 440., 308.),
-                (445, 293.66, 288.),
-                (445, 369.99, 299.),
-                (445, 146.83, 236.),
-            ] {
-                for (h, g) in [
-                    (1.0_f32, 0.64),
-                    (2., 0.53),
-                    (3., 0.28),
-                    (4., 0.12),
-                    (5., 0.066),
-                ] {
-                    m.tone(start, hz * h, g, 35., body / h.sqrt());
-                    m.tone(start + 9, hz * h * 1.004, g * 0.46, 61., body / h.sqrt());
-                }
+            for (at, hz) in [(0, 293.66), (110, 369.99), (220, 440.), (365, 587.33)] {
+                m.lute(at, hz, 0.70);
             }
-            m.bell(450, 1174.66, 1.35);
-            m.room();
-            m.finish(0.235)
+            m.shimmer(315, 293.66, 0.37);
+            m.bell(372, 880., 0.35);
         }
         Achievement => {
-            let mut m = Mix::new(1570);
-            for (i, hz) in [329.63, 493.88, 659.25, 830.61, 987.77, 1318.51, 1661.22]
-                .into_iter()
-                .enumerate()
-            {
-                m.harp(i * 69, hz, 1. - i as f32 * 0.056)
+            for (at, hz) in [(0, 220.), (72, 293.66), (144, 440.), (216, 587.33),
+                             (288, 739.99), (390, 880.), (560, 1174.66)] {
+                m.harp(at, hz, 0.72);
             }
-            m.shimmer(141, 659.25, 0.35);
-            m.bell(440, 1975.53, 0.45);
-            m.bell(625, 2637., 0.21);
-            m.room();
-            m.finish(0.196)
+            m.shimmer(155, 220., 0.33);
+            m.shimmer(445, 293.66, 0.46);
+            m.bell(550, 1174.66, 0.58);
         }
         Income => {
-            let mut m = Mix::new(690);
-            m.texture(0, 572, 0.3, true);
-            for (i, (start, hz)) in [
-                (12, 2350.),
-                (125, 2876.),
-                (212, 2148.),
-                (289, 3145.),
-                (351, 2520.),
-                (399, 2041.),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                let g = 1. - 0.086 * i as f32;
-                m.coin(start, hz, g, 0.85);
-                m.coin(start + 26, hz * 0.883, g * 0.31, 0.41);
-                m.wood(start + 5, 185. + i as f32 * 6., 0.29);
-            }
-            m.wood(468, 143., 0.45);
-            m.texture(383, 223, 0.44, true);
-            m.finish(0.195)
+            m.pouch(0, 0.62);
+            m.coin(32, 1174.66, 0.68, 0.92);
+            m.coin(98, 1479.98, 0.54, 0.85);
+            m.coin(172, 1760., 0.43, 1.12);
         }
         Expense => {
-            let mut m = Mix::new(570);
-            m.wood(0, 262., 0.84);
-            m.coin(5, 1680., 0.52, 0.48);
-            m.texture(9, 431, 0.94, true);
-            m.texture(52, 291, 0.19, false);
-            for (i, start) in [26, 55, 96, 131, 183, 251, 326, 410]
-                .into_iter()
-                .enumerate()
-            {
-                m.wood(start, 341. - i as f32 * 19., 0.13);
-                m.coin(start, 2025. - i as f32 * 85., 0.135, 0.29)
-            }
-            m.wood(419, 179., 0.64);
-            m.coin(424, 1440., 0.39, 0.38);
-            m.finish(0.198)
+            m.coin(0, 1318.51, 0.58, 0.7);
+            m.coin(59, 880., 0.53, 0.59);
+            m.pouch(108, 0.93);
         }
         Transfer => {
-            let mut m = Mix::new(538);
-            m.coin(0, 1820., 1., 0.77);
-            m.coin(207, 2540., 0.94, 1.14);
-            m.finish(0.169)
+            m.coin(0, 1174.66, 0.60, 0.76);
+            m.texture(42, 148, 0.28, true);
+            m.pouch(153, 0.51);
+            m.coin(201, 1174.66, 0.64, 0.86);
         }
         Reconcile => {
-            let mut m = Mix::new(1140);
-            m.coin(0, 2264., 1., 1.);
-            m.shimmer(164, 587.33, 0.62);
-            m.shimmer(284, 880., 0.46);
-            m.room();
-            m.finish(0.17)
+            m.pouch(0, 0.43);
+            m.coin(28, 1174.66, 0.52, 0.75);
+            m.lute(122, 440., 0.56);
+            m.bell(224, 587.33, 0.71);
         }
+    }
+    if matches!(cue, Task | Goal | Achievement | Reminder | Reconcile) { m.room(); }
+    m.finish(peak)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quiet_endings_and_headroom_for_rapid_actions() {
+        for cue in super::super::ALL {
+            let samples = render(cue);
+            assert_eq!(samples.last(), Some(&0));
+            assert!(samples.len() <= 1500 * MS);
+            assert!(samples.iter().all(|x| x.unsigned_abs() < 6554));
+            let loudest = samples.chunks(50 * MS).map(|chunk| {
+                (chunk.iter().map(|&x| f32::from(x).powi(2)).sum::<f32>()
+                    / chunk.len() as f32).sqrt()
+            }).fold(0_f32, f32::max);
+            assert!((300.0..=1710.0).contains(&loudest), "{cue:?} {loudest}");
+        }
+        let mut mix = vec![0_i32; RATE];
+        for (i, cue) in [Cue::Step, Cue::Task, Cue::Undo, Cue::Task].into_iter().enumerate() {
+            for (out, sample) in mix[i * 55 * MS..].iter_mut().zip(render(cue)) {
+                *out += i32::from(sample);
+            }
+        }
+        assert!(mix.iter().all(|v| v.abs() < 32767));
     }
 }
