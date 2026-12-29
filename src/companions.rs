@@ -9,6 +9,7 @@ use std::{
     collections::{HashMap, HashSet},
     io::Cursor,
 };
+pub mod banner;
 pub const SLOTS: [&str; 10] = [
     "Head",
     "Shoulders",
@@ -186,6 +187,10 @@ pub enum Action {
     Field(String, String),
     Portrait,
     ClearPhoto,
+    Feature(String),
+    ChooseBanner,
+    ClearBanner,
+    CropBanner(usize, u16),
     Save,
     Cancel,
     Activate(usize),
@@ -210,6 +215,8 @@ pub struct State {
     pub expanded: Option<usize>,
     pub photos: HashMap<String, Handle>,
     pub preview: Option<Handle>,
+    pub banners: banner::Cache,
+    pub featured: String,
 }
 impl State {
     pub fn load(v: &Value) -> Self {
@@ -403,6 +410,10 @@ impl App {
                 | Shift(..)
                 | Portrait
                 | ClearPhoto
+                | Feature(_)
+                | ChooseBanner
+                | ClearBanner
+                | CropBanner(..)
                 | History(_)
                 | Pick(..)
         );
@@ -429,6 +440,10 @@ impl App {
         let cs = rows(data, "companions");
         let c = &data["companions"][st.index];
         match a {
+            Feature(id) => {
+                st.featured = id;
+                return Ok(());
+            }
             Roster => {
                 st.screen = Screen::Roster;
                 st.draft = Value::Null;
@@ -457,6 +472,7 @@ impl App {
                 return Ok(());
             }
             Cancel => {
+                st.banners = Default::default();
                 st.screen = if (st.screen == Screen::Identity && st.adding)
                     || (st.screen == Screen::Compare && !st.from_profile)
                 {
@@ -523,6 +539,29 @@ impl App {
                 return Ok(());
             }
             Field(k, v) => return field(&mut st.draft, &k, v),
+            CropBanner(i, value) if st.screen == Screen::Identity => {
+                if let Some(&key) = banner::CROP.get(i) {
+                    st.draft[key] = json!(value);
+                }
+                return Ok(());
+            }
+            ChooseBanner | ClearBanner if st.screen == Screen::Identity => {
+                let object = st.draft.as_object_mut().ok_or("Missing companion.")?;
+                if matches!(a, ChooseBanner) {
+                    let Some(path) = rfd::FileDialog::new()
+                        .add_filter("Banner", &["png", "jpg", "jpeg", "webp"])
+                        .pick_file() else { return Ok(()) };
+                    let bytes = crate::data::bounded(&path, 25 << 20).map_err(|e| e.to_string())?;
+                    object.insert("bannerJpeg".into(), json!(banner::import(&bytes)?));
+                    object.insert("bannerMode".into(), json!("Custom"));
+                } else {
+                    object.remove("bannerJpeg");
+                    object.remove("bannerMode");
+                }
+                for key in banner::CROP { object.remove(key); }
+                st.banners = Default::default();
+                return Ok(());
+            }
             Portrait | ClearPhoto => {
                 let value = if matches!(a, Portrait) {
                     let Some(p) = rfd::FileDialog::new()

@@ -954,7 +954,9 @@ impl App {
                         self.companions.screen,
                         companions::Screen::Build | companions::Screen::Identity
                     ) {
+                        let featured = std::mem::take(&mut self.companions.featured);
                         self.companions = companions::State::load(&self.reference.data);
+                        self.companions.featured = featured;
                     }
                 }
                 if i == 12 && self.store.native {

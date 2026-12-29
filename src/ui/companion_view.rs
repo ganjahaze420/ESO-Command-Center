@@ -4,6 +4,72 @@ use iced::widget::column;
 use iced::widget::{horizontal_rule, Row};
 use Msg::Companion as C;
 const GAP: f32 = 14.;
+fn history_highlights(test: &Value, role: &str) -> Vec<(&'static str, String)> {
+    let metrics = &test["measurements"];
+    let role = role.to_lowercase();
+    let mut fields = vec![
+        ("damageDuration", "Kill time", "s"),
+        ("deaths", "Deaths", ""),
+        ("lowestHealth", "Lowest health", "%"),
+        ("lostAggro", "Aggro lost", ""),
+        ("emergencyHeals", "Emergency heals", ""),
+        ("defensiveUptime", "Defense uptime", "%"),
+        ("dps", "DPS", ""),
+        ("hps", "HPS", ""),
+        ("damage", "Damage", ""),
+        ("healing", "Healing", ""),
+        ("damageTaken", "Damage taken", ""),
+        ("survivalDuration", "Survival", "s"),
+        ("overhealing", "Overhealing", "%"),
+        ("positioning", "Positioning", ""),
+        ("abilityUsage", "Ability use", ""),
+        ("commandResponse", "Commands", ""),
+        ("hazardResponse", "Hazards", ""),
+        ("fluidity", "Fluidity", "/10"),
+        ("reliability", "Reliability", "/10"),
+    ];
+    if role.contains("heal") {
+        fields.sort_by_key(|(k, _, _)| !matches!(*k, "hps" | "healing" | "overhealing"));
+    } else if role.contains("dps") || role.contains("damage") {
+        fields.sort_by_key(|(k, _, _)| !matches!(*k, "damageDuration" | "dps" | "damage"));
+    }
+    fields.into_iter().filter_map(|(key, label, suffix)| {
+        let entry = &metrics[key];
+        let value = entry.get("value").unwrap_or(entry);
+        let mut display = match value {
+            Value::Number(n) => n.to_string(),
+            Value::String(s) if !s.trim().is_empty() => s.trim().to_owned(),
+            _ => return None,
+        };
+        if suffix == "s" {
+            if let Ok(seconds) = display.parse::<u64>() {
+                return Some((label, format!("{}:{:02}", seconds / 60, seconds % 60)));
+            }
+        }
+        if !display.ends_with(suffix) {
+            display.push_str(suffix);
+        }
+        Some((label, display))
+    }).take(4).collect()
+}
+
+#[test]
+fn history_preserves_zeroes_and_formats_legacy_and_snapshot_values() {
+    let test = serde_json::json!({"measurements":{
+        "deaths":{"value":0,"unit":"count"}, "lowestHealth":0,
+        "fluidity":{"value":"8","unit":"1–10"}, "reliability":10,
+        "dps":7500, "hps":5408, "lostAggro":""
+    }});
+    let tank = history_highlights(&test, "Tank");
+    assert_eq!(tank.len(), 4);
+    assert_eq!(tank[0].1, "0");
+    assert_eq!(tank[1].1, "0%");
+    assert_eq!(history_highlights(&test, "Healer")[0].0, "HPS");
+    let short = serde_json::json!({"measurements":{"fluidity":8,"damageDuration":420}});
+    assert_eq!(history_highlights(&short, ""), vec![("Kill time", "7:00".to_owned()), ("Fluidity", "8/10".to_owned())]);
+    assert!(history_highlights(&Value::Null, "").is_empty());
+}
+
 fn grid(width: f32) -> (usize, f32) {
     let available = width - SIDEBAR - 2. * f32::from(CONTENT_PADDING);
     let columns = (((available + GAP) / (350. + GAP)).floor() as usize).clamp(2, 4);
@@ -158,6 +224,50 @@ fn actions() -> El<'static> {
     .align_y(Alignment::Center)
     .into()
 }
+fn banner_editor(st: &State) -> El<'static> {
+    use crate::typography::{label as text, px};
+    let c = &st.draft;
+    let mut options = vec!["Automatic", "Custom", "Minimal"];
+    if banner::has_art(c) {
+        options.extend(banner::fixed_modes());
+    }
+    let mut body = column![
+        widget_heading("Dashboard banner"),
+        row![
+            dropdown(banner::mode(c), &options, |s| Field("bannerMode".into(), s)),
+            btn("Choose image", ChooseBanner),
+            link("Restore defaults", ClearBanner)
+        ].align_y(Alignment::Center).spacing(10)
+    ].spacing(10);
+    if let Some(handle) = st.banners.get(c) {
+        body = body.push(container(image(handle).width(Fill).height(180)
+            .content_fit(iced::ContentFit::Contain)).width(Fill));
+        if banner::mode(c) == "Custom" {
+            let values = banner::crop(c);
+            for (i, title) in ["Zoom", "Horizontal", "Vertical"].into_iter().enumerate() {
+                let range = if i == 0 { 100..=300 } else { 0..=100 };
+                body = body.push(row![
+                    text(title).width(112),
+                    iced::widget::slider(range, values[i], move |v| C(CropBanner(i, v))),
+                    text(format!("{}%", values[i])).width(64)
+                ].spacing(10).align_y(Alignment::Center));
+            }
+        }
+    }
+    let hint = match banner::mode(c) {
+        "Minimal" => "Show the portrait and live details without a banner.",
+        "Custom" if st.banners.get(c).is_none() => "Choose a PNG, JPEG or WebP under 25 MiB to preview your banner.",
+        "Custom" => "The cropped preview follows your adjustments. The image stays in your workspace and its backups.",
+        "Automatic" => "Artwork follows the active weapon when available. Otherwise the dashboard shows the portrait and details.",
+        _ => "Keep this artwork when the active build changes. Statistics still follow the build.",
+    };
+    body = body.push(text(hint).size(px(14)).style(appearance::paint(MUTED)));
+    if !val(c, "bannerJpeg").is_empty() {
+        body = body.push(text("Restore defaults removes the saved banner image when you save.").size(px(14)));
+    }
+    body.into()
+}
+
 fn profile_fields(c: &Value) -> El<'_> {
     let levels = (1..=20).map(|n| n.to_string()).collect::<Vec<_>>();
     column![
@@ -546,6 +656,7 @@ impl App {
                     ]
                     .align_y(Alignment::Center)
                     .spacing(16),
+                    banner_editor(st),
                     profile_fields(&st.draft),
                     actions()
                 ]
@@ -927,48 +1038,53 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
             } else {
                 name
             };
+            let target = val(t, "target").trim();
+            let title = val(t, "title").trim();
+            let heading = if title.is_empty() { target } else { title };
+            let mut meta = vec![val(t, "date"), build];
+            if !target.eq_ignore_ascii_case(heading) {
+                meta.push(target);
+            }
+            meta.retain(|s| !s.trim().is_empty());
             let mut record = column![
-                crate::typography::label(show(val(t, "title")))
+                crate::typography::label(if heading.is_empty() { "Untitled encounter" } else { heading })
                     .style(crate::appearance::paint(SAGE))
                     .size(crate::typography::px(18)),
-                crate::typography::label(format!(
-                    "{}    •    {}    •    {}",
-                    show(val(t, "date")),
-                    build,
-                    show(val(t, "target"))
-                ))
-                .style(crate::appearance::paint(MUTED))
-            ]
-            .spacing(8);
-            if let Some(m) = t["measurements"].as_object() {
-                for (k, v) in m {
-                    let x = if v.is_object() { &v["value"] } else { v };
-                    if x.is_number() || !x.as_str().unwrap_or("").is_empty() {
-                        record = record.push(
-                            crate::typography::label(format!(
-                                "{}    {} {}",
-                                if val(v, "label").is_empty() {
-                                    k
-                                } else {
-                                    val(v, "label")
-                                },
-                                x.as_str()
-                                    .map(String::from)
-                                    .unwrap_or_else(|| x.to_string()),
-                                val(v, "unit")
-                            ))
-                            .size(crate::typography::px(14)),
-                        )
-                    }
+                crate::typography::label(meta.join("   •   "))
+                    .style(crate::appearance::paint(MUTED))
+            ].spacing(8);
+            let role = val(&t["companionBuildSnapshot"], "role");
+            let highlights = history_highlights(t, if role.is_empty() { build } else { role });
+            if !highlights.is_empty() {
+                let mut stats = Row::new().spacing(8).width(Fill);
+                for (caption, result) in highlights {
+                    stats = stats.push(
+                        container(column![
+                            crate::typography::label(caption)
+                                .size(crate::typography::px(13))
+                                .style(crate::appearance::paint(MUTED)),
+                            crate::typography::label(result)
+                                .size(crate::typography::px(18))
+                                .style(crate::appearance::paint(GOLD))
+                        ].spacing(3))
+                        .padding(8)
+                        .width(Fill)
+                        .style(|theme| surface(theme, BG, EDGE)),
+                    );
                 }
+                record = record.push(stats);
             }
-            let note = if val(t, "notes").is_empty() {
-                val(t, "observations")
-            } else {
-                val(t, "notes")
-            };
-            if !note.is_empty() {
-                record = record.push(crate::typography::label(note))
+            let support = &t["measurements"]["supportNotes"];
+            let note = [val(t, "notes"), val(t, "observations"), val(support, "value"),
+                        support.as_str().unwrap_or_default()]
+                .into_iter().find(|s| !s.trim().is_empty());
+            if let Some(note) = note {
+                let compact = note.split_whitespace().collect::<Vec<_>>().join(" ");
+                let mut preview = compact.chars().take(140).collect::<String>();
+                if preview.len() < compact.len() {
+                    preview.push('…');
+                }
+                record = record.push(crate::typography::label(preview).size(crate::typography::px(15)));
             }
             if let Some(i) = tests.iter().position(|x| std::ptr::eq(t, x)) {
                 record = record.push(

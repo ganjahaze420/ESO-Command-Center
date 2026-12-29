@@ -1,3 +1,26 @@
+# ESO Command Center 1.0.0-beta.19 · Open beta
+
+**Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.19/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.19/docs/Beta-19-testing.md)
+
+Create a password-protected backup in Settings and close the previous version before upgrading. Keep your original backup and password until you have checked your data.
+
+## What's new
+
+- **Companion banners** include eight weapon designs for each of eight companions. Automatic follows the active build. Fixed keeps a chosen design. Custom uses a local image with crop controls. Minimal keeps the live details visible without artwork.
+- **Player and Companion** show featured profiles and links to recent reports. Companion test history highlights role-specific results and a short note preview.
+- **Dashboard and navigation** have grouped destinations, reset rings, refreshed widgets and clearer progress indicators across seven themes.
+- **Economy** lets you compare categories using bars or a doughnut chart. Switch between spending and income to review the filtered ledger.
+- **Sound effects** include new cues for tasks, goals, achievements, reminders and gold transactions.
+
+## Upgrading
+
+Keep your previous backup. Older versions may be unable to load routines with pinned activities.
+
+- **Linux** — Extract the ZIP and install the DEB.
+- **Windows** — Extract both ZIP layers into a fresh folder and launch the EXE.
+- [Changes](https://github.com/ganjahaze420/ESO-Command-Center/compare/v1.0.0-beta.15...v1.0.0-beta.19) · [Report feedback](https://github.com/ganjahaze420/ESO-Command-Center/issues). Keep personal files private.
+
+
 # ESO Command Center 1.0.0-beta.15 · Open beta
 
 **Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.15/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.15/docs/Beta-15-testing.md)
