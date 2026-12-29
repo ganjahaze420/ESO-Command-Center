@@ -22,7 +22,7 @@ pub fn fixed_modes() -> impl Iterator<Item = &'static str> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Companion { Bastian, Mirri, Isobel, Sharp, Azandar, Tanlorin }
+enum Companion { Bastian, Mirri, Isobel, Sharp, Azandar, Tanlorin, Ember, Zerith }
 
 fn companion(c: &Value) -> Option<Companion> {
     match val(c, "id") {
@@ -32,6 +32,8 @@ fn companion(c: &Value) -> Option<Companion> {
         "comp_sharp" => Some(Companion::Sharp),
         "comp_azandar" => Some(Companion::Azandar),
         "comp_tanlorin" => Some(Companion::Tanlorin),
+        "comp_ember" => Some(Companion::Ember),
+        "comp_zerith" => Some(Companion::Zerith),
         _ => match val(c, "name").trim().to_ascii_lowercase().as_str() {
             "bastian hallix" => Some(Companion::Bastian),
             "mirri elendis" => Some(Companion::Mirri),
@@ -39,6 +41,8 @@ fn companion(c: &Value) -> Option<Companion> {
             "sharp-as-night" => Some(Companion::Sharp),
             "azandar al-cybiades" => Some(Companion::Azandar),
             "tanlorin" => Some(Companion::Tanlorin),
+            "ember" => Some(Companion::Ember),
+            "zerith-var" => Some(Companion::Zerith),
             _ => None,
         }
     }
@@ -69,6 +73,8 @@ fn asset(who: Companion, art: Art) -> (&'static str, &'static [u8]) {
         Companion::Sharp => collection!("sharp"),
         Companion::Azandar => collection!("azandar"),
         Companion::Tanlorin => collection!("tanlorin"),
+        Companion::Ember => collection!("ember"),
+        Companion::Zerith => collection!("zerith"),
     }
 }
 
@@ -233,6 +239,8 @@ mod tests {
             ("comp_sharp", "Sharp-as-Night", Companion::Sharp),
             ("comp_azandar", "Azandar al-Cybiades", Companion::Azandar),
             ("comp_tanlorin", "Tanlorin", Companion::Tanlorin),
+            ("comp_ember", "Ember", Companion::Ember),
+            ("comp_zerith", "Zerith-var", Companion::Zerith),
         ];
         let mut keys = std::collections::HashSet::new();
         for (art, label) in OPTIONS {
@@ -261,6 +269,21 @@ mod tests {
         }
         assert!(automatic(&json!({"weapon":"Shield","weapon2":"Shield"})).is_none());
         assert!(automatic(&json!({"weapon":"Sword"})).is_none());
+    }
+
+    #[test]
+    fn automatic_switches_collections_for_the_same_weapon() {
+        let cache = Cache::default();
+        for (id, key) in [
+            ("comp_ember", "ember-lightning"),
+            ("comp_zerith", "zerith-lightning"),
+            ("comp_ember", "ember-lightning"),
+        ] {
+            let c = json!({"id":id, "activeBuildId":"storm",
+                "builds":[{"id":"storm","weapon":"Lightning Staff"}]});
+            assert!(cache.get(&c).is_some());
+            assert_eq!(cache.0.borrow().as_ref().unwrap().key, key);
+        }
     }
 
     #[test]
