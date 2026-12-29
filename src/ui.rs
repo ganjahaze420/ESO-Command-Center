@@ -427,9 +427,7 @@ impl App {
             }
         }
         let mut header = row![heading(PAGES[self.page].0)].align_y(Alignment::Center);
-        if self.page==11 && self.store.native && self.economy.form.is_none() && self.economy.leave.is_none() {
-            header=header.push(horizontal_space()).push(economy_view::primary_actions());
-        }
+
         if self.page==0 && self.store.native {
             header=header.push(horizontal_space()).push(card_action(
                 if self.dashboard_customizing {"Done customizing"} else {"Customize"},
@@ -797,8 +795,8 @@ impl App {
             let resize_status = self
                 .dashboard_resize
                 .as_ref()
-                .map(|r| format!("Resizing: {}", dash::size_name(r.preview)))
-                .unwrap_or_else(|| "Layout changes are saved automatically.".to_owned());
+                .map(|r| format!("Widget width  ·  {}", dash::size_name(r.preview)))
+                .unwrap_or_else(|| format!("Window  {:.0} × {:.0}   ·   {} columns   ·   Changes save automatically", self.window_width,self.window_height,dash::grid(self.window_width).0));
 
             panel = panel.push(
                 crate::typography::label(resize_status)
@@ -1070,7 +1068,7 @@ impl App {
                     .map(|r| r.key == key)
                     .unwrap_or(false);
 
-                let resize_text = "↔";
+                let resize_text = if resizing {dash::size_name(requested)} else {"Resize"};
 
                 let resize_handle = iced::widget::mouse_area(
                     container(
@@ -1182,6 +1180,15 @@ impl App {
             list=list.push(crate::typography::label(format!("Overdue reminders  ·  {overdue}")).style(crate::appearance::paint(GOLD)));
         }
         for (i, t) in self.planner.tasks.iter().enumerate() {
+            if let Some((_,title))=self.checklist_title.as_ref().filter(|(index,_)| *index==i) {
+                list=list.push(card(column![widget_heading("Edit task"),
+                    text_input("Task title",title).padding(12).on_input(Msg::TaskTitle).on_submit(Msg::SaveTaskTitle),
+                    row![horizontal_space(),card_action("Cancel",Msg::CancelTaskTitle),
+                        crate::keys::button(crate::typography::button_text("Save changes"))
+                        .on_press_maybe((!title.trim().is_empty()).then_some(Msg::SaveTaskTitle))]
+                        .spacing(14).align_y(Alignment::Center)].spacing(12)));
+                continue;
+            }
             let mut line = row![crate::keys::checkbox(t.title.as_str(), t.done)
                 .on_toggle(move |b| Msg::Check(i, b))
                 .width(Fill)]
@@ -1197,7 +1204,7 @@ impl App {
                         .on_press(Msg::Delete),
                 )
             } else {
-                line.push(
+                line.push(card_action("Edit title",Msg::RenameTask(i))).push(
                     crate::keys::button(crate::typography::button_text("Remove"))
                         .style(button::text)
                         .on_press(Msg::Remove(Some(i))),

@@ -123,7 +123,8 @@ fn edit_form<'a>(st: &'a State, d: &'a Value) -> El<'a> {
                 "New tracker"
             }),
             horizontal_space(),
-            btn("Cancel", Cancel),
+            card_action("Cancel", A(Cancel)),
+            iced::widget::horizontal_space().width(14),
             btn("Save tracker", Save)
         ]
         .align_y(Alignment::Center),

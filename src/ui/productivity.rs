@@ -11,7 +11,7 @@ impl App {
         use checklist::Action::*;
         let send=move |a|Msg::Personal(i,a);
         let n=t.steps.iter().filter(|s|s.done).count();
-        let mut status=row![action(if t.expanded{"Collapse"}else{"Expand"},send(Expand)),
+        let mut status=row![card_action(if t.expanded{"Hide details"}else{"Task details"},send(Expand)),
             txt(format!("{n}/{} steps",t.steps.len()))].spacing(10).align_y(Alignment::Center);
         if !t.due.is_empty() && !t.done {
             let label=match checklist::due(t,crate::economy::timezone(&self.reference.data)) {
@@ -21,20 +21,21 @@ impl App {
             };
             status=status.push(txt(format!("{label}  {}",t.due)).style(crate::appearance::paint(GOLD)));
         }
-        let mut body=column![line,status].spacing(9);
+        let mut body=column![line,status.wrap()].spacing(12);
+        if !t.steps.is_empty(){body=body.push(meter(100.*n as f32/t.steps.len() as f32,SAGE));}
         if t.expanded {
             let editing=self.task_note.as_ref().filter(|(j,_)|*j==i);
-            body=body.push(row![action("Add subtask",send(Add)),
+            body=body.push(iced::widget::horizontal_rule(1)).push(row![card_action("+ Add subtask",send(Add)),
                 action(if editing.is_some(){"Done editing notes"}else{"Edit notes"},send(EditNotes))].spacing(8));
             if let Some((_,editor))=editing {
-                body=body.push(text_editor(editor).height(105).padding(8).on_action(move |x|send(Notes(x))));
+                body=body.push(text_editor(editor).height(150).padding(12).on_action(move |x|send(Notes(x))));
             } else if !t.notes.is_empty() {body=body.push(txt(t.notes.as_str()));}
             for (j,s) in t.steps.iter().enumerate() {
                 let mut r=row![crate::keys::checkbox(format!("{}",j+1),s.done).on_toggle(move |b|send(Check(j,b))),
                     text_input("Subtask",&s.title).on_input(move |x|send(Title(j,x))).padding(6)].spacing(6).align_y(Alignment::Center);
                 if j>0 { r=r.push(action("Up",send(Move(j,j-1)))); }
                 if j+1<t.steps.len(){ r=r.push(action("Down",send(Move(j,j+1)))); }
-                body=body.push(r.push(action("Delete",send(Delete(j)))));
+                body=body.push(r.push(card_action("Delete",send(Delete(j)))));
             }
             if let Some(clock)=self.reminder.as_ref().filter(|c|c.task==i) {
                 let options=|end| (0..end).map(|n|format!("{n:02}")).collect::<Vec<_>>();
@@ -219,15 +220,7 @@ impl App {
             cards.push(card(body));
         }
         if cards.is_empty(){out=out.push(txt("No matching routines. Try All or Manage companions."));}
-        let two=self.window_width>=SIDEBAR+2.*f32::from(CONTENT_PADDING)+940.;
-        let mut iter=cards.into_iter();
-        while let Some(left)=iter.next(){
-            if two {
-                let mut pair=row![left].spacing(14);
-                if let Some(right)=iter.next(){pair=pair.push(right);}else{pair=pair.push(horizontal_space());}
-                out=out.push(pair);
-            }else{out=out.push(left);}
-        }
+        for routine in cards {out=out.push(routine);}
         out.into()
     }
 }

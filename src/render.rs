@@ -1,6 +1,13 @@
 use super::*;
 use iced::{Pixels, Rectangle, Renderer, Size};
 #[test]
+fn viewport_tracks_startup_and_ignores_minimized_dimensions() {
+    let mut app=App::default();
+    let _=app.update(Msg::Viewport(Size::new(1234.,780.)));
+    let _=app.update(Msg::Viewport(Size::new(0.,0.)));
+    assert_eq!((app.window_width,app.window_height),(1234.,780.));
+}
+#[test]
 fn screens() {
     let mut app = App::default();
     app.reference = data::Reference {
@@ -64,7 +71,9 @@ fn screens() {
             if screen == 15 {
                 let _ = app.update(Msg::Edit(Some("demo".into())));
             }
+            app.journal = Default::default();
             let _ = app.update(Msg::Page(page));
+            if matches!(screen,49|51|53..=55) {assert_eq!(app.page,page);}
             if (17..=20).contains(&screen) || screen == 22 {
                 if screen == 22 {
                     app.store.native = false;
@@ -163,7 +172,7 @@ fn screens() {
             }
             if screen==49 {
                 let mut b=routines::board(&app.reference.data).unwrap();
-                b[0].expanded=true;
+                for (i,card) in b.iter_mut().enumerate(){card.expanded=i==0;}
                 app.reference.data["companionDailies"]=serde_json::json!(b);
             }
             if screen==50 {
@@ -171,6 +180,7 @@ fn screens() {
                 app.planner.tasks=vec![Entry{title:"Test task".into(),expanded:true,steps:vec![data::Step::default()],..Default::default()}];
             }
             if screen==51 {
+                app.reference.data["startingBalances"]=serde_json::json!({"carried":75000,"bank":700000});
                 app.reference.data["transactions"]=serde_json::json!([
                     {"id":"a","date":"2026-12-29T12:00:00Z","kind":"expense","category":"Repairs","amount":6500},
                     {"id":"b","date":"2026-12-29T13:00:00Z","kind":"expense","category":"Outfit Station","amount":9750},

@@ -90,7 +90,7 @@ fn main() -> iced::Result {
                     }) => Some(Msg::RestoreWindow(id)),
                     iced::Event::Window(
                         window::Event::Opened { size, .. } | window::Event::Resized(size),
-                    ) => Some(Msg::WindowWidth(size.width)),
+                    ) => Some(Msg::Viewport(size)),
                     iced::Event::Window(window::Event::FileDropped(path)) => Some(Msg::Notes(
                         notes::Msg::Extra(notes::extra::Action::Drop(path)),
                     )),
@@ -170,11 +170,13 @@ fn main() -> iced::Result {
         })
         .run_with(move || {
             let mut app = initial;
+            app.window_width=size.width;
+            app.window_height=size.height;
             if !app.maintenance.active() && !app.privacy.active() {
                 app.monitor(false);
                 app.check_due();
             }
-            (app, Task::none())
+            (app, window::get_latest().and_then(|id| window::get_size(id).map(Msg::Viewport)))
         })
 }
 struct App {
@@ -196,6 +198,8 @@ struct App {
     tasks: tasks::State,
     player: player::State,
     window_width: f32,
+    window_height: f32,
+    checklist_title: Option<(usize,String)>,
     dashboard_customizing: bool,
     dashboard_reset_pending: bool,
     dashboard_dragging: Option<String>,
@@ -256,6 +260,8 @@ enum Msg {
     Tick,
     Player(player::Action),
     WindowWidth(f32),
+    Viewport(Size),
+    RenameTask(usize), TaskTitle(String), SaveTaskTitle, CancelTaskTitle,
     DashboardDragStart(String),
     DashboardDragHover(String),
     DashboardDragLeave(String),
@@ -365,6 +371,8 @@ impl App {
             },
             player: Default::default(),
             window_width: 1440.,
+            window_height: 900.,
+            checklist_title: None,
             dashboard_customizing: false,
             task_queries: Default::default(),
             pinned_done: [false; 4],
@@ -411,6 +419,20 @@ impl App {
         }
     }
     fn update(&mut self, m: Msg) -> Task<Msg> {
+        // Also accept size events while the workspace is locked or restoring.
+        if let Msg::Viewport(size)=m {
+            if size.width > 0. && size.height > 0. {
+                self.window_width=size.width;
+                self.window_height=size.height;
+                self.dashboard_resize=None;
+                self.dashboard_dragging=None;
+                self.dashboard_drop_target=None;
+                if let Some(ed)=self.editor.as_mut() {
+                    if !ed.focused() && size.width < 1000. {ed.side=false;}
+                }
+            }
+            return Task::none();
+        }
         if let Msg::Tab(reverse)=m {
             return (if reverse {iced::widget::focus_previous()}else{iced::widget::focus_next()}).chain(keys::reveal())
         }
@@ -1002,6 +1024,22 @@ impl App {
                 self.limit += 50;
                 return Task::none();
             }
+            Msg::RenameTask(i) => {
+                if let Some(entry)=next.tasks.get(i) {
+                    self.checklist_title=Some((i,entry.title.clone()));
+                }
+                return Task::none();
+            }
+            Msg::TaskTitle(title) => {
+                if let Some((_,draft))=&mut self.checklist_title {*draft=title;}
+                return Task::none();
+            }
+            Msg::CancelTaskTitle => {self.checklist_title=None; return Task::none();}
+            Msg::SaveTaskTitle => {
+                let Some((i,draft))=&self.checklist_title else {return Task::none()};
+                if draft.trim().is_empty() || *i>=next.tasks.len() {return Task::none();}
+                next.tasks[*i].title=draft.trim().to_owned();
+            }
             Msg::Draft(s) => {
                 self.draft = s;
                 return Task::none();
@@ -1051,6 +1089,7 @@ impl App {
                             )
                         }
                     }
+                    if matches!(m,Msg::SaveTaskTitle|Msg::Delete) {self.checklist_title=None;}
                     self.planner = next;
                     self.remove = None;
                     self.error.clear()

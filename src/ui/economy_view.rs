@@ -74,9 +74,24 @@ fn link(name: &'static str, action: Action) -> El<'static> {
         .on_press(E(action))
         .into()
 }
-pub(super) fn primary_actions() -> El<'static> {
-    row![card_action("+ Income", E(Start("income"))),
-        card_action("− Expense", E(Start("expense")))].spacing(12).into()
+fn ledger_actions(initialized: bool) -> El<'static> {
+    let action=|name:&'static str,mode:&'static str,tint:Color| {
+        crate::keys::button(crate::typography::button_text(name)).padding([9,14])
+            .on_press(E(Start(mode))).style(move|theme,status| {
+                let color=appearance::palette(theme).foreground(tint);
+                let hot=matches!(status,button::Status::Hovered|button::Status::Pressed);
+                button::Style {
+                    background:Some(Color{a:if hot {0.20}else{0.07},..color}.into()),
+                    border:Border{width:1.,color,radius:8.into()},
+                    text_color:color,..Default::default()
+                }
+            })
+    };
+    let setup=if initialized {reset_button("Reset economy tracker",Start("reset"))}
+        else {btn("Set starting balances",Start("opening"))};
+    row![action("+ Income","income",GREEN),action("− Expense","expense",RED),
+        action("Reconcile","reconcile",PURPLE),action("Bank transfer","transfer",BLUE),setup]
+        .spacing(12).align_y(Alignment::Center).wrap().into()
 }
 fn title(x: impl Into<String>) -> iced::widget::Text<'static> {
     crate::typography::label(x.into()).font(crate::typography::HEADING).size(crate::typography::px(20)).style(crate::appearance::paint(INK))
@@ -399,7 +414,7 @@ impl App {
                 ])
                 .into();
         }
-        body = body.push(totals(scheme, b, narrow));
+        body = body.push(ledger_actions(opening(d).0.is_some())).push(totals(scheme, b, narrow));
         let result=st.report(d, chrono::Utc::now().with_timezone(&tz).date_naive());
         if let Ok(report)=&result {
             let r=report.sums;
@@ -413,11 +428,7 @@ impl App {
         if b.carried.is_none() {
             body=body.push(crate::typography::label("Set your starting gold to see your carried and total balances. All existing transactions will be included.").style(crate::appearance::paint(GOLD)))
         }
-        body = body.push(row![
-            card_action("Reconcile", E(Start("reconcile"))),
-            card_action("Bank transfer", E(Start("transfer"))),
-            link(if b.carried.is_none() {"Set starting balances"} else {"Edit starting balances"},Start("opening"))
-        ].spacing(12).align_y(Alignment::Center).wrap());
+        
         let mut cats = categories(d);
         cats.insert(0, "All categories".into());
         let mut filters = column![
@@ -461,7 +472,7 @@ impl App {
         let report = match result {
             Ok(r) => r,
             Err(e) => {
-                return body.push(filters).push(reset_button("Reset economy tracker",Start("reset")))
+                return body.push(filters)
                     .push(crate::typography::label(e).style(crate::appearance::paint(GOLD)))
                     .into()
             }
@@ -550,7 +561,7 @@ impl App {
                 body=body.push(tx_line(t,stamp.clone(),Some(*i)));
             }
         }
-        body=body.push(row![horizontal_space(),reset_button("Reset economy tracker", Start("reset"))]);
+        
         if report.list.len() > limit {
             body = body.push(btn("Show more", More))
         }

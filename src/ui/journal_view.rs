@@ -98,7 +98,7 @@ fn companion_group(name:&'static str)->&'static str {
         _=>name
     }
 }
-fn metric_choice(d:&Value,k:&'static str,u:&'static str,l:&str)->Option<El<'static>> {
+fn metric_choice(d:&Value,k:&'static str,u:&'static str,l:&str,inline:bool)->Option<El<'static>> {
     let choices:&[&str]=match k {
         "fluidity"|"reliability"=>&["1","2","3","4","5","6","7","8","9","10"],
         "barSwaps"=>&["Smooth","Occasional delay","Frequent delay","Single bar"],
@@ -117,9 +117,15 @@ fn metric_choice(d:&Value,k:&'static str,u:&'static str,l:&str)->Option<El<'stat
     list.extend(choices.iter().map(|s|s.to_string()));
     if !current.is_empty() && !list.contains(&current){list.push(current.clone());}
     let selected=if current.is_empty(){"—".to_owned()}else{current};
-    Some(column![cap(l),crate::keys::picker(list,Some(selected),move|x|
-        j(Measure(k,u,if x=="—"{String::new()}else{x}))).width(Fill).padding(10)]
-        .spacing(5).width(Fill).into())
+    let picker=crate::keys::picker(list,Some(selected),move|x|
+        j(Measure(k,u,if x=="—"{String::new()}else{x}))).width(Fill).padding(8);
+    Some(if inline {
+        row![crate::typography::label(l.to_owned()).width(iced::Length::FillPortion(2)),
+             container(picker).width(iced::Length::FillPortion(3))]
+            .spacing(14).align_y(Alignment::Center).into()
+    } else {
+        column![cap(l),picker].spacing(5).width(Fill).into()
+    })
 }
 fn form(d: &Value, g: &'static str, k: &'static str, l: &str) -> El<'static> {
     use crate::companions::{ONE_HAND, QUALITIES, TRAITS, WEAPONS};
@@ -650,7 +656,7 @@ impl App {
                         } else {
                             format!("{l}  ·  {u}")
                         };
-                        if let Some(choice)=metric_choice(d,k,u,&label){inputs.push(choice);continue}
+                        if let Some(choice)=metric_choice(d,k,u,&label,false){inputs.push(choice);continue}
                         inputs.push(entry(&label, &value(&d["measurements"][k]), move |x| {
                             Measure(k, u, x)
                         }))
@@ -685,14 +691,14 @@ impl App {
             }
             3 => {
                 if st.comp {
-                    let mut behavior=column![sub("Companion behavior")].spacing(12);
+                    let mut behavior=column![sub("Companion behavior")].spacing(7);
                     let mut visible=false;
                     for &(group,fields) in groups(true) {
                         if !matches!(group,"Companion tactics"|"Behavior / AI") {continue;}
                         if !arr(d,"testTypes").iter().any(|t|t==group)
                             && !fields.iter().any(|(k,_,_)|!value(&d["measurements"][*k]).is_empty()) {continue;}
                         for &(k,l,u) in fields {
-                            let answer=metric_choice(d,k,u,l).unwrap_or_else(||
+                            let answer=metric_choice(d,k,u,l,wide).unwrap_or_else(||
                                 entry(l,&value(&d["measurements"][k]),move |x|Measure(k,u,x)));
                             behavior=behavior.push(answer);
                             visible=true;
