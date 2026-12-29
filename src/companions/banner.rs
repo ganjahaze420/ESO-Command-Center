@@ -22,7 +22,7 @@ pub fn fixed_modes() -> impl Iterator<Item = &'static str> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Companion { Bastian, Mirri, Isobel, Sharp, Tanlorin }
+enum Companion { Bastian, Mirri, Isobel, Sharp, Azandar, Tanlorin }
 
 fn companion(c: &Value) -> Option<Companion> {
     match val(c, "id") {
@@ -30,12 +30,14 @@ fn companion(c: &Value) -> Option<Companion> {
         "comp_mirri" => Some(Companion::Mirri),
         "comp_isobel" => Some(Companion::Isobel),
         "comp_sharp" => Some(Companion::Sharp),
+        "comp_azandar" => Some(Companion::Azandar),
         "comp_tanlorin" => Some(Companion::Tanlorin),
         _ => match val(c, "name").trim().to_ascii_lowercase().as_str() {
             "bastian hallix" => Some(Companion::Bastian),
             "mirri elendis" => Some(Companion::Mirri),
             "isobel veloise" => Some(Companion::Isobel),
             "sharp-as-night" => Some(Companion::Sharp),
+            "azandar al-cybiades" => Some(Companion::Azandar),
             "tanlorin" => Some(Companion::Tanlorin),
             _ => None,
         }
@@ -65,6 +67,7 @@ fn asset(who: Companion, art: Art) -> (&'static str, &'static [u8]) {
         Companion::Mirri => collection!("mirri"),
         Companion::Isobel => collection!("isobel"),
         Companion::Sharp => collection!("sharp"),
+        Companion::Azandar => collection!("azandar"),
         Companion::Tanlorin => collection!("tanlorin"),
     }
 }
@@ -228,6 +231,7 @@ mod tests {
             ("comp_mirri", "Mirri Elendis", Companion::Mirri),
             ("comp_isobel", "Isobel Veloise", Companion::Isobel),
             ("comp_sharp", "Sharp-as-Night", Companion::Sharp),
+            ("comp_azandar", "Azandar al-Cybiades", Companion::Azandar),
             ("comp_tanlorin", "Tanlorin", Companion::Tanlorin),
         ];
         let mut keys = std::collections::HashSet::new();
