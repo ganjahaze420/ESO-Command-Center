@@ -89,11 +89,13 @@ pub fn read(data:&Value)->Result<Book>{
 }
 #[derive(Default)]
 pub struct State {
+    pub deleting: Option<(usize,Value)>,
     pub open:bool, pub draft:Option<Plan>, pub recap:Option<usize>,
     pub clock:Clock, pub fight:Option<Clock>, pub reset_pending:bool, pub query:String, pub confirm:bool, pub editing_template:Option<usize>,
 }
 #[derive(Debug,Clone)]
 pub enum Action {
+    AskDelete(usize), KeepSession, DeleteSession,
     Open(bool), Edit, Cancel, New(usize), Template(usize), Save(bool),
     Field(&'static str,String), Select(usize), Add(String,String,String), Move(usize,usize),
     Remove(usize), Complete(usize), Skip, Test, Report(usize), Timing(Control), Encounter(Control), Finish, Recap(usize),
@@ -148,11 +150,37 @@ impl App {
         let mut book=read(&self.reference.data)?;
         let top=||iced::widget::scrollable::snap_to(iced::widget::scrollable::Id::new("main"),iced::widget::scrollable::RelativeOffset::START);
         let st=&mut self.play;
+        if !matches!(a,DeleteSession) { st.deleting = None; }
         if st.fight.is_some() && !matches!(a,Encounter(_)|Timing(_)|Field("notes",_)|Open(_)|Cancel){
             return Err("Stop the encounter timer before switching activities.".into());
         }
         if !matches!(a,Encounter(Control::Reset)) {st.reset_pending=false}
         match a.clone() {
+            AskDelete(i) => {
+                if !st.open || st.draft.is_some() || st.recap.is_some_and(|n| n != i) {
+                    return Err("Open session history first.".into());
+                }
+                let saved = journal::arr(&self.reference.data["playSessions"],"history")
+                    .get(i).ok_or("Session unavailable.")?;
+                st.confirm = false;
+                st.deleting = Some((i,saved.clone()));
+                return Ok(top());
+            }
+            KeepSession => return Ok(top()),
+            DeleteSession => {
+                let (i,saved) = st.deleting.take().ok_or("Select a session to delete first.")?;
+                let mut data = self.reference.data.clone();
+                let history = data.pointer_mut("/playSessions/history")
+                    .and_then(Value::as_array_mut).ok_or("History unavailable.")?;
+                if !st.open || history.get(i) != Some(&saved) {
+                    return Err("Session history changed. Select the session again.".into());
+                }
+                history.remove(i);
+                self.store.commit(&mut self.reference,data)?;
+                st.recap = None;
+                self.store.notice = "Session deleted. Journal reports kept.".into();
+                return Ok(top());
+            }
             Open(on)=>{st.query.clear();st.open=on;st.recap=None;st.confirm=false;return Ok(top())}
             Recap(i)=>{st.recap=Some(i);return Ok(top())}
             Cancel=>{st.draft=None;st.editing_template=None;st.confirm=false;return Ok(top())}

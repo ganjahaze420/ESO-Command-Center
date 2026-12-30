@@ -298,7 +298,9 @@ fn screens() {
                     for pixel in pm.data_mut().chunks_exact_mut(4) {
                         pixel.swap(0, 2);
                     }
-                    pm.save_png(format!("target/screen-{screen}-{w}.png"))
+                    // Keep the companion report comparison in the session/report preview bundle.
+                    let preview = if screen == 63 { "62-analytics".to_owned() } else { screen.to_string() };
+                    pm.save_png(format!("target/screen-{preview}-{w}.png"))
                         .unwrap()
                 }
             }
@@ -1220,5 +1222,37 @@ fn routine_edits_and_sound_events(){
     assert_eq!(cards[4].activities.last().unwrap().title,"Daily hunt");
     assert!(cards[4].pins.contains(&3));
     assert!(app.routines.pending[4].is_empty() && !app.routines.pin_new[4]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn delete_one_recap_only_after_confirmation() {
+    use session::Action::{AskDelete,DeleteSession,KeepSession,Recap};
+    use serde_json::json;
+    let (mut app,dir)=isolated("delete-session");
+    app.setup=None;
+    let mut source=json!({"schemaVersion":1,"characters":[],"items":[],"settings":{},
+        "companionTests":[{"id":"saved","title":"Sharpfang"}],
+        "playSessions":{"active":{"name":"Today"},"templates":[{"name":"Repeat"}],
+        "history":[{"name":"Dungeon","finished":"2026-12-29"},
+                   {"name":"Dungeon","finished":"2026-12-28","steps":[{"report":"saved"}]}]}});
+    app.store.start(&mut app.reference,source.clone()).unwrap();
+    app.page=0;
+    app.play.open=true;
+    for a in [Recap(1), AskDelete(1), KeepSession, DeleteSession] {
+        let _=app.session_update(a);
+    }
+    assert_eq!(app.reference.data,source);
+    assert_eq!(app.play.recap,Some(1));
+    let _=app.session_update(AskDelete(1));
+    assert!(app.play.deleting.is_some());
+    let _=app.session_update(DeleteSession);
+    source["playSessions"]["history"].as_array_mut().unwrap().remove(1);
+    assert_eq!(app.reference.data,source);
+    assert!(app.play.recap.is_none());
+    let _=app.session_update(AskDelete(0));
+    app.reference.data["playSessions"]["history"][0]["name"]=json!("Replacement");
+    let _=app.session_update(DeleteSession);
+    assert_eq!(app.reference.data["playSessions"]["history"][0]["name"],"Replacement");
     std::fs::remove_dir_all(dir).unwrap();
 }

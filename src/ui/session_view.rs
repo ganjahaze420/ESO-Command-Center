@@ -16,6 +16,10 @@ fn selection(theme:&Theme,status:button::Status,current:bool)->button::Style{
     style
 }
 fn action(name:&'static str,a:Action)->El<'static>{card_action(name,send(a))}
+fn delete_button(name:&'static str,a:Action)->El<'static>{
+    crate::keys::button(crate::typography::button_text(name)).padding([8,12])
+        .style(button::danger).on_press(send(a)).into()
+}
 fn primary(name:&'static str,a:Action)->El<'static>{
     crate::keys::button(crate::typography::button_text(name)).padding([10,18]).on_press(send(a)).into()
 }
@@ -120,6 +124,14 @@ impl App {
 
         if let Some(p)=&self.play.draft{return self.plan_editor(p)}
         let book=match session::read(&self.reference.data){Ok(b)=>b,Err(e)=>return text(e).into()};
+        if let Some((_,saved)) = &self.play.deleting {
+            return card(column![
+                widget_heading("Delete this session?"),
+                text(format!("{}   ·   {}",val(&saved["name"]),val(&saved["finished"]))).style(appearance::paint(GOLD)),
+                text("This permanently removes the saved recap, activity history and session notes. Your journal reports, completed tasks, templates and current session will stay unchanged."),
+                row![action("Keep session",KeepSession),delete_button("Delete permanently",DeleteSession)].spacing(16)
+            ].spacing(16));
+        }
         let recap=self.play.recap.is_some();
         let mut body=Column::new().spacing(16);
         if let Some(mut p)=self.play.recap.and_then(|i|book.history.get(i)).or(book.active.as_ref()).cloned(){
@@ -127,6 +139,7 @@ impl App {
             let mut tools=row![].spacing(10).align_y(Alignment::Center);
             if recap {
                 tools=tools.push(action("Back to sessions",Open(true))).push(text(p.finished.clone()));
+                if let Some(i)=self.play.recap { tools=tools.push(delete_button("Delete session",AskDelete(i))); }
             }else{
                 tools=tools.push(action("Edit plan",Edit));
                 tools=tools.push(if self.play.clock.running(){action("Pause session",Timing(Control::Pause))}else{action(if p.seconds==0 {"Start clock"}else{"Resume clock"},Timing(Control::Start))});
@@ -210,7 +223,7 @@ impl App {
             for (i,p) in book.history.iter().enumerate(){
                 let q=self.play.query.to_lowercase();
                 if format!("{} {} {}",p.name,p.zone,p.finished).to_lowercase().contains(&q)||p.steps.iter().any(|a|a.title.to_lowercase().contains(&q)){
-                    history=history.push(row![text(format!("{}   ·   {}",p.finished.get(..10).unwrap_or(""),p.name)).width(Fill),action("View recap",Recap(i))]);
+                    history=history.push(row![text(format!("{}   ·   {}",p.finished.get(..10).unwrap_or(""),p.name)).width(Fill),action("View recap",Recap(i)),delete_button("Delete session",AskDelete(i))].spacing(12).align_y(Alignment::Center).wrap());
                 }
             }
             body=body.push(card(history));
