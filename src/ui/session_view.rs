@@ -396,7 +396,7 @@ impl App {
             let notes:El<'_>=if recap{text(p.notes).into()}else{
                 let notes=self.play.notes.get_or_init(||iced::widget::text_editor::Content::with_text(&p.notes));
                 iced::widget::text_editor(notes).height(188).padding(12)
-                    .wrapping(iced_core::text::Wrapping::WordOrGlyph)
+                    .wrapping(iced::advanced::text::Wrapping::WordOrGlyph)
                     .on_action(|edit|send(NoteEdit(edit))).into()
             };
             body=body.push(card(column![editor_heading(12,"Session notes",GOLD),notes].spacing(10)));
