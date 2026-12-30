@@ -1,4 +1,5 @@
 pub mod analysis;
+pub mod insights;
 type Groups = &'static [(&'static str, &'static [(&'static str, &'static str, &'static str)])];
 
 // Keep saved metric IDs stable. The two forms own their prompts and units.
@@ -211,6 +212,7 @@ pub fn player_id(v: &Value) -> String {
 }
 #[derive(Debug, Clone)]
 pub enum Action {
+    Analytics(Option<insights::Filters>),
     Timer(crate::session::Control),
     Search(String),
     New(bool),
@@ -243,6 +245,7 @@ pub enum Action {
 use Action::*;
 #[derive(Default)]
 pub struct State {
+    pub analytics: Option<insights::Filters>,
     pub planned:Option<usize>,
     pub timer:crate::session::Clock,
     pub pending_time:Option<String>,
@@ -540,6 +543,12 @@ impl State {
                 }
             }
             Timer(_)=>{}
+            Analytics(filters) => {
+                if app.page == 15 && !self.editing() && self.index.is_none() {
+                    self.analytics = filters;
+                    return Ok(top());
+                }
+            }
             Search(x) => self.query = x,
             New(c) => {
                 let tz = crate::setup::zone(&data["settings"])
@@ -564,7 +573,9 @@ impl State {
                     .get(i)
                     .filter(|v| v.is_object())
                     .ok_or("Record unavailable")?;
+                let filters = self.analytics.take();
                 self.load(v.clone(), c, Some(i), 0);
+                if c { self.analytics = filters; }
                 return Ok(top());
             }
             Edit => {
@@ -586,7 +597,9 @@ impl State {
                 return Ok(top());
             }
             Back => {
+                let filters = self.analytics.take();
                 self.reset_detail();
+                self.analytics = filters;
                 return Ok(top());
             }
             Step(n) => {

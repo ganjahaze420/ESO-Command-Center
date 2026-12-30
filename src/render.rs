@@ -32,8 +32,8 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..63 {
-            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=62) {continue;}
+        for page in 0..64 {
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=63) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62) {
                 continue;
             }
@@ -70,7 +70,7 @@ fn screens() {
                 51 => 11,
                 52 => 16,
                 53 => 17,
-                54 => 15,
+                54 | 63 => 15,
                 55 => 0,
                 56 => 11,
                 58 | 59 => 10,
@@ -252,6 +252,20 @@ fn screens() {
                     app.reference.data["playSessions"]=json!({"history":[p]});
                     app.play.recap=Some(0);
                 }else{app.reference.data["playSessions"]=json!({"active":p})}
+            }
+            if screen == 63 {
+                use serde_json::json;
+                app.reference.data["companions"]=json!([
+                    {"name":"Sharp-as-Night","id":"comp_sharp"},
+                    {"name":"Tanlorin","id":"comp_tanlorin"}
+                ]);
+                app.reference.data["companionTests"]=json!([
+                    {"target":"Sharpfang","companionId":"comp_sharp","date":"2026-12-28","companionBuildSnapshot":{"name":"Ice Staff Tank"},"measurements":{"damageDuration":450,"lowestHealth":36}},
+                    {"target":"Sharpfang","companionId":"comp_sharp","date":"2026-12-29","companionBuildSnapshot":{"name":"Ice Staff Tank"},"measurements":{"damageDuration":570,"lowestHealth":60}},
+                    {"target":"Sharpfang","companionId":"comp_tanlorin","date":"2026-12-28","companionBuildSnapshot":{"name":"Hybrid Tank"},"measurements":{"damageDuration":420,"lowestHealth":67}}
+                ]);
+                let _ = app.update(Msg::Journal(journal::Action::Analytics(Some(Default::default()))));
+                assert!(app.journal.analytics.is_some());
             }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),

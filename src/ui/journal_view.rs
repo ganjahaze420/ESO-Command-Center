@@ -1,3 +1,4 @@
+mod analytics;
 use super::*;
 use crate::journal::{Action::*, *};
 use crate::notes::files::Preview;
@@ -425,6 +426,15 @@ impl App {
             return body.push(card(v)).into();
         }
         if !st.editing() && st.index.is_none() {
+            if self.page == 15 {
+                if let Some(filters) = &st.analytics {
+                    return analytics::view(data,filters,self.window_width >= 990.);
+                }
+                body = body.push(card(row![
+                    column![sub("Companion analytics"),cap("Compare builds, personal bests and encounter trends")].spacing(4).width(Fill),
+                    btn("Compare performance",Analytics(Some(Default::default())))
+                ].spacing(12).align_y(Alignment::Center)));
+            }
             let mut list = vec![];
             let q = st.query.trim().to_lowercase();
             let c=self.page==15;
@@ -547,7 +557,7 @@ impl App {
         } else {
             body = body.push(
                 row![
-                    btn("‹ All tests", Back),
+                    btn(if st.analytics.is_some() {"‹ Analytics"} else {"‹ All tests"}, Back),
                     horizontal_space(),
                     btn("Edit test", Edit),
                     crate::keys::button(crate::typography::button_text("Delete test"))
