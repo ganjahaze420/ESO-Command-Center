@@ -516,7 +516,8 @@ impl State {
 }
 impl App {
     pub fn achievement_update(&mut self, a: Action) -> Task<Msg> {
-        if self.page != 10 || !self.store.native {
+        let session=self.page==0 && matches!(a,Action::Complete(_)|Action::Adjust(..));
+        if (self.page != 10 && !session) || !self.store.native {
             return Task::none();
         }
         let mut state = std::mem::take(&mut self.achievements);
@@ -527,6 +528,7 @@ impl App {
                 scrollable::RelativeOffset::START,
             )
         });
+        if session && !state.error.is_empty(){self.store.notice=state.error.clone()}
         self.achievements = state;
         task
     }

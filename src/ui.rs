@@ -457,6 +457,9 @@ impl App {
         let in_session=self.page==0 && self.store.native && self.play.open;
         let mut header = row![heading(if in_session {if self.play.draft.is_some() {"Edit session plan"} else if self.play.recap.is_some() {"Session recap"} else {"Today’s Session"}}else{PAGES[self.page].0})].align_y(Alignment::Center);
 
+        if in_session && self.play.draft.is_none() && self.play.recap.is_none() && self.reference.data["playSessions"]["active"].is_object() && self.play.fight.is_none(){
+            header=header.push(horizontal_space()).push(card_action("Edit plan",Msg::Session(session::Action::Edit)));
+        }
         if in_session {
             header=header.push(horizontal_space()).push(card_action("Dashboard",Msg::Session(session::Action::Open(false))));
         } else if self.page==0 && self.store.native && self.scenery.editor.is_none() {
@@ -464,7 +467,7 @@ impl App {
                 if self.dashboard_customizing {"Done customizing"} else {"Customize"},
                 Msg::Tracker(tasks::Action::DashboardCustomize)));
         }
-        if self.page==0 && self.store.native && !self.dashboard_customizing && self.scenery.editor.is_none() &&
+        if self.page==0 && (!in_session || self.window_width>=1150.) && self.store.native && !self.dashboard_customizing && self.scenery.editor.is_none() &&
             self.play.draft.is_none() && self.play.recap.is_none() && !self.play.confirm && self.play.deleting.is_none(){
             header=header.push(iced::widget::Space::with_width(8)).push(card_action("Compact",Msg::Pocket(pocket::Action::Open)));
         }
@@ -562,6 +565,7 @@ impl App {
             .align_x(Alignment::Center)
             .align_y(Alignment::End);
         let page:El<'_>=if floating{iced::widget::stack![page,overlay].width(Fill).height(Fill).into()}else{page};
+        if in_session && self.play.focus{return page}
         if let Some(h)=wallpaper{
             let background=iced::widget::stack![
                 image(h).width(Fill).height(Fill).content_fit(iced::ContentFit::Cover),

@@ -27,13 +27,14 @@ fn screens() {
         crate::typography::test_font(),
         Pixels(16.),
     ));
-    for (w, h) in [(996, 1046), (1440, 900), (900, 660), (1912, 1010), (1748, 900),(410,620),(360,164)] {
+    for (w, h) in [(996, 1046), (1440, 900), (900, 660), (1912, 1010), (1748, 900),(1586,992),(410,620),(360,164)] {
         app.backups = Default::default();
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..79 {
-            if (w<900)!=(page>=77) || (page==77 && w!=410) || (page==78 && w!=360){continue}
+        for page in 0..82 {
+            if w==1586 && page!=60{continue}
+            if (w<900)!=(77..=78).contains(&page) || (page==77 && w!=410) || (page==78 && w!=360){continue}
             app.pocket=Default::default();
             app.scenery=Default::default();app.dashboard_customizing=false;
             app.window_height=h as f32;
@@ -41,8 +42,8 @@ fn screens() {
             if (64..=76).contains(&page) && !matches!(w,996|1440){continue}
             app.economy.history=false;
             app.versions=None;
-            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76) {continue;}
-            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62) {
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76 | 79..=81) {continue;}
+            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62 | 79..=81) {
                 continue;
             }
             // Each render starts a new scenario. A preceding editor preview
@@ -83,7 +84,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
-                64=>6,65=>11,66..=73=>17,74..=78=>0,
+                64=>6,65=>11,66..=73=>17,74..=81=>0,
                 _ => screen,
             };
             if screen == 15 {
@@ -254,7 +255,7 @@ fn screens() {
                 use serde_json::json;
                 app.play=Default::default();
                 app.play.open=true;
-                app.play.plan_expanded=screen==60 && w==1748;
+                app.play.plan_expanded=screen==60 && matches!(w,1748|1586);
                 app.reference.data["characters"]=json!([{"id":"a","name":"Dabs-the-Rosin"}]);
                 app.reference.data["companions"]=json!([{"id":"c","name":"Sharp-as-Night","builds":[{"id":"b","name":"Ice Staff Tank"}]}]);
                 let mut p:session::Plan=serde_json::from_value(json!({
@@ -271,6 +272,15 @@ fn screens() {
                     app.reference.data["playSessions"]=json!({"history":[p]});
                     app.play.recap=Some(0);
                 }else{app.reference.data["playSessions"]=json!({"active":p})}
+            }
+            if screen>=79{
+                use serde_json::json;
+                app.play=Default::default();
+                app.play.open=true;
+                app.reference.data=demo_tasks();
+                app.reference.data["companions"]=demo_party()["companions"].clone();
+                app.reference.data["playSessions"]=json!({"history":[{"name":"A morning in Blackwood","zone":"Blackwood","companion":"comp_sharp","build":"b4","seconds":2240,"finished":"2026-12-30T13:00:00Z","steps":[{"kind":"Companion test","title":"Sharpfang","done":true},{"kind":"Custom","title":"Explore"}]}]});
+                if screen>79{app.play.draft=Some(Default::default());app.play.picking=screen==81}
             }
             if screen == 63 {
                 use serde_json::json;
@@ -321,7 +331,7 @@ fn screens() {
                 app.companions.featured=journal::val(&data["companions"][j]["id"]);
                 app.reference.data=data;
             }
-            if screen>=74{
+            if (74..=78).contains(&screen){
                 use serde_json::json;
                 app.play=Default::default();
                 app.store.native=true;
@@ -392,7 +402,7 @@ fn screens() {
                     // Keep the companion report comparison in the session/report preview bundle.
                     let preview=match screen {
                         63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
-                        74..=78=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
+                        79..=81=>format!("60-session-{screen}"),74..=78=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
                     };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
                         .unwrap()
@@ -1534,5 +1544,37 @@ fn compact_and_full_share_encounter_notes_and_plan(){
     assert_eq!(app.journal.planned,Some(1));
     assert!(app.pocket.full.is_none());
     assert_eq!(app.journal.draft["measurements"]["damageDuration"]["value"],session::time(duration));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn plan_picker_history_and_interrupted_encounter(){
+    use session::{Action::*,Control};
+    let (mut app,dir)=isolated("session-planner-recovery");
+    app.setup=None; app.page=0;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    for a in [Open(true),New(usize::MAX),Field("name","Run".into()),Picker(true),
+        Mark(("Custom".into(),"Delve".into(),String::new()),true),
+        Mark(("Player test".into(),"Trial".into(),String::new()),true),Insert,
+        Drag(1),Hover(0),DropStep(true),Save(true),Save(false),Encounter(Control::Start)]{
+        let _=app.session_update(a);
+    }
+    assert!(app.play.fight.is_some(),"{}",app.store.notice);
+    app.checkpoint_session();
+    app.play=Default::default();
+    for a in [Open(true),Recover(true)]{let _=app.session_update(a);}
+    let plan=session::read(&app.reference.data).unwrap().active.unwrap();
+    assert!(plan.steps[0].recorded.is_some());
+    for a in [Encounter(Control::Reset),Encounter(Control::Reset),Skip,Complete(1),Finish,Finish]{let _=app.session_update(a);}
+    let zip=dir.join("session.zip");
+    backup::export(&dir,&zip,app.reference.data.clone(),Some(&app.planner)).unwrap();
+    let book=session::read(&backup::prepare(&zip,false).unwrap().data).unwrap();
+    assert_eq!(book.history.len(),1);
+    assert_eq!(book.templates.len(),1);
+    assert!(book.history[0].steps[0].skipped && book.history[0].steps[1].done);
+    let _=app.session_update(Carry(0));
+    let next=app.play.draft.unwrap();
+    assert_eq!(next.steps.len(),1);
+    assert!(!next.steps[0].skipped && next.steps[0].recorded.is_none());
     std::fs::remove_dir_all(dir).unwrap();
 }

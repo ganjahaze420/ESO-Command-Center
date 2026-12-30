@@ -1032,6 +1032,18 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 .size(crate::typography::px(22))
                 .style(crate::appearance::paint(GOLD)),
         );
+        if let Ok(book)=crate::session::read(&self.reference.data){
+            let id=val(c,"id");
+            let mut links=Column::new().spacing(8);
+            let mut count=0;
+            for (i,p) in book.history.iter().enumerate().filter(|(_,p)|p.companion==id && !id.is_empty()){
+                let names=crate::session::party(&self.reference.data,p);
+                links=links.push(row![crate::typography::label(format!("{}   ·   {}   {}",p.finished.get(..10).unwrap_or(""),p.name,names[2])).width(Fill),
+                    card_action("View recap",Msg::Session(crate::session::Action::HistoryFor(id.to_owned(),i)))].align_y(Alignment::Center));
+                count+=1;
+            }
+            if count>0{body=body.push(card(column![widget_heading("Sessions together"),links].spacing(10)))}
+        }
         for t in history {
             let name = val(&t["companionBuildSnapshot"], "name");
             let build = if name.is_empty() {

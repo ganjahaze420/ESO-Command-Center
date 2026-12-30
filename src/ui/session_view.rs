@@ -37,15 +37,46 @@ fn pick(name:&'static str,k:&'static str,id:&str,rows:&[Value])->El<'static>{
         send(Field(k,choices[i].0.clone()))
     }).placeholder("Select").width(Fill).padding(9)].spacing(6).width(Fill).into()
 }
-fn banner(p:&Plan,data:&Value)->El<'static>{
-    static ART:std::sync::OnceLock<image::Handle>=std::sync::OnceLock::new();
-    let handle=ART.get_or_init(||{
-        let pixels=::image::load_from_memory(include_bytes!("../../assets/blackwood.webp")).expect("Blackwood artwork").into_rgba8();
-        image::Handle::from_rgba(pixels.width(),pixels.height(),pixels.into_raw())
-    });
+const ZONES:[&str;8]=["Blackwood","Shadowfen","Murkmire","Western Skyrim","Vvardenfell","Summerset","Northern Elsweyr","Apocrypha"];
+fn landscape(p:&Plan,app:&App)->image::Handle{
+    if !p.photo.is_empty(){
+        use std::hash::{Hash,Hasher};
+        let mut hash=std::collections::hash_map::DefaultHasher::new();
+        p.photo.hash(&mut hash);
+        let spec=serde_json::json!({"kind":"local","bannerJpeg":p.photo,"stamp":hash.finish().to_string()});
+        if let Some(h)=app.play.cache.images(&app.reference.data,&spec,0).sharp{return h}
+    }
+    let bytes:&'static [u8]=match p.zone.trim().to_lowercase().as_str(){
+        "shadowfen"=>include_bytes!("../../assets/zones/shadowfen.webp"),
+        "murkmire"=>include_bytes!("../../assets/zones/murkmire.webp"),
+        "western skyrim"=>include_bytes!("../../assets/zones/skyrim.webp"),
+        "vvardenfell"=>include_bytes!("../../assets/zones/vvardenfell.webp"),
+        "summerset"=>include_bytes!("../../assets/zones/summerset.webp"),
+        "northern elsweyr"=>include_bytes!("../../assets/zones/elsweyr.webp"),
+        "apocrypha"=>include_bytes!("../../assets/zones/apocrypha.webp"),
+        _=>include_bytes!("../../assets/zones/blackwood.webp"),
+    };
+    thread_local!{static LAST:std::cell::RefCell<Option<(usize,image::Handle)>>=const{std::cell::RefCell::new(None)};}
+    LAST.with(|slot|{
+        let mut cache=slot.borrow_mut();
+        let key=bytes.as_ptr() as usize;
+        if let Some((k,h))=&*cache{if *k==key{return h.clone()}}
+        let pixels=::image::load_from_memory(bytes).expect("Zone artwork").into_rgba8();
+        let h=image::Handle::from_rgba(pixels.width(),pixels.height(),pixels.into_raw());
+        *cache=Some((key,h.clone()));h
+    })
+}
+fn strip(p:&Plan,app:&App,title:String,sub:String)->El<'static>{
+    let art=image(landscape(p,app)).width(Fill).height(118).content_fit(iced::ContentFit::Cover);
+    let content=container(column![text(title).font(crate::typography::HEADING).size(px(29)).color(INK),text(sub).color(GOLD)].spacing(8))
+        .padding(18).center_y(Fill).style(|_|container::Style{background:Some(Color::from_rgba(0.02,0.04,0.02,0.78).into()),..Default::default()});
+    iced::widget::stack![art,content].width(Fill).height(118).into()
+}
+fn banner(p:&Plan,app:&App)->El<'static>{
+    let handle=landscape(p,app);
+    let data=&app.reference.data;
     let count=p.steps.iter().filter(|s|s.done).count();
-    let identity=[("characters",&p.character),("companions",&p.companion)].into_iter()
-        .filter_map(|(k,id)|arr(data,k).iter().find(|r|r["id"]==id.as_str()).map(|r|val(&r["name"])))
+    let identity=session::party(data,p).into_iter().take(2)
         .chain(std::iter::once(p.zone.clone())).filter(|x|!x.is_empty()).collect::<Vec<_>>().join("   ·   ");
     let content=column![
         text(p.name.clone()).size(px(32)).font(crate::typography::HEADING).color(INK),
@@ -65,26 +96,42 @@ fn pair(a:El<'static>,b:El<'static>,wide:bool)->El<'static>{
 }
 impl App {
     fn plan_editor(&self,p:&Plan)->El<'static>{
-        let mut buttons=row![action("Cancel",Cancel)].spacing(12);
-        if self.play.editing_template.is_none(){buttons=buttons.push(action("Save as template",Save(true)))}
-        buttons=buttons.push(primary("Save plan",Save(false)));
+        if self.play.picking {return self.picker_panel(p)}
+        let editing=self.play.editing_template.is_some();
+        let active=self.reference.data["playSessions"]["active"].is_object();
+        let mut buttons=row![].align_y(Alignment::Center).spacing(12);
+        if !editing{buttons=buttons.push(action("Save as template",Save(true)))}
+        buttons=buttons.push(horizontal_space()).push(action("Cancel",Cancel))
+            .push(primary(if editing{"Save template"}else if active{"Save plan"}else{"Start session"},Save(false)));
         let data=&self.reference.data;
         let c=arr(data,"companions").iter().find(|c|c["id"]==p.companion).unwrap_or(&Value::Null);
         let builds=arr(data,"playerBuilds").iter().filter(|v|p.character.is_empty()||v["characterId"]==p.character).cloned().collect::<Vec<_>>();
-        let mut body=column![buttons.wrap(),card(column![
-            label("Session name"),field("Name this session","name",&p.name),
-            row![pick("Character","character",&p.character,arr(data,"characters")),pick("Player build","player",&p.player,&builds)].spacing(12),
-            row![pick("Companion","companion",&p.companion,arr(data,"companions")),pick("Companion build","build",&p.build,arr(c,"builds"))].spacing(12),
-            label("Zone"),field("Zone","zone",&p.zone)
-        ].spacing(10))].spacing(16);
-        let mut list=column![widget_heading("Session plan")].spacing(10);
+        let mut art=row![action("Choose screenshot",Photo(false))].spacing(8);
+        if !p.photo.is_empty(){art=art.push(action("Use zone artwork",Photo(true)))}
+        let mut body=column![buttons,strip(p,self,if p.name.is_empty(){"Plan your session".into()}else{p.name.clone()},format!("{} activities   ·   {}",p.steps.len(),if p.zone.is_empty(){"Choose any zone or leave it open"}else{&p.zone})),
+            card(column![
+                row![column![label("Session name"),field("Name this session","name",&p.name)].width(Fill).spacing(6),
+                    column![label("Zone"),row![field("Optional","zone",&p.zone),
+                    crate::keys::picker(ZONES.to_vec(),None::<&str>,|v:&'static str|send(Field("zone",v.into()))).placeholder("Scenes").padding(9)].spacing(6)].width(Fill).spacing(6)].spacing(14),
+                row![pick("Character","character",&p.character,arr(data,"characters")),pick("Player build","player",&p.player,&builds)].spacing(14),
+                row![pick("Companion","companion",&p.companion,arr(data,"companions")),pick("Companion build","build",&p.build,arr(c,"builds"))].spacing(14),
+                art.wrap()
+            ].spacing(12))].spacing(14);
+        let mut list=column![row![widget_heading("Activities"),horizontal_space(),primary("+ Add activity",Picker(true))].align_y(Alignment::Center)].spacing(10);
+        if p.steps.is_empty(){
+            list=list.push(text("Choose activities from your lists or start with a test. You can reorder them before you start.").style(appearance::paint(MUTED)))
+                .push(row![action("Companion test",Add("Companion test".into(),String::new(),String::new())),action("Player test",Add("Player test".into(),String::new(),String::new())),action("Custom activity",Add("Custom".into(),String::new(),String::new()))].spacing(10).wrap());
+            return body.push(card(list)).into()
+        }
+        list=list.push(text("Drag the numbered grip to reorder. Select a title to edit.").size(14).style(appearance::paint(MUTED)));
         for (i,a) in p.steps.iter().enumerate(){
-            let current=p.selected==i;
-            let mut line=row![crate::keys::button(text(if a.title.is_empty(){a.kind.clone()}else{a.title.clone()}))
+            let current=self.play.over.unwrap_or(p.selected)==i;
+            let mut line=row![iced::widget::mouse_area(container(text(format!("≡  {}",i+1)).style(appearance::paint(GOLD))).padding(6)).interaction(iced::mouse::Interaction::Grab).on_press(send(Drag(i))),crate::keys::button(text(if a.title.is_empty(){a.kind.clone()}else{a.title.clone()}))
                 .width(Fill).padding(8).style(move|theme,status|selection(theme,status,current)).on_press(send(Select(i)))].align_y(Alignment::Center).spacing(6);
             if i>0 {line=line.push(action("Up",Move(i,i-1)))}
             if i+1<p.steps.len(){line=line.push(action("Down",Move(i,i+1)))}
-            list=list.push(line.push(action("Remove",Remove(i))));
+            list=list.push(iced::widget::mouse_area(line).on_enter(send(Hover(i))));
+            if !a.key.is_empty() && session::source(self,a).is_none(){list=list.push(text("Source unavailable. Remove this row and choose its replacement.").style(appearance::paint(GOLD)))}
         }
         let mut detail=column![widget_heading("Activity details")].spacing(10);
         if let Some(a)=p.steps.get(p.selected){
@@ -92,13 +139,21 @@ impl App {
             if a.key.is_empty() && a.report.is_empty(){detail=detail.push(field("Activity or encounter","title",&a.title))}
             else {detail=detail.push(text(a.title.clone()))}
             detail=detail.push(label("Instructions")).push(field("Things to remember","instructions",&a.instructions));
+            if a.recorded.is_none() && a.report.is_empty(){detail=detail.push(action("Remove activity",Remove(p.selected)))}
         }else{detail=detail.push(text("Add an activity below to get started."))}
-        body=body.push(pair(card(list),card(detail),self.window_width>=1150.));
-        let mut add=row![].spacing(10);
-        for k in ["Custom","Companion test","Player test"] {
-            add=add.push(action(k,Add(k.into(),String::new(),String::new())))
+        body.push(pair(card(list),card(detail),self.window_width>=1150.)).into()
+    }
+    fn picker_panel(&self,p:&Plan)->El<'static>{
+        let data=&self.reference.data;
+        let st=&self.play;
+        let mut sources=column![row![widget_heading("Add activities"),horizontal_space(),action("Cancel",Picker(false)),primary("Add selected",Insert)].spacing(12).align_y(Alignment::Center),
+            text(format!("{} selected   ·   Added in selection order",st.chosen.len())).style(appearance::paint(SAGE)),
+            field("Search tasks, goals, achievements and companions","search",&st.query)].spacing(12);
+        if st.chosen.is_empty(){
+            let mut add=row![label("Create")].align_y(Alignment::Center).spacing(10);
+            for k in ["Custom","Companion test","Player test"]{add=add.push(action(k,Add(k.into(),String::new(),String::new())))}
+            sources=sources.push(add.wrap());
         }
-        let mut sources=column![widget_heading("Add activity"),add.wrap(),field("Search tasks and companion dailies","search",&self.play.query)].spacing(10);
         let mut all=Vec::new();
         for t in &self.planner.tasks {all.push(("Checklist".to_owned(),"Checklist",t.title.clone(),t.title.clone()))}
         for t in arr(data,"items"){
@@ -111,14 +166,28 @@ impl App {
                 for a in &slot.activities {all.push((routines::ROSTER[i].1.to_owned(),"Companion daily",a.title.clone(),i.to_string()))}
             }
         }
-        let q=self.play.query.to_lowercase();
-        for (group,k,title,key) in all{
-            let name=format!("{group}   ·   {title}");
-            if name.to_lowercase().contains(&q) && !p.steps.iter().any(|a|a.kind==k && a.key==key && a.title==title){
-                sources=sources.push(row![text(name).width(Fill),action("Add",Add(k.into(),title,key))].align_y(Alignment::Center))
-            }
+        for t in arr(data,"achievements"){
+            if !s(t,"id").is_empty(){all.push(("Achievements".into(),"Achievement",val(&t["title"]),val(&t["id"])))}
         }
-        body.push(card(sources)).into()
+        for item in &mut all{
+            item.0=match item.0.as_str(){"daily"=>"Dailies","weekly"=>"Weeklies","goal"=>"Long-term goals",x=>x}.to_owned();
+        }
+        all.sort_by(|a,b|a.0.cmp(&b.0));
+        let mut groups=vec!["All sources".to_owned()];
+        for (g,..) in &all{if !groups.contains(g){groups.push(g.clone())}}
+        let selected=if st.group.is_empty(){groups[0].clone()}else{st.group.clone()};
+        sources=sources.push(crate::keys::picker(groups,Some(selected),|x|send(Group(x))).padding(9));
+        let q=st.query.to_lowercase();
+        let mut last=String::new();
+        for (group,k,title,key) in all{
+            if !st.group.is_empty() && st.group!="All sources" && st.group!=group{continue}
+            if !format!("{group} {title}").to_lowercase().contains(&q)||p.steps.iter().any(|a|a.kind==k && a.key==key && (k!="Companion daily"||a.title==title)){continue}
+            if last!=group{sources=sources.push(iced::widget::horizontal_rule(1)).push(text(group.clone()).style(appearance::paint(GOLD)));last=group}
+            let item=(k.to_owned(),title.clone(),key);
+            sources=sources.push(crate::keys::checkbox(title,st.chosen.contains(&item)).on_toggle(move|v|send(Mark(item.clone(),v))));
+        }
+        if last.is_empty(){sources=sources.push(text("No matching activities left to add."))}
+        card(sources)
     }
     pub(super) fn session_view(&self)->El<'static>{
 
@@ -141,14 +210,21 @@ impl App {
                 tools=tools.push(action("Back to sessions",Open(true))).push(text(p.finished.clone()));
                 if let Some(i)=self.play.recap { tools=tools.push(delete_button("Delete session",AskDelete(i))); }
             }else{
-                tools=tools.push(action("Edit plan",Edit));
+                tools=tools.push(action(if self.play.focus{"Show sidebar"}else{"Focus view"},Focus));
                 tools=tools.push(if self.play.clock.running(){action("Pause session",Timing(Control::Pause))}else{action(if p.seconds==0 {"Start clock"}else{"Resume clock"},Timing(Control::Start))});
                 if self.play.confirm {tools=tools.push(action("Cancel",Cancel)).push(primary("Confirm finish",Finish))}
                 else {tools=tools.push(action("Finish session",Finish))}
             }
-            let seconds=p.seconds+if recap{0}else{self.play.clock.seconds()};
+            let seconds=p.seconds+if recap || !self.play.clock.running(){p.elapsed}else{self.play.clock.seconds()};
             tools=tools.push(text(format!("Session time   {}",session::time(seconds))).style(appearance::paint(SAGE)));
-            body=body.push(tools.wrap()).push(banner(&p,&self.reference.data));
+            body=body.push(tools.wrap()).push(banner(&p,self));
+            if !recap && self.play.fight.is_none(){
+                if let Some(t)=p.checkpoint{
+                    return body.push(card(column![widget_heading("Interrupted encounter"),
+                        text(format!("Last recorded time   {}   ·   Offline time excluded",session::time(t))),
+                        row![action("Discard time",Recover(false)),primary("Use recorded time",Recover(true))].spacing(14)].spacing(12))).into()
+                }
+            }
             let expanded=recap || self.play.plan_expanded;
             let mut heading=row![widget_heading("Session plan")].align_y(Alignment::Center);
             if !recap {heading=heading.push(horizontal_space()).push(action("Minimize",ShowPlan(false)))}
@@ -158,20 +234,20 @@ impl App {
                 let mut line=row![].align_y(Alignment::Center).spacing(10);
                 if recap || !a.report.is_empty(){line=line.push(text(if a.done {"Done"}else if a.skipped {"Skipped"}else{"Open"}).style(appearance::paint(SAGE)))}
                 else {line=line.push(crate::keys::checkbox("",a.done).on_toggle(move |_|send(Complete(i))))}
-                let mut subtitle=if a.skipped{format!("Skipped   ·   {}",a.kind)}else{a.kind.clone()};
+                let mut subtitle=if a.skipped{format!("↪  Skipped   ·   {}",a.kind)}else{a.kind.clone()};
                 if a.kind=="Companion test"{
                     if let Some(build)=self.reference.rows("companions").iter().find(|c|c["id"]==p.companion)
                         .and_then(|c|arr(c,"builds").iter().find(|b|b["id"]==p.build)){
                         subtitle.push_str(&format!("   ·   {}",val(&build["name"])))
                     }
                 }
-                let title=column![text(a.title.clone()).size(px(18)).style(appearance::paint(if a.done {MUTED}else{INK})),text(subtitle).size(px(14)).style(appearance::paint(MUTED))].spacing(4);
+                let title=column![text(a.title.clone()).size(px(18)).style(appearance::paint(if a.done {MUTED}else{INK})),text(subtitle).size(px(14)).style(appearance::paint(if a.skipped{GOLD}else{MUTED}))].spacing(4);
                 if recap {line=line.push(title.width(Fill))}
                 else {line=line.push(crate::keys::button(title).width(Fill).padding(9).on_press(send(Select(i))).style(move|theme,status|selection(theme,status,selected==i)))}
                 if !recap && !a.report.is_empty(){line=line.push(action("View report",Report(i)))}
                 list=list.push(line);
             }
-            if !recap {list=list.push(action("+ Add from checklist",Edit))}
+            if !recap {list=list.push(action("+ Add from checklist",Picker(true)))}
             let mut next_header=row![widget_heading(if recap {"Session recap"}else{"Up next"})].align_y(Alignment::Center);
             if !expanded {
                 let remaining=p.steps.iter().filter(|a|!a.done && !a.skipped).count();
@@ -182,7 +258,20 @@ impl App {
             if recap {
                 let skipped=p.steps.iter().filter(|s|s.skipped && !s.done).count();
                 let open=p.steps.iter().filter(|s|!s.done && !s.skipped).count();
-                detail=detail.push(text(format!("{skipped} skipped   ·   {open} unfinished")));
+                let completed=p.steps.iter().filter(|a|a.done).count();
+                detail=detail.push(text(format!("{completed} completed   ·   {skipped} skipped   ·   {open} unfinished")));
+                let tests=p.steps.iter().filter(|a|!a.report.is_empty()).count();
+                let earned=p.steps.iter().filter(|a|a.kind=="Achievement" && a.done).count();
+                if tests+earned>0{detail=detail.push(text(format!("{tests} reports   ·   {earned} achievements")).style(appearance::paint(GOLD)))}
+                if let Some([inc,out])=p.result.filter(|n|*n!=[0,0]){
+                    detail=detail.push(label("Ledger change during session"));
+                    for (name,v) in [("Income",inc),("Expenses",out),("Net profit",inc-out)]{
+                        detail=detail.push(row![text(name).width(Fill),text(crate::economy::gold(v as i128)).style(appearance::paint(SAGE))])
+                    }
+                }
+                if open+skipped>0{
+                    if let Some(i)=self.play.recap{detail=detail.push(action("Carry unfinished activities forward",Carry(i)))}
+                }
                 for (i,a) in p.steps.iter().enumerate().filter(|(_,a)|!a.report.is_empty()){
                     let tests=arr(&self.reference.data,journal::key(a.kind=="Companion test"));
                     if let Some(t)=tests.iter().find(|t|t["id"]==a.report){
@@ -198,7 +287,7 @@ impl App {
                     }
                 }
             }else if let Some(a)=p.steps.get(p.selected).filter(|a|!a.done && !a.skipped){
-                detail=detail.push(editor_heading(if a.kind=="Companion test"{15}else{8},a.title.clone(),GOLD)).push(text(a.instructions.clone()))
+                detail=detail.push(editor_heading(match a.kind.as_str(){"Companion test"=>15,"Player test"=>8,"Achievement"=>10,"Checklist"=>1,"Companion daily"=>14,_=>2},a.title.clone(),GOLD)).push(text(a.instructions.clone()))
                     ;
                 if a.kind.ends_with(" test"){
                     if let Some(clock)=&self.play.fight{
@@ -212,31 +301,92 @@ impl App {
                     }else{
                         detail=detail.push(row![primary("Start test",Test),action("Start timer",Encounter(Control::Start))].spacing(10).wrap());
                     }
-                }else{detail=detail.push(primary("Mark complete",Complete(p.selected)))}
+                }else{
+                    if a.kind=="Achievement"{
+                        if let Some((i,t))=arr(&self.reference.data,"achievements").iter().enumerate().find(|(_,v)|v["id"]==a.key){
+                            detail=detail.push(row![text(format!("{} / {}",crate::achievements::current(t),crate::achievements::target(t))).width(Fill),
+                                card_action("+1 progress",Msg::Achievement(crate::achievements::Action::Adjust(i,1)))].align_y(Alignment::Center))
+                        }
+                    }
+                    if a.kind=="Task" && arr(&self.reference.data,"items").iter().any(|t|t["id"]==a.key && t["target"].as_i64().unwrap_or_default()>1){
+                        detail=detail.push(card_action("+1 progress",Msg::Tracker(tasks::Action::Adjust(a.key.clone(),1))))
+                    }
+                    detail=detail.push(primary("Mark complete",Complete(p.selected)))
+                }
                 if self.play.fight.is_none() && a.recorded.is_none(){detail=detail.push(action("Skip for now",Skip))}
             }else {detail=detail.push(text("Select another activity or finish your session."))}
             body=body.push(if expanded {pair(card(list),card(detail),self.window_width>=1160.)}else{card(detail)});
             let notes:El<'static>=if recap{text(p.notes).into()}else{field("Jot down a thought…","notes",&p.notes)};
-            body=body.push(card(column![widget_heading("Session notes"),notes].spacing(10)));
+            body=body.push(card(column![editor_heading(12,"Session notes",GOLD),notes].spacing(10)));
         }else{
-            let mut tiles=column![row![widget_heading("Session templates"),horizontal_space(),primary("Blank plan",New(usize::MAX))]].spacing(12);
-            for (i,p) in session::starters().into_iter().chain(book.templates.iter().cloned()).enumerate(){
-                let mut line=row![text(p.name).size(px(19)).width(Fill),text(format!("{} activities",p.steps.len())),action("Use template",New(i))].spacing(12).align_y(Alignment::Center);
-                if i>=4{line=line.push(action("Edit",Template(i-4)))}
-                tiles=tiles.push(line.wrap())
-            }
-            body=body.push(card(tiles));
-        }
-        if !recap && !book.history.is_empty(){
-            let mut history=column![widget_heading("Session history"),field("Search sessions and activities","search",&self.play.query)].spacing(12);
-            for (i,p) in book.history.iter().enumerate(){
-                let q=self.play.query.to_lowercase();
-                if format!("{} {} {}",p.name,p.zone,p.finished).to_lowercase().contains(&q)||p.steps.iter().any(|a|a.title.to_lowercase().contains(&q)){
-                    history=history.push(row![text(format!("{}   ·   {}",p.finished.get(..10).unwrap_or(""),p.name)).width(Fill),action("View recap",Recap(i)),delete_button("Delete session",AskDelete(i))].spacing(12).align_y(Alignment::Center).wrap());
+            let intro=Plan::default();
+            body=body.push(strip(&intro,self,"Where to next?".into(),"Start a blank plan or choose a routine below.".into()));
+            body=body.push(row![editor_heading(2,"Session templates",GOLD),horizontal_space(),primary("+ Blank plan",New(usize::MAX))].align_y(Alignment::Center));
+            let cols=if self.window_width>=1660. && px(16)<=18.{4}else if self.window_width>=1030.{2}else{1};
+            let templates=session::starters().into_iter().chain(book.templates.iter().cloned()).enumerate().collect::<Vec<_>>();
+            for group in templates.chunks(cols){
+                let mut line=iced::widget::Row::new().spacing(14);
+                for (i,p) in group{
+                    let (page,sub)=match *i{
+                        0=>(15,"Time encounters and compare builds."),
+                        1=>(2,"Work through recurring tasks together."),
+                        2=>(4,"Discover a zone at your own pace."),
+                        3=>(11,"Track a route from gathering to sales."),
+                        _=>(12,"Your saved routine")
+                    };
+                    let mut controls=row![action("Use template",New(*i))].spacing(8);
+                    if *i>=4{controls=controls.push(action("Edit",Template(*i-4)))}
+                    let tile=column![row![image(navigation::icon(page,GOLD)).width(32).height(32),horizontal_space(),
+                        text(format!("{} activities",p.steps.len())).style(appearance::paint(SAGE))].align_y(Alignment::Center),
+                        text(p.name.clone()).font(crate::typography::HEADING).size(px(23)),
+                        text(sub).size(px(15)).style(appearance::paint(MUTED)),controls.wrap()].spacing(12);
+                    line=line.push(container(card(tile)).width(Fill));
                 }
+                for _ in group.len()..cols{line=line.push(horizontal_space())}
+                body=body.push(line)
             }
-            body=body.push(card(history));
+        }
+        if !recap && !book.history.is_empty() && !self.play.focus{
+            body=body.push(self.history_panel(&book));
         }
         body.into()
+    }
+    fn history_panel(&self,book:&session::Book)->El<'static>{
+        let d=&self.reference.data;
+        let index=book.history.iter().map(|p|{
+            let [character,companion,build,player]=session::party(d,p);
+            let date=p.finished.get(..10).unwrap_or("").to_owned();
+            let kinds=p.steps.iter().map(|a|a.kind.clone()).collect::<Vec<_>>();
+            [vec![date],vec![character],vec![companion],vec![p.zone.clone()],vec![build,player],kinds]
+        }).collect::<Vec<_>>();
+        let mut filters=iced::widget::Row::new().spacing(8);
+        for (i,name) in ["Any date","Character","Companion","Zone","Build","Activity"].into_iter().enumerate(){
+            let values=index.iter().flat_map(|r|r[i].iter()).filter(|x|!x.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>();
+            if values.is_empty(){continue}
+            let choices=std::iter::once(name.to_owned()).chain(values).collect::<Vec<_>>();
+            let f=&self.play.filters[i];
+            let selected=if f.is_empty(){name.into()}else{f.clone()};
+            filters=filters.push(crate::keys::picker(choices,Some(selected),move|v:String|send(Filter(i,if v==name{String::new()}else{v}))).padding(8).width(165));
+        }
+        let mut panel=column![row![editor_heading(12,"Session history",GOLD),horizontal_space(),action("Clear filters",Clear)].align_y(Alignment::Center),
+            field("Search sessions, companions, builds, notes or activities","search",&self.play.query),filters.wrap()].spacing(12);
+        let mut shown=0;
+        let q=self.play.query.trim().to_lowercase();
+        for (i,p) in book.history.iter().enumerate(){
+            let tags=&index[i];
+            if self.play.filters.iter().enumerate().any(|(n,v)|!v.is_empty()&&!tags[n].contains(v)){continue}
+            if !format!("{} {} {}",p.name,p.notes,tags.concat().join(" ")).to_lowercase().contains(&q) &&
+                !p.steps.iter().any(|a|a.title.to_lowercase().contains(&q)){continue}
+            let completed=p.steps.iter().filter(|a|a.done).count();
+            let meta=tags[..5].concat().into_iter().filter(|v|!v.is_empty()).collect::<Vec<_>>().join("   ·   ");
+            let title=column![text(p.name.clone()).font(crate::typography::HEADING).size(px(22)),
+                text(meta).size(px(14)).style(appearance::paint(MUTED)),
+                text(format!("{completed} of {} complete   ·   {}",p.steps.len(),if p.seconds==0{"Untimed".into()}else{session::time(p.seconds)})).style(appearance::paint(SAGE))].spacing(6).width(Fill);
+            let mut line=row![image(navigation::icon(12,GOLD)).width(36).height(36),title,action("View recap",Recap(i))].align_y(Alignment::Center).spacing(14);
+            if self.window_width>=1120.{line=line.push(action("Delete…",AskDelete(i)))}
+            panel=panel.push(iced::widget::horizontal_rule(1)).push(line);shown+=1;
+        }
+        if shown==0{panel=panel.push(text("No sessions match. Clear filters to see all sessions."))}
+        card(panel)
     }
 }

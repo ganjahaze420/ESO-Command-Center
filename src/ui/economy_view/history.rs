@@ -18,7 +18,7 @@ pub(super) fn view(d:&Value,st:&crate::economy::State)->El<'static>{
         let i=names.iter().position(|name|name==&x).unwrap_or_default();
         E(Month(dates[i]))
     }).padding(9).width(190);
-    let mut nav=row![title("Economy history"),horizontal_space(),link("Back to ledger",History(false))].align_y(Alignment::Center);
+    let mut nav=row![title("Economy history"),horizontal_space(),card_action("Back to ledger",E(History(false)))].align_y(Alignment::Center);
     nav=nav.spacing(10);
     let mut months=row![picker].spacing(10).align_y(Alignment::Center);
     if let Some(prev)=start.checked_sub_months(Months::new(1)){months=months.push(link("Previous",Month(prev)))}

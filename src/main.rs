@@ -125,6 +125,12 @@ fn main() -> iced::Result {
                         ))),
                         _ => None,
                     })
+                } else if app.play.dragging.is_some(){
+                    iced::event::listen_with(|ev,_,_|match ev{
+                        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left))=>Some(Msg::Session(session::Action::DropStep(true))),
+                        iced::Event::Mouse(iced::mouse::Event::CursorLeft)|iced::Event::Window(window::Event::Unfocused)|
+                        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed{key:iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),..})=>Some(Msg::Session(session::Action::DropStep(false))),_=>None
+                    })
                 } else if app.comp_drag.is_some() {
                     iced::event::listen_with(|event, status, _| match event {
                         iced::Event::Mouse(iced::mouse::Event::ButtonReleased(
@@ -682,6 +688,7 @@ impl App {
                 ))
             }
             Msg::Close(id) => {
+                self.checkpoint_session();
                 if self.save_notes() {
                     if self.reference.data["settings"]["confirmExit"] == true {
                         self.exit_prompt=Some(id);
@@ -862,6 +869,7 @@ impl App {
             return self.routine_update(a);
         }
         if let Msg::Tick = m {
+            self.checkpoint_session();
             self.check_due();
             if self.setup.is_none() && !self.confirm_restore && self.removal.is_none() {
                 self.monitor(false)
@@ -979,7 +987,7 @@ impl App {
         match m {
             Msg::Page(i) => {
                 self.scenery.drag=None;
-                self.scenery.editor=None;
+                self.scenery.editor=None;self.play.dragging=None;self.play.focus=false;
                 self.scenery.reset=false;
                 self.versions=None;
                 self.managing_tasks=false;
