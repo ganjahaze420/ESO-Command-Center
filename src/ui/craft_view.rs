@@ -770,3 +770,19 @@ fn enchant(st: &State) -> El<'static> {
     }
     b.into()
 }
+
+impl App {
+    pub(super) fn pocket_research(&self)->Option<El<'static>>{
+        let data=&self.reference.data;
+        let mut entries=entries(data,Utc::now(),&self.tasks.who).into_iter()
+            .filter_map(|(_,v,t)|t.filter(|x|x.stage==0 || x.stage==2).map(|t|(v,t))).collect::<Vec<_>>();
+        if entries.is_empty(){return None}
+        entries.sort_by_key(|(_,t)|(t.stage!=2,t.remaining));
+        let ready=entries.iter().filter(|(_,t)|t.stage==2).count();
+        let mut col=column![crate::typography::label(format!("Research   ·   {ready} complete")).style(appearance::paint(GOLD))].spacing(6);
+        for (v,t) in entries.iter().take(2){
+            col=col.push(crate::typography::label(format!("{}   ·   {}",line(v),show_time(t))).size(14));
+        }
+        Some(card(col))
+    }
+}

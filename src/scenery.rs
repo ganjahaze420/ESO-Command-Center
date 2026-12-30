@@ -56,7 +56,8 @@ impl Cache{
         let c=rows(d,"companions").iter().find(|c|c["id"]==src);
         let tag=if local {val(spec,"stamp")}else{src};
         let weapon=c.map(crate::companions::current_weapon).unwrap_or_default();
-        let key=format!("{tag}:{weapon}:{crop:?}:{blur}");
+        let banner=c.map(|v|val(v,"bannerMode")).unwrap_or_default();
+        let key=format!("{}:{tag}:{banner}:{weapon}:{crop:?}:{blur}",val(spec,"kind"));
         let mut entry=self.0.borrow_mut();
         if let Some((id,pic))=entry.as_ref(){if *id==key{return pic.clone()}}
         let decoded=match val(spec,"kind"){
@@ -152,7 +153,7 @@ impl App {
         let snap=|x:f32|if cfg["snap"]!=false{(x/12.).round()*12.}else{x};
         let mut b=g.origin;
         let delta=p-drag.start;
-        if g.resize{b.w=snap(b.w+delta.x);b.h=snap(b.h+delta.y)}
+        if g.resize{b.w=snap(b.w+delta.x).min(g.width-b.x);b.h=snap(b.h+delta.y).min(g.height-b.y)}
         else{b.x=snap(b.x+delta.x);b.y=snap(b.y+delta.y)}
         b=b.fit(g.width,g.height);
         if cfg["overlap"]==true || !g.others.iter().any(|o|b.hits(*o)){drag.preview=b}
@@ -164,7 +165,8 @@ impl App {
         let mut next=self.reference.data.clone();
         let layout=&mut next["settings"]["freeBoards"][&g.page];
         let old=layout.clone();
-        layout["positions"][&g.key]=drag.preview.saved(g.width,g.height);
+        let stored_height=(self.window_height-270.).max(540.);
+        layout["positions"][&g.key]=drag.preview.saved(g.width,stored_height);
         match self.store.write_workspace(&mut self.reference,next,false){
             Ok(())=>self.scenery.undo=Some((g.page,old)),
             Err(e)=>self.store.notice=e,

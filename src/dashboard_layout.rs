@@ -43,9 +43,9 @@ pub struct Glass {
     pub width:f32,pub height:f32,pub rail:bool,
 }
 impl Glass {
-    fn paint(&self,renderer:&mut iced::Renderer,bounds:Rectangle,viewport:&Rectangle,hover:bool,theme:&iced::Theme){
+    fn backdrop(&self,renderer:&mut iced::Renderer,bounds:Rectangle,viewport:&Rectangle){
         use iced::advanced::{Renderer as _,image::{Image,Renderer as _}};
-        use iced::{Color,Border};
+
         let Some(clip)=bounds.intersection(viewport) else{return};
         if let Some(handle)=&self.blur {
             let dimensions=renderer.measure_image(handle);
@@ -56,6 +56,9 @@ impl Glass {
                 y:viewport.y+(self.height-h)*0.5,width:w,height:h};
             renderer.with_layer(clip,|r|r.draw_image(Image::new(handle.clone()),rect));
         }
+    }
+    fn paint(&self,renderer:&mut iced::Renderer,bounds:Rectangle,hover:bool,theme:&iced::Theme){
+        use iced::{Color,Border,advanced::Renderer as _};
         let bright=crate::appearance::palette(theme).light();
         let mut color=if bright{Color::from_rgb8(243,240,222)}else{Color::from_rgb8(14,32,25)};
         color.a=1.-(1.-self.opacity)*(1.-self.dim);
@@ -270,7 +273,18 @@ impl<'a, Message> Widget<Message, iced::Theme, iced::Renderer> for Masonry<'a, M
         viewport: &Rectangle,
     ) {
         if let Some(glass)=&self.glass{
-            glass.paint(renderer,layout.bounds(),viewport,cursor.is_over(layout.bounds()),theme);
+            use iced::advanced::Renderer as _;
+            // A popped clip returns to an earlier drawing layer. Start a fresh
+            // foreground layer or the clipped blur covers text and controls.
+            let bounds=layout.bounds();
+            glass.backdrop(renderer,bounds,viewport);
+            renderer.with_layer(*viewport,|r|{
+                glass.paint(r,bounds,cursor.is_over(bounds),theme);
+                if let Some(child)=layout.children().next(){
+                    self.children[0].as_widget().draw(&tree.children[0],r,theme,style,child,cursor,viewport);
+                }
+            });
+            return;
         }
         if matches!(self.free,Some((_,_,true))){
             use iced::advanced::Renderer as _;

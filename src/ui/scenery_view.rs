@@ -171,7 +171,7 @@ impl App {
         let prefs=&d["settings"];
         let key=scenery::layout_key(d,&self.tasks.who,st.maximized);
         let page=&prefs["freeBoards"][&key];
-        let w=(if self.window_width<940.{680.}else{self.window_width-SIDEBAR}-if self.compact(){32.}else{64.}-12.).max(304.);
+        let w=((if self.window_width<940.{680.}else{self.window_width-SIDEBAR})-(if self.compact(){32.}else{64.})-12.).max(304.);
         let h=(self.window_height-270.).max(540.);
         let mut used:Vec<BoxPos>=vec![];
         let mut cards=vec![];

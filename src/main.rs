@@ -13,6 +13,7 @@ mod cycles;
 mod dashboard;
 mod dashboard_layout;
 mod scenery;
+mod pocket;
 mod data;
 mod economy;
 mod journal;
@@ -166,7 +167,7 @@ fn main() -> iced::Result {
         })
         .window(window::Settings {
             size, position,
-            min_size: Some(Size::new(900., 660.)),
+            min_size: Some(Size::new(360., 164.)),
             exit_on_close_request: false,
             icon,
             ..Default::default()
@@ -212,6 +213,7 @@ struct App {
     dashboard_drop_target: Option<String>,
     dashboard_resize: Option<dashboard::Resize>,
     scenery: scenery::State,
+    pocket:pocket::State,
     dashboard_cursor_x: f32,
     companions: companions::State,
     setup: Option<setup::Setup>,
@@ -279,6 +281,7 @@ enum Msg {
     DashboardResizeStart(String),
     DashboardResizeCancel,
     Scene(scenery::Action),
+    Pocket(pocket::Action),
     DashboardPointerMoved(iced::Point),
     DashboardPointerReleased(bool),
     Companion(companions::Action),
@@ -396,6 +399,7 @@ impl App {
             dashboard_drop_target: None,
             dashboard_resize: None,
             scenery: Default::default(),
+            pocket:Default::default(),
             dashboard_cursor_x: 0.0,
             companions: companions::State::default(),
             setup: store.needs_setup().then(setup::Setup::initial),
@@ -436,6 +440,10 @@ impl App {
         // Also accept size events while the workspace is locked or restoring.
         if let Msg::Viewport(size)=m {
             if size.width > 0. && size.height > 0. {
+                if self.pocket.full.is_none() && (size.width<900. || size.height<660.) {
+                    let normal=Size::new(size.width.max(900.),size.height.max(660.));
+                    return window::get_latest().and_then(move|id|window::resize(id,normal));
+                }
                 self.scenery.drag=None;
                 self.window_width=size.width;
                 self.window_height=size.height;
@@ -519,8 +527,13 @@ impl App {
             self.routines.warning="Save or cancel your routine edits before leaving.".into();
             return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
         }
+        if self.pocket.full.is_some() && matches!(m,Msg::Find(_)|Msg::Page(_)|Msg::Close(_)|Msg::RestoreWindow(_)){
+            let restore=self.pocket_update(pocket::Action::Full);
+            return restore.chain(Task::done(m))
+        }
         self.track(&m);
         match m {
+            Msg::Pocket(a)=>return self.pocket_update(a),
             Msg::Scene(action)=>return self.scene_update(action),
             Msg::Version(action)=>return self.version_update(action),
             Msg::PinnedView(i, b) => {

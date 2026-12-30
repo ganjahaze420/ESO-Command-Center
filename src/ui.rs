@@ -17,6 +17,7 @@ mod task_view;
 mod session_view;
 mod productivity;
 mod scenery_view;
+mod pocket_view;
 use super::*;
 use iced::{
     widget::{
@@ -355,6 +356,7 @@ impl App {
         if self.privacy.active() {
             return self.privacy_view();
         }
+        if self.pocket.full.is_some(){return crate::keys::screen(self.pocket_view(),false)}
         if self.finder.open {return crate::keys::screen(self.find_view(),true)}
         let base = crate::keys::screen(self.base_view(),false);
         if let Some(at) = self.achievements.celebration {
@@ -461,6 +463,10 @@ impl App {
             header=header.push(horizontal_space()).push(card_action(
                 if self.dashboard_customizing {"Done customizing"} else {"Customize"},
                 Msg::Tracker(tasks::Action::DashboardCustomize)));
+        }
+        if self.page==0 && self.store.native && !self.dashboard_customizing && self.scenery.editor.is_none() &&
+            self.play.draft.is_none() && self.play.recap.is_none() && !self.play.confirm && self.play.deleting.is_none(){
+            header=header.push(iced::widget::Space::with_width(8)).push(card_action("Compact",Msg::Pocket(pocket::Action::Open)));
         }
         if self.page==17 && self.store.native && !self.section_hidden(6) {
             header=header.push(horizontal_space()).push(adventurer::companion_picker(&self.reference.data,&self.companions.featured));
@@ -734,7 +740,14 @@ impl App {
             if !free{toolbar=toolbar.push(card_action("Freeform",Msg::Scene(scenery::Action::Free(true))))}
             if self.dashboard_customizing{toolbar=toolbar.push(card_action("Appearance",Msg::Scene(scenery::Action::Settings)))}
         }
-        body=body.push(toolbar.wrap());
+        let toolbar=toolbar.wrap();
+        if pic.sharp.is_some(){
+            body=body.push(container(toolbar).padding(8).width(Fill).style(|theme|{
+                let mut base=appearance::palette(theme).panel;
+                base.a=0.82;
+                container::Style{background:Some(base.into()),border:Border{radius:10.into(),..Default::default()},..Default::default()}
+            }));
+        }else{body=body.push(toolbar);}
         if self.store.native && self.dashboard_customizing && aligned {
             body=body.push(crate::typography::label("Aligned rows group key widgets automatically. Switch to Custom grid to use your saved positions and widths.").style(appearance::paint(MUTED)));
         }

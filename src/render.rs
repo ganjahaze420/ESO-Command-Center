@@ -27,16 +27,18 @@ fn screens() {
         crate::typography::test_font(),
         Pixels(16.),
     ));
-    for (w, h) in [(996, 1046), (1440, 900), (900, 660), (1912, 1010), (1748, 900)] {
+    for (w, h) in [(996, 1046), (1440, 900), (900, 660), (1912, 1010), (1748, 900),(410,620),(360,164)] {
         app.backups = Default::default();
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..77 {
+        for page in 0..79 {
+            if (w<900)!=(page>=77) || (page==77 && w!=410) || (page==78 && w!=360){continue}
+            app.pocket=Default::default();
             app.scenery=Default::default();app.dashboard_customizing=false;
             app.window_height=h as f32;
             if (66..=73).contains(&page) && w!=996 {continue}
-            if page>=64 && !matches!(w,996|1440){continue}
+            if (64..=76).contains(&page) && !matches!(w,996|1440){continue}
             app.economy.history=false;
             app.versions=None;
             if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76) {continue;}
@@ -81,7 +83,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
-                64=>6,65=>11,66..=73=>17,74..=76=>0,
+                64=>6,65=>11,66..=73=>17,74..=78=>0,
                 _ => screen,
             };
             if screen == 15 {
@@ -331,6 +333,16 @@ fn screens() {
                 d["startingBalances"]=json!({"carried":42500,"bank":700000});
                 d["items"]=json!([{"id":"a","title":"Crafting writs","type":"daily","pinned":true},{"id":"b","title":"Complete a delve","type":"daily","pinned":true}]);
                 d["playSessions"]=json!({"active":{"name":"A morning in Blackwood","steps":[{"kind":"Daily","title":"Writs","done":true},{"kind":"Companion test","title":"Sharpfang"}]}});
+                if screen>=77{
+                    app.pocket.full=Some(Size::new(1440.,900.));
+                    app.pocket.folded=screen==78;
+                    app.pocket.checklist=true;
+                    let p=&mut d["playSessions"]["active"];
+                    p["selected"]=json!(1);p["companion"]=json!("comp_sharp");p["build"]=json!("b4");
+                    p["steps"].as_array_mut().unwrap().push(json!({"title":"Finish a delve","kind":"Custom"}));
+                    app.play.fight=Some(Default::default());
+                    app.play.fight.as_mut().unwrap().change(session::Control::Start);
+                }
                 if screen==76{
                     app.scenery.editor=Some(d["settings"]["dashboardArt"].clone());
                     app.scenery.scope="default".into();
@@ -361,6 +373,15 @@ fn screens() {
                     iced::color!(0x121510),
                     &[],
                 );
+                if screen==74 && w==1440{
+                    // The bottom-right session panel must contain light foreground
+                    // text even when blur is drawn through a separate clip layer.
+                    let ink=pm.data().chunks_exact(4).enumerate().filter(|(i,p)|{
+                        let x=i%1440;let y=i/1440;
+                        (1116..1380).contains(&x) && (625..750).contains(&y) && p[0].min(p[1]).min(p[2])>162
+                    }).count();
+                    assert!(ink>50,"Glass obscured the session controls ({ink} light pixels)");
+                }
                 assert!(pm.data().chunks_exact(4).any(|p| p[0] > 150));
                 if (screen >= 38 || matches!(screen, 22 | 23 | 29 | 31))
                     && std::env::var_os("ESO_PREVIEW_PNG").is_some()
@@ -371,7 +392,7 @@ fn screens() {
                     // Keep the companion report comparison in the session/report preview bundle.
                     let preview=match screen {
                         63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
-                        74..=76=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
+                        74..=78=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
                     };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
                         .unwrap()
@@ -1477,5 +1498,41 @@ fn scene_switches_and_round_trips(){
     assert_eq!(scenery::current(&back,""),who);
     back["settings"]["dashboardArt"]["art"][&who]=json!(null);
     assert_eq!(scenery::current(&back,""),"zone:blackwood");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn compact_and_full_share_encounter_notes_and_plan(){
+    use pocket::Action as P;
+    use session::{Action as S,Control};
+    let (mut app,dir)=isolated("compact-session");
+    app.setup=None;
+    let mut data=demo_party();
+    data["companionTests"]=serde_json::json!([]);
+    data["playSessions"]=serde_json::json!({"active":{"name":"Test","companion":"comp_sharp","build":"b4",
+        "steps":[{"title":"Travel","kind":"Custom"},{"title":"Sharpfang","kind":"Companion test"}]}});
+    app.store.start(&mut app.reference,data).unwrap();
+    app.page=0;
+    let _=app.update(Msg::Pocket(P::Enter(None,false)));
+    assert!(app.pocket.full.is_some());
+    let _=app.update(Msg::Session(S::Complete(0)));
+    let _=app.update(Msg::Session(S::Encounter(Control::Start)));
+    let _=app.update(Msg::Pocket(P::Fold));
+    assert!(app.pocket.folded);
+    let _=app.update(Msg::Pocket(P::Full));
+    assert!(app.pocket.full.is_none());
+    assert!(app.play.fight.as_ref().unwrap().running());
+    let _=app.update(Msg::Session(S::Field("notes","Held aggro".into())));
+    let _=app.update(Msg::Pocket(P::Enter(None,false)));
+    let _=app.update(Msg::Session(S::Encounter(Control::Stop)));
+    let plan=session::read(&app.reference.data).unwrap().active.unwrap();
+    assert_eq!(plan.notes,"Held aggro");
+    assert!(plan.steps[0].done);
+    let duration=plan.steps[1].recorded.unwrap();
+    let _=app.update(Msg::Pocket(P::Record));
+    assert_eq!(app.page,15);
+    assert_eq!(app.journal.planned,Some(1));
+    assert!(app.pocket.full.is_none());
+    assert_eq!(app.journal.draft["measurements"]["damageDuration"]["value"],session::time(duration));
     std::fs::remove_dir_all(dir).unwrap();
 }
