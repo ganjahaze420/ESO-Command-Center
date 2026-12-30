@@ -400,7 +400,7 @@ impl App {
         sync(&mut next);
         let stamp = || json!(chrono::Utc::now().to_rfc3339());
         let mut detail = None;
-        let msg = match a {
+        let msg = match a.clone() {
             Save if state.page == Page::Editor => {
                 let mut b = state.draft.clone();
                 for w in b["weapons"].as_array_mut().ok_or("Invalid weapon slots")? {
@@ -475,6 +475,12 @@ impl App {
             }
             _ => return Err("No changes made.".into()),
         };
+        if matches!(a, Save) && !state.new {
+            let old=lookup(v,&state.selected)?;
+            let new=lookup(&next,&state.selected)?.clone();
+            crate::versions::remember(&mut next,"",old,&new)?;
+        }
+        crate::versions::forget_removed(&mut next);
         sync(&mut next);
         validate(&next)?;
         self.store.commit(&mut self.reference, next)?;

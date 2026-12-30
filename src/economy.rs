@@ -198,6 +198,7 @@ pub fn balances(data: &Value) -> Balance {
 }
 #[derive(Debug, Clone)]
 pub enum Action {
+    History(bool),Month(NaiveDate),Day(usize),
     ToggleChart, ToggleDirection, ToggleRing,
     Start(&'static str),
     Edit(usize),
@@ -215,6 +216,9 @@ pub enum Action {
 use Action::*;
 #[derive(Default)]
 pub struct State {
+    pub history:bool,
+    pub month:Option<NaiveDate>,
+    pub day:Option<usize>,
     pub chart_hidden: bool,
     pub chart_income: bool,
     pub ring_hidden: bool,
@@ -591,6 +595,9 @@ impl State {
             app.store.notice.clear()
         }
         match a {
+            History(on)=>{self.history=on;return Ok(top())}
+            Month(m)=>{self.month=m.with_day(1);self.day=None;return Ok(top())}
+            Day(i)=>self.day=Some(i),
             ToggleRing => self.ring_hidden = !self.ring_hidden,
             ToggleChart=>self.chart_hidden = !self.chart_hidden,
             ToggleDirection=>self.chart_income = !self.chart_income,
@@ -1074,4 +1081,85 @@ mod tests {
         }
         fs::remove_dir_all(dir).unwrap()
     }
+}
+
+pub struct LedgerMonth {
+    pub dates:Vec<NaiveDate>,
+    pub days:Vec<Balance>,
+    pub opening:Option<i128>,
+    pub totals:Balance,
+    pub prior:Balance,
+    pub purchases:Vec<usize>,
+    pub undated:usize,
+    pub months:Vec<NaiveDate>,
+}
+pub fn ledger_month(d:&Value,start:NaiveDate,today:NaiveDate)->LedgerMonth {
+    let tz=timezone(d);
+    let start=start.with_day(1).unwrap_or(start);
+    let prior=start.checked_sub_months(Months::new(1)).unwrap_or(start);
+    let dates:Vec<_>=(1..=31).filter_map(|i|start.with_day(i))
+        .filter(|date| start>today || *date<=today).collect();
+    let mut days=vec![Balance::default();dates.len()];
+    let mut totals=Balance::default();
+    let mut previous=Balance::default();
+    let mut earlier=Balance::default();
+    let mut purchases=vec![];
+    let mut undated=0;
+    let mut months=std::collections::BTreeSet::from([start,today.with_day(1).unwrap_or(today)]);
+    let tx=rows(d,"transactions");
+    for (i,t) in tx.iter().enumerate(){
+        let stamp=local(val(t,"date"),tz);
+        let Some(day)=stamp.get(..10).and_then(|s|date(s).ok()) else{undated+=1;continue};
+        months.insert(day.with_day(1).unwrap_or(day));
+        if day<start {
+            earlier.apply(t);
+            if day>=prior {previous.apply(t)}
+        }else if let Some(bucket)=days.get_mut((day-start).num_days() as usize){
+            bucket.apply(t);
+            totals.apply(t);
+            if t["kind"]=="expense" && (t["reconciliation"]!=true || t["paidRepair"]==true || t["description"]=="Repairs already paid") {
+                purchases.push(i);
+            }
+        }
+    }
+    purchases.sort_by_key(|&i|std::cmp::Reverse(num(&tx[i]["amount"])));
+    purchases.truncate(5);
+    let (cash,bank)=opening(d);
+    let opening=cash.map(|n|n+bank+earlier.net());
+    let mut total=opening;
+    let mut bank=bank+earlier.bank;
+    for day in &mut days{
+        total=total.map(|n|n+day.net());
+        bank+=day.bank;
+        day.bank=bank;
+        day.carried=total.map(|n|n-bank);
+    }
+    LedgerMonth{dates,days,opening,totals,prior:previous,purchases,undated,months:months.into_iter().rev().collect()}
+}
+
+#[test]
+fn month_history_rebuilds_from_edits_and_counts_reconciliation_once(){
+    let mut d=json!({"settings":{"timeZone":"America/New_York"},"startingBalances":{"bank":100,"carried":500},
+        "transactions":[
+        {"date":"2026-12-01T03:00:00Z","kind":"expense","amount":50},
+        {"date":"2026-12-01","kind":"income","reconciliation":true,"amount":200},
+        {"date":"2026-12-02","kind":"transfer","fromAccount":"carried","toAccount":"bank","amount":100},
+        {"date":"2026-12-04","kind":"expense","amount":75},
+        {"date":"2026-12-05","kind":"expense","amount":90}]});
+    let today=date("2026-12-29").unwrap();
+    let m=ledger_month(&d,today,today);
+    assert_eq!(m.opening,Some(550));
+    assert_eq!(m.prior.expense,50);
+    assert_eq!(m.totals.income,200);
+    assert_eq!(m.days[1].bank,200);
+    assert_eq!(m.days[1].total(),Some(750));
+    assert_eq!(m.days[1].net(),0);
+    assert_eq!(m.purchases,vec![4,3]);
+    assert_eq!(m.days.last().unwrap().total(),balances(&d).total());
+    d["transactions"][1]["amount"]=json!(300);
+    let m=ledger_month(&d,today,today);
+    assert_eq!(m.totals.net(),135);
+    assert_eq!(m.days.last().unwrap().total(),Some(685));
+    let report=State::default().report(&d,today).unwrap();
+    assert_eq!(by_category(&report,true).0,300);
 }

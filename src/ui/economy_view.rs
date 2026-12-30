@@ -1,3 +1,4 @@
+mod history;
 use super::*;
 mod distribution;
 use crate::companions::rows;
@@ -517,6 +518,7 @@ impl App {
                 ])
                 .into();
         }
+        if st.history {return history::view(d,st)}
         body = body.push(ledger_actions(opening(d).0.is_some())).push(totals(scheme, b, narrow, compact));
         let result=st.report(d, chrono::Utc::now().with_timezone(&tz).date_naive());
         if let Ok(report)=&result {
@@ -532,7 +534,7 @@ impl App {
             body=body.push(crate::typography::label("Set your starting gold to see your carried and total balances. All existing transactions will be included.").style(crate::appearance::paint(GOLD)))
         }
         
-        body=body.push(self.gold_panel());
+        body=body.push(row![title("Gold over time"),horizontal_space(),card_action("Economy history",E(History(true)))].align_y(Alignment::Center)).push(self.gold_panel());
         let mut cats = categories(d);
         cats.insert(0, "All categories".into());
         let mut filters = column![

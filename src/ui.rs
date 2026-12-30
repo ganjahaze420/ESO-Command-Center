@@ -10,6 +10,7 @@ mod navigation;
 mod adventurer;
 mod reset_gauge;
 mod player_view;
+mod version_view;
 mod preferences;
 mod privacy_view;
 mod task_view;
@@ -494,6 +495,7 @@ impl App {
             ]
             .spacing(12)
             .into(),
+            6|7 if self.store.native && self.versions.is_some()=>self.version_view(),
             6 if self.store.native => self.companion_view(),
             7 if self.store.native => self.player_view(),
             8 | 15 if self.store.native => self.journal_view(),

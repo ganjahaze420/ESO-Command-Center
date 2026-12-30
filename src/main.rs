@@ -25,6 +25,7 @@ mod offline;
 )]
 mod platform;
 mod player;
+mod versions;
 mod privacy;
 #[cfg(test)]
 mod render;
@@ -198,6 +199,7 @@ struct App {
     journal: journal::State,
     editor: Option<notes::Editor>,
     tasks: tasks::State,
+    versions: Option<versions::State>,
     player: player::State,
     window_width: f32,
     window_height: f32,
@@ -262,6 +264,7 @@ enum Msg {
     KeepTask,
     DiscardTask,
     Tick,
+    Version(versions::Action),
     Player(player::Action),
     WindowWidth(f32),
     Viewport(Size),
@@ -374,6 +377,7 @@ impl App {
                     .into(),
                 ..Default::default()
             },
+            versions: None,
             player: Default::default(),
             window_width: 1440.,
             window_height: 900.,
@@ -512,6 +516,7 @@ impl App {
         }
         self.track(&m);
         match m {
+            Msg::Version(action)=>return self.version_update(action),
             Msg::PinnedView(i, b) => {
                 self.pinned_done[i] = b;
                 return Task::none();
@@ -949,6 +954,7 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
+                self.versions=None;
                 self.managing_tasks=false;
                 if i==14 && self.store.native {
                     self.companions.photos=companions::State::load(&self.reference.data).photos;

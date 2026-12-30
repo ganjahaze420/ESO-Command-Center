@@ -970,6 +970,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 controls = controls.push(link("Compare", Compare(Some(j))))
             }
             controls = controls
+                .push(super::version_view::history_button(val(c,"id"),val(b,"id")))
                 .push(horizontal_space())
                 .push(link("Delete", Ask(Some(j))));
             let count = tests.iter().filter(|t| linked(t, c, Some(b))).count();
@@ -1019,7 +1020,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                     block = block.push(order)
                 }
             }
-            body = body.push(card(block.push(controls)))
+            body = body.push(card(block.push(controls.wrap())))
         }
         let mut history = tests
             .iter()

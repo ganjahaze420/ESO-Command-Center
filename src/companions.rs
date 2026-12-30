@@ -701,6 +701,13 @@ impl App {
             }
             _ => return Err("Action unavailable.".into()),
         };
+        if matches!(a,Save) && st.screen==Screen::Build {
+            if let Some(j)=st.build {
+                let new=next["companions"][index]["builds"][j].clone();
+                crate::versions::remember(&mut next,val(c,"id"),&c["builds"][j],&new)?;
+            }
+        }
+        crate::versions::forget_removed(&mut next);
         check_ids(rows(&next, "companions"))?;
         for item in rows(&next, "companions") {
             check_ids(rows(item, "builds"))?

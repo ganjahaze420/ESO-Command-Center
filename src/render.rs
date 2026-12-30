@@ -32,8 +32,12 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..64 {
-            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=63) {continue;}
+        for page in 0..74 {
+            if page>=66 && w!=996 {continue}
+            if page>=64 && !matches!(w,996|1440){continue}
+            app.economy.history=false;
+            app.versions=None;
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=73) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62) {
                 continue;
             }
@@ -75,6 +79,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
+                64=>6,65=>11,66..=73=>17,
                 _ => screen,
             };
             if screen == 15 {
@@ -276,6 +281,41 @@ fn screens() {
                 let _ = app.update(Msg::Journal(journal::Action::Analytics(Some(Default::default()))));
                 assert!(app.journal.analytics.is_some());
             }
+            if screen==64 {
+                app.reference.data=history_demo();
+                let _=app.update(Msg::Version(versions::Action::Open(versions::Key::new("comp_sharp","b4"))));
+                assert!(app.versions.is_some());
+            }
+            if screen==65 {
+                use serde_json::json;
+                app.reference.data["startingBalances"]=json!({"carried":76500,"bank":250000});
+                app.reference.data["transactions"]=json!([
+                    {"date":"2026-11-20","kind":"expense","amount":20500,"category":"Gear"},
+                    {"date":"2026-12-03","kind":"income","amount":40000},
+                    {"date":"2026-12-06","kind":"expense","amount":14500,"category":"Crafting Materials"},
+                    {"date":"2026-12-13","kind":"income","amount":26500},
+                    {"date":"2026-12-18","kind":"expense","amount":12500,"category":"Gear"},
+                    {"date":"2026-12-25","kind":"income","amount":12000}
+                ]);
+                app.economy.history=true;
+                app.economy.month=chrono::NaiveDate::from_ymd_opt(2026,12,1);
+                app.economy.day=Some(17);
+            }
+            if screen>=66 {
+                use serde_json::json;
+                let mut data=demo_party();
+                let j=screen-66;
+                let c=&mut data["companions"][j];
+                c["level"]=json!("20");
+                c["rapport"]=json!("Companion");
+                c["className"]=json!(["Dragonknight","Nightblade","Sorcerer","Templar","Warden","Arcanist","Soul Mage/Dragon Knight","Necromancer"][j]);
+                c["activeBuildId"]=json!("overlay");
+                c["builds"]=json!([{"id":"overlay","name":if j==6 {"Dual-Wield"}else{"Sword + Shield"},
+                    "role":if j==6 {"Support DPS"}else{"Tank"},"weapon":"Sword","weapon2":if j==6 {"Sword"}else{"Shield"}}]);
+                app.companions=companions::State::load(&data);
+                app.companions.featured=journal::val(&data["companions"][j]["id"]);
+                app.reference.data=data;
+            }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),
                 size,
@@ -308,7 +348,10 @@ fn screens() {
                         pixel.swap(0, 2);
                     }
                     // Keep the companion report comparison in the session/report preview bundle.
-                    let preview = if screen == 63 { "62-analytics".to_owned() } else { screen.to_string() };
+                    let preview=match screen {
+                        63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
+                        66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
+                    };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
                         .unwrap()
                 }
@@ -1291,5 +1334,69 @@ fn delete_one_recap_only_after_confirmation() {
     app.reference.data["playSessions"]["history"][0]["name"]=json!("Replacement");
     let _=app.session_update(DeleteSession);
     assert_eq!(app.reference.data["playSessions"]["history"][0]["name"],"Replacement");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn history_demo()->serde_json::Value{
+    use serde_json::json;
+    let mut d=demo_party();
+    let mut a=d["companions"][4]["builds"][0].clone();
+    a["skills"][1]=json!("Fetcher Infection");
+    a["updatedAt"]=json!("2026-12-27T16:00:00Z");
+    let mut b=a.clone();
+    b["skills"][1]=json!("Petal of the Hunter");
+    b["updatedAt"]=json!("2026-12-28T16:00:00Z");
+    versions::remember(&mut d,"comp_sharp",&a,&b).unwrap();
+    d["companions"][4]["builds"][0]=b.clone();
+    d["companionTests"]=json!([
+        {"id":"first","date":"2026-12-27","companionId":"comp_sharp","buildId":"b4","target":"Sharpfang","companionBuildSnapshot":a,"measurements":{"damageDuration":450,"lowestHealth":36}},
+        {"id":"second","date":"2026-12-28","companionId":"comp_sharp","buildId":"b4","target":"Sharpfang","companionBuildSnapshot":b,"measurements":{"damageDuration":570,"lowestHealth":60}}
+    ]);
+    d
+}
+#[test]
+fn restore_and_duplicate_keep_two_sharpfang_reports(){
+    use versions::{Action::*,Key,timeline};
+    let (mut app,dir)=isolated("versions-sharp");
+    app.setup=None;
+    let d=history_demo();
+    app.store.start(&mut app.reference,d.clone()).unwrap();
+    let _=app.update(Msg::Page(6));
+    let key=Key::new("comp_sharp","b4");
+    let list=timeline(&d,&key);
+    assert_eq!(list[0].reports[0].0,0);
+    assert_eq!(list[1].reports[0].0,1);
+    for action in [Open(key.clone()),Confirm(true),Restore,Open(key.clone()),Pick(true,1),Copy]{
+        let _=app.update(Msg::Version(action));
+    }
+    let now=&app.reference.data;
+    assert_eq!(now["companionTests"],d["companionTests"]);
+    let list=timeline(now,&key);
+    assert_eq!(list.len(),3);
+    assert_eq!(list[2].build["skills"][1],"Fetcher Infection");
+    assert!(list[2].reports.is_empty());
+    assert_eq!(now["companions"][4]["builds"][1]["skills"][1],"Petal of the Hunter");
+    assert_eq!(list[1].reports[0].0,1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn player_history_survives_backup(){
+    use player::Action::*;
+    let (mut app,dir)=isolated("versions-player");
+    app.setup=None;
+    let mut data=demo_builds();
+    data["playerTests"]=serde_json::json!([]);
+    data["companionTests"]=serde_json::json!([]);
+    app.store.start(&mut app.reference,data).unwrap();
+    let _=app.update(Msg::Page(7));
+    for x in [Edit("ice".into()),Change("/skills/0".into(),"Frost Reach".into()),Save]{
+        let _=app.update(Msg::Player(x));
+    }
+    let zip=dir.join("history.zip");
+    backup::export(&dir,&zip,app.reference.data.clone(),Some(&app.planner)).unwrap();
+    let restored=backup::prepare(&zip,false).unwrap();
+    let list=versions::timeline(&restored.data,&versions::Key::new("","ice"));
+    assert_eq!(list.len(),2);
+    assert_eq!(list[1].build["skills"][0],"Frost Reach");
     std::fs::remove_dir_all(dir).unwrap();
 }

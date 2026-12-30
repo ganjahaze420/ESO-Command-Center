@@ -52,20 +52,17 @@ impl App {
     fn illustrated_profile(&self, c: &Value, handle: image::Handle, fallback: El<'static>) -> El<'static> {
         let width = if self.window_width < 940. { 680. } else { self.window_width - SIDEBAR }
             - if self.compact() { 32. } else { 64. };
-        let art = image(handle).width(Fill).height(width / 2.8)
-            .content_fit(iced::ContentFit::Contain);
+        let art = image(handle).width(Fill).height((width / 2.8).max(px(244)))
+            .content_fit(iced::ContentFit::Cover);
         let build = companions::active(c);
         let name = stat(c, "name");
         let identity = details(&[s(c, "className"), companions::role(c), s(c, "server")]);
-        let level = format!("Level {}   ·   Rapport {}", stat(c,"level"), stat(c,"rapport"));
         let title = if build.is_null() { "No active build".to_string() } else { stat(build,"name") };
         let weapon = companions::current_weapon(c);
-        // Leave the middle clear for the healer's hand. Let long names and
-        // enlarged text wrap freely below the art instead of clipping the stack.
-        let lines = [&name, &identity, &level, &title, &weapon];
+        // Use the same layout for the entire roster at a given viewport and text scale.
+        // The text panel wraps inside its own half of the banner.
         let small = width < px(16) * 56.;
-        if width < px(16) * 38. || (small && [&name,&identity,&title,&weapon].iter().any(|v| v.chars().count() > 23)) || name.chars().count() > 19 ||
-            lines.iter().any(|v| v.chars().count() > 32 || v.contains('\n')) {
+        if width < px(16) * 38. {
             return column![art, fallback].spacing(6).into();
         }
         let large = width >= px(16)*67.;
@@ -75,7 +72,7 @@ impl App {
         }
         let name_size = if small {26} else if name.chars().count() > 15 {32} else if large {44} else {36};
         stats = stats.push(text(name).size(px(name_size)).font(crate::typography::HEADING).color(INK))
-            .push(text(details(&[&format!("Level {}",stat(c,"level")), &identity])).size(px(if small {16} else {20})).color(INK));
+            .push(text(details(&[&format!("Level {}",stat(c,"level")), &identity])).size(px(if small {15} else {20})).color(INK));
         if !weapon.is_empty() && !title.to_lowercase().contains(&weapon.to_lowercase()) {
             stats=stats.push(text(weapon).size(px(if small {15} else {18})).color(INK));
         }
@@ -85,7 +82,7 @@ impl App {
             text(rapport.clone()).size(px(if small {16} else {19})).color(SAGE)].spacing(16));
         // Stored rapport is a tier. Never infer points within the tier.
         if let Some(bar) = rapport_meter(c) {stats=stats.push(bar);}
-        let panel=container(stats).padding(if small {14} else {24}).width(width * if small {0.48} else {0.42}).center_y(Fill)
+        let panel=container(iced::widget::scrollable(stats).height(iced::Length::Shrink).width(Fill)).padding(if small {12} else {22}).width(width * if small {0.48} else {0.42}).center_y(Fill)
             .style(|_|container::Style{background:Some(Color::from_rgba(0.02,0.04,0.02,0.32).into()),..Default::default()});
         container(iced::widget::stack![art,panel].width(Fill))
             .style(|theme|surface(theme,BG,EDGE)).padding(1).into()

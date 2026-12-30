@@ -136,8 +136,9 @@ fn controls(v: &Value, b: &Value, detail: bool) -> El<'static> {
     if owner(v, b).is_some_and(|c| active_id(v, c) != id) {
         line = line.push(link("Set active", Activate(id.clone())))
     }
-    line.push(horizontal_space())
-        .push(link("Delete", Ask(id)))
+    line.push(super::version_view::history_button("",&id))
+        .push(horizontal_space())
+        .push(link("Delete", Ask(id))).wrap()
         .into()
 }
 fn progress(b: &Value) -> String {
