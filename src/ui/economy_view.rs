@@ -297,7 +297,7 @@ impl App {
         detail.into()
     }
     fn gold_panel(&self)->El<'static>{
-        use tasks::Action::{Edit,GoldManage,GoldCollapse,GoldArchive,GoldFeature};
+        use tasks::Action::{Edit,GoldManage,GoldCollapse,GoldFeature};
         use Msg::Tracker as T;
         use crate::typography::label as text;
         let d=&self.reference.data;
@@ -322,12 +322,11 @@ impl App {
             body=body.push(text("All characters   ·   Goals share the live ledger. Projections assume all net savings go toward each target.").style(appearance::paint(MUTED)));
             for t in rows(d,"items").iter().filter(|t|tasks::economy(t)){
                 let id=s(t,"id").to_owned();
-                let archived=t["archived"]==true;
-                let mut actions=row![card_action("Edit",T(Edit(Some(id.clone())))),
-                    card_action(if archived {"Restore"}else{"Archive"},T(GoldArchive(id.clone())))].spacing(10).align_y(Alignment::Center);
-                if archived {actions=actions.push(text("Archived"))}
-                else if featured.is_some_and(|f|f["id"]==t["id"]){actions=actions.push(text("Featured").style(appearance::paint(GOLD)))}
-                else {actions=actions.push(card_action("Feature on Dashboard",T(GoldFeature(id))))}
+                let mut actions=row![card_action("Edit",T(Edit(Some(id.clone()))))].spacing(10).align_y(Alignment::Center);
+                if featured.is_some_and(|f|f["id"]==t["id"]){actions=actions.push(text("Featured").style(appearance::paint(GOLD)))}
+                else {actions=actions.push(card_action("Feature on Dashboard",T(GoldFeature(id.clone()))))}
+                actions=actions.push(crate::keys::button(crate::typography::button_text("Delete goal"))
+                    .style(button::danger).padding([7,12]).on_press(T(tasks::Action::Ask(id))));
                 body=body.push(iced::widget::horizontal_rule(1)).push(self.gold_progress(t,b,Some((&rate,today)))).push(actions.wrap());
             }
         }
@@ -335,6 +334,19 @@ impl App {
     }
     pub(super) fn economy_view(&self) -> El<'_> {
         if self.tasks.draft.is_some() || self.tasks.leave.is_some(){return self.tracker_view()}
+        if let Some(id) = &self.tasks.deleting {
+            if let Some(t) = rows(&self.reference.data,"items").iter().find(|t|tasks::economy(t) && t["id"] == id.as_str()) {
+                return card(column![
+                    title("Delete gold goal?"),
+                    self.gold_progress(t,balances(&self.reference.data),None),
+                    crate::typography::label("This permanently removes the goal and its notes. Gold balances and transactions stay unchanged."),
+                    row![card_action("Cancel",Msg::Tracker(tasks::Action::Cancel)),
+                        crate::keys::button(crate::typography::button_text("Delete goal"))
+                            .style(button::danger).padding([8,14]).on_press(Msg::Tracker(tasks::Action::Delete(id.clone())))
+                    ].spacing(16).align_y(Alignment::Center)
+                ].spacing(16));
+            }
+        }
         let st = &self.economy;
         let scale = crate::typography::px(16) / 16.;
         let cell = (self.window_width - SIDEBAR - 64. - 24.) / 3.;

@@ -154,7 +154,7 @@ pub fn featured_goal<'a>(data:&'a Value, who:&str)->Option<&'a Value> {
     let chosen=&data["settings"]["featuredGoldGoal"];
     let balances=balances(data);
     rows(data,"items").iter()
-        .filter(|t|crate::tasks::economy(t) && t["archived"]!=true && crate::tasks::matches_character(t,who))
+        .filter(|t|crate::tasks::economy(t) && crate::tasks::matches_character(t,who))
         .min_by_key(|t|{
             let reached=t["completed"]==true || crate::tasks::gold_amount(balances,t).is_some_and(|v|v>=crate::tasks::total(t));
             (t["id"]!=*chosen,reached,t["pinned"]!=true)

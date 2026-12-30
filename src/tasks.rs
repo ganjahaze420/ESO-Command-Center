@@ -29,7 +29,6 @@ pub enum Action {
     GoldManage(bool),
     GoldCollapse,
     GoldFeature(String),
-    GoldArchive(String),
     Search(String),
     ToggleSteps(String),
     ToggleDashboardSteps(String),
@@ -472,23 +471,19 @@ impl App {
                 st.managing_gold=on;
                 return Ok(())
             }
-            GoldCollapse | GoldFeature(_) | GoldArchive(_) => {
+            GoldCollapse | GoldFeature(_) => {
                 let mut next=data.clone();
                 match a {
                     GoldCollapse=>{
                         next["settings"]["goldGoalsCollapsed"]=json!(data["settings"]["goldGoalsCollapsed"]!=true);
                         st.managing_gold=false;
                     }
-                    GoldFeature(ref key) | GoldArchive(ref key)=>{
+                    GoldFeature(ref key)=>{
                         let i=find(data,key)?;
                         let t=&data["items"][i];
                         if !economy(t){return Err("Choose a gold goal.".into())}
-                        if matches!(a,GoldFeature(_)){
-                            next["settings"]["featuredGoldGoal"]=json!(key);
-                            next["settings"]["goldGoalsCollapsed"]=json!(false);
-                        }else{
-                            next["items"][i]["archived"]=json!(t["archived"]!=true);
-                        }
+                        next["settings"]["featuredGoldGoal"]=json!(key);
+                        next["settings"]["goldGoalsCollapsed"]=json!(false);
                     }
                     _=>unreachable!()
                 }
@@ -511,7 +506,10 @@ impl App {
                 return Ok(());
             }
             Ask(k) => {
-                find(data, &k)?;
+                let i = find(data, &k)?;
+                if economy(&data["items"][i]) != (self.page == 11) {
+                    return Err("Delete the goal from its own section.".into());
+                }
                 st.deleting = Some(k);
                 return Ok(());
             }
@@ -571,6 +569,14 @@ impl App {
             }
             Delete(k) if st.deleting.as_deref() == Some(&k) => {
                 let i = find(data, &k)?;
+                if economy(&data["items"][i]) != (self.page == 11) {
+                    return Err("Delete the goal from its own section.".into());
+                }
+                if self.page == 11 && data["settings"]["featuredGoldGoal"] == k.as_str() {
+                    if let Some(settings) = next["settings"].as_object_mut() {
+                        settings.remove("featuredGoldGoal");
+                    }
+                }
                 next["items"].as_array_mut().unwrap().remove(i);
                 for key in ["nativeCollapsedTasks", "nativeCollapsedDashboardTasks"] {
                     if let Some(ids) = next["settings"].get_mut(key).and_then(Value::as_array_mut) {

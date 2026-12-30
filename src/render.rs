@@ -204,6 +204,7 @@ fn screens() {
             }
             if screen==57 {let _=app.update(Msg::RenameTask(0));}
             if screen==51 {
+                app.tasks.managing_gold=w==996;
                 app.reference.data["items"][3]["target"]=serde_json::json!(1500000);
                 app.economy.chart_income=false;
                 app.reference.data["startingBalances"]=serde_json::json!({"carried":0,"bank":1153000});
@@ -988,9 +989,10 @@ fn economy_owns_legacy_goals_and_preserves_backup_links() {
     let _=app.update(Msg::Tracker(GoldFeature(id.clone())));
     let goal=economy::featured_goal(&app.reference.data,"").unwrap();
     assert_eq!(tasks::amount(&app.reference.data,goal),Some(1600));
-    let _=app.update(Msg::Tracker(GoldArchive(id.clone())));
-    assert_eq!(economy::featured_goal(&app.reference.data,"").unwrap()["id"],"g6");
-    let _=app.update(Msg::Tracker(GoldArchive(id)));
+    for action in [Ask(id.clone()),Cancel,Delete(id.clone())] {
+        let _=app.update(Msg::Tracker(action));
+    }
+    assert_eq!(app.reference.rows("items").len(),3);
     let d=&app.reference.data;
     assert_eq!(d["items"][0],source["items"][0]);
     assert_eq!(d["items"][1],source["items"][1]);
@@ -1001,6 +1003,23 @@ fn economy_owns_legacy_goals_and_preserves_backup_links() {
     assert!(restored.data.get("notes").is_none());
     assert_eq!(restored.data["items"],d["items"]);
     assert_eq!(economy::featured_goal(&restored.data,"").unwrap()["title"],"New home");
+    for action in [Ask(id.clone()),Delete(id)] {
+        let _=app.update(Msg::Tracker(action));
+    }
+    let d=&app.reference.data;
+    assert_eq!(d["items"],source["items"]);
+    assert_eq!(d["transactions"],source["transactions"]);
+    assert_eq!(d["startingBalances"],source["startingBalances"]);
+    assert!(d["settings"].get("featuredGoldGoal").is_none());
+    assert_eq!(economy::featured_goal(d,"").unwrap()["id"],"g6");
+    let mut older=d.clone();
+    older["items"][0]["archived"]=json!(true);
+    assert_eq!(economy::featured_goal(&older,"").unwrap()["id"],"g6");
+    for action in [Ask("g6".into()),Delete("g6".into())] {
+        let _=app.update(Msg::Tracker(action));
+    }
+    assert!(economy::featured_goal(&app.reference.data,"").is_none());
+    assert_eq!(app.reference.rows("items").len(),1);
     std::fs::remove_dir_all(dir).unwrap();
 }
 #[test]
