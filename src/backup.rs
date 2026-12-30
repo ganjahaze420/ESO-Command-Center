@@ -165,7 +165,9 @@ fn collect(root: &Path, mut v: Value, planner: Option<&Planner>) -> Result<Files
         map.remove("nativeNoteVersions");
         map.remove("nativeImportToken");
     }
-    if let Some(notes) = v["notes"].as_array_mut() {
+    // Legacy workspaces may omit notes. Mutable indexing would insert
+    // a null value that fails list validation on export.
+    if let Some(notes) = v.get_mut("notes").and_then(Value::as_array_mut) {
         for note in notes {
             if let Some(map) = note.as_object_mut() {
                 map.remove("originalContent");
@@ -538,7 +540,7 @@ fn clear_history(store: &Store, reference: &mut crate::Reference) -> Result<()> 
         m.remove("nativePreviousNotes");
         m.remove("nativeNoteVersions");
     }
-    if let Some(notes) = next["notes"].as_array_mut() {
+    if let Some(notes) = next.get_mut("notes").and_then(Value::as_array_mut) {
         for n in notes {
             if let Some(m) = n.as_object_mut() {
                 m.remove("originalContent");

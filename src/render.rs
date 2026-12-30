@@ -37,6 +37,9 @@ fn screens() {
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62) {
                 continue;
             }
+            // Each render starts a new scenario. A preceding editor preview
+            // must not trigger the unsaved-changes prompt during navigation.
+            app.tasks=Default::default();
             app.achievements=Default::default();
             app.checklist_title=None;
             app.task_note=None;
@@ -979,6 +982,7 @@ fn economy_owns_legacy_goals_and_preserves_backup_links() {
     let zip=dir.join("roundtrip.zip");
     backup::export(&dir,&zip,d.clone(),Some(&app.planner)).unwrap();
     let restored=backup::prepare(&zip,false).unwrap();
+    assert!(restored.data.get("notes").is_none());
     assert_eq!(restored.data["items"],d["items"]);
     assert_eq!(economy::featured_goal(&restored.data,"").unwrap()["title"],"New home");
     std::fs::remove_dir_all(dir).unwrap();
