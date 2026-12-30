@@ -71,13 +71,37 @@ impl Plan {
 }
 pub fn starters()->Vec<Plan>{
     [
-        ("Companion testing day",vec!["Solo world boss","Group encounter","Dungeon","Review results","Update build notes"]),
-        ("Daily routine",vec!["Crafting writs","Random dungeon","Undaunted pledges","Companion dailies","Check research","Reconcile gold"]),
-        ("Relaxed exploration",vec!["Explore a zone","Complete a delve","Discover a wayshrine","Collect skyshards","Side quest"]),
-        ("Gold farming",vec!["Record starting gold","Farming route","Sell materials","Collect trader proceeds","Reconcile balances"]),
-    ].into_iter().enumerate().map(|(n,(name,steps))|Plan{
-        name:name.into(), steps:steps.into_iter().enumerate().map(|(i,title)|Activity{
-            title:title.into(),kind:if n==0 && i<3 {"Companion test"} else {"Custom"}.into(),..Default::default()
+        ("Companion testing day",[
+            ("World boss baseline","Companion test","Choose one boss and record the companion’s time, lowest health and any help you give."),
+            ("Repeat the same boss","Companion test","Keep the build and your assistance the same to check consistency."),
+            ("Test against a group","Companion test","Watch positioning and target choice when several enemies attack."),
+            ("Compare the reports","Custom","Compare the two boss runs separately from the group fight."),
+            ("Record one build change","Custom","Note which skill or gear piece to try next time."),
+        ]),
+        ("Daily routine",[
+            ("Crafting writs","Custom","Pick up today’s writs and turn in the finished items."),
+            ("Random dungeon","Custom","Queue for the daily reward on your chosen character."),
+            ("Undaunted pledges","Custom","Check today’s pledges and turn in any you finish."),
+            ("Companion dailies","Custom","Complete the dailies you picked for your companion."),
+            ("Check research","Custom","Start another trait if a research slot is free."),
+        ]),
+        ("Relaxed exploration",[
+            ("Choose a starting point","Custom","Travel to a wayshrine in a zone you feel like exploring."),
+            ("Follow a side quest","Custom","Pick up a story nearby and follow it at your own pace."),
+            ("Discover a landmark","Custom","Visit an undiscovered location along the way."),
+            ("Explore a delve","Custom","Look for the local story and skyshard."),
+            ("Mark a place to return to","Custom","Save a favorite spot in your session notes."),
+        ]),
+        ("Gold farming",[
+            ("Choose a farming route","Custom","Pick a resource or item to gather and note your starting location."),
+            ("Gather materials","Custom","Run the route and note how many items you collected."),
+            ("Sell or list items","Custom","Record direct sales and listing fees in Economy."),
+            ("Collect trader proceeds","Custom","Record gold when it arrives. Leave unsold listings out of income."),
+            ("Review net profit","Custom","Compare income and expenses for the session, excluding bank transfers."),
+        ]),
+    ].into_iter().map(|(name,steps)|Plan{
+        name:name.into(), steps:steps.into_iter().map(|(title,kind,instructions)|Activity{
+            title:title.into(),kind:kind.into(),instructions:instructions.into(),..Default::default()
         }).collect(),..Default::default()
     }).collect()
 }
@@ -92,6 +116,8 @@ pub fn read(data:&Value)->Result<Book>{
 }
 #[derive(Default)]
 pub struct State {
+    pub notes:std::cell::OnceCell<iced::widget::text_editor::Content>,
+    pub expanded:Option<usize>,pub custom_zone:Option<bool>,
     pub plan_expanded:bool,pub focus:bool,pub picking:bool,pub group:String,pub chosen:Vec<(String,String,String)>,
     pub filters:[String;6],pub dragging:Option<usize>,pub over:Option<usize>,pub cache:crate::scenery::Cache,
     pub deleting: Option<(usize,Value)>,
@@ -100,7 +126,7 @@ pub struct State {
 }
 #[derive(Debug,Clone)]
 pub enum Action {
-    ShowPlan(bool),Focus,Picker(bool),Group(String),Mark((String,String,String),bool),Insert,
+    NoteEdit(iced::widget::text_editor::Action),Expand(usize),CustomZone(bool),ShowPlan(bool),Focus,Picker(bool),Group(String),Mark((String,String,String),bool),Insert,
     Filter(usize,String),Clear,HistoryFor(String,usize),Carry(usize),Photo(bool),Recover(bool),
     Drag(usize),Hover(usize),DropStep(bool),
     AskDelete(usize), KeepSession, DeleteSession,
@@ -189,7 +215,7 @@ impl App {
         let mut book=read(&self.reference.data)?;
         let top=||iced::widget::scrollable::snap_to(iced::widget::scrollable::Id::new("main"),iced::widget::scrollable::RelativeOffset::START);
         if let Some(p)=book.active.as_mut(){
-            if self.play.fight.is_none() && p.checkpoint.is_some() && !matches!(a,Recover(_)|Open(_)|ShowPlan(_)|Focus|Recap(_)|Report(_)|Field("notes",_)){
+            if self.play.fight.is_none() && p.checkpoint.is_some() && !matches!(a,Recover(_)|Open(_)|ShowPlan(_)|Focus|Recap(_)|Report(_)|NoteEdit(_)|Field("notes",_)){
                 return Err("Review the interrupted timer before changing activities.".into())
             }
             if !self.play.clock.running(){p.seconds+=p.elapsed;p.elapsed=0;}
@@ -197,10 +223,10 @@ impl App {
         let starting=book.active.is_none() && matches!(a,Save(false)) && self.play.editing_template.is_none();
         let st=&mut self.play;
         if matches!(a,Edit|New(_)|Template(_)|Cancel|Open(_)|Carry(_)){
-            st.picking=false;st.chosen.clear();st.group.clear();st.query.clear();st.dragging=None;st.over=None;
+            st.expanded=None;st.custom_zone=None;st.picking=false;st.chosen.clear();st.group.clear();st.query.clear();st.dragging=None;st.over=None;
         }
         if !matches!(a,DeleteSession) { st.deleting = None; }
-        if st.fight.is_some() && !matches!(a,Focus|ShowPlan(_)|Encounter(_)|Timing(_)|Field("notes",_)|Open(_)|Cancel){
+        if st.fight.is_some() && !matches!(a,Focus|ShowPlan(_)|Encounter(_)|Timing(_)|NoteEdit(_)|Field("notes",_)|Open(_)|Cancel){
             return Err("Stop the encounter timer before switching activities.".into());
         }
         if !matches!(a,Encounter(Control::Reset)) {st.reset_pending=false}
@@ -219,13 +245,13 @@ impl App {
                 let p=st.draft.as_mut().ok_or("Missing plan")?;
                 if !st.chosen.is_empty(){p.selected=p.steps.len()}
                 for (kind,title,key) in st.chosen.drain(..){p.steps.push(Activity{kind,title,key,..Default::default()})}
-                st.picking=false;st.query.clear();return Ok(top())
+                st.picking=false;st.expanded=None;st.query.clear();return Ok(top())
             }
             Drag(i)=>{st.dragging=Some(i);st.over=None;return Ok(Task::none())}
             Hover(i)=>{if st.dragging.is_some(){st.over=Some(i)}return Ok(Task::none())}
             DropStep(ok)=>{
                 if let (Some(i),Some(j),Some(p))=(st.dragging.take(),st.over.take(),st.draft.as_mut()){
-                    if ok && i<p.steps.len() && j<p.steps.len(){let v=p.steps.remove(i);p.steps.insert(j,v);p.selected=j}
+                    if ok && i<p.steps.len() && j<p.steps.len(){let v=p.steps.remove(i);p.steps.insert(j,v);p.selected=j;st.expanded=None}
                 }
                 return Ok(Task::none())
             }
@@ -287,14 +313,15 @@ impl App {
             }
             Open(on)=>{st.focus=false;st.query.clear();st.open=on;st.recap=None;st.confirm=false;return Ok(top())}
             Recap(i)=>{st.recap=Some(i);return Ok(top())}
-            Cancel=>{st.draft=None;st.editing_template=None;st.confirm=false;return Ok(top())}
+            Cancel=>{st.draft=None;st.expanded=None;st.editing_template=None;st.confirm=false;return Ok(top())}
             Edit=>{st.draft=book.active.clone();st.editing_template=None;return Ok(top())}
             New(i)=>{
                 let mut p=starters().into_iter().chain(book.templates.iter().cloned()).nth(i).unwrap_or_default().template();
-                if i<4 {
+                if i==1 {
                     for step in &mut p.steps {
                         if step.kind=="Custom" {
-                            if let Some(t)=self.reference.rows("items").iter().find(|t|t["type"]=="daily" && journal::val(&t["title"]).eq_ignore_ascii_case(&step.title)){
+                            let mut matches=self.reference.rows("items").iter().filter(|t|t["type"]=="daily" && t["archived"]!=true && !journal::val(&t["id"]).is_empty() && journal::val(&t["title"]).eq_ignore_ascii_case(&step.title));
+                            if let (Some(t),None)=(matches.next(),matches.next()){
                                 step.kind="Task".into();step.key=journal::val(&t["id"]);
                             }
                         }
@@ -327,7 +354,25 @@ impl App {
                 }
             }
             Field("search",x)=>{st.query=x;return Ok(Task::none())}
-            Field("notes",x)=>book.active.as_mut().ok_or("No session")?.notes=x,
+            NoteEdit(edit)=>{
+                let plan=book.active.as_mut().ok_or("No session")?;
+                st.notes.get_or_init(||iced::widget::text_editor::Content::with_text(&plan.notes));
+                if let Some(editor)=st.notes.get_mut(){
+                    editor.perform(edit);
+                    let value=editor.lines().map(|line|line.to_string()).collect::<Vec<_>>().join("\n");
+                    if value==plan.notes{return Ok(Task::none())}
+                    plan.notes=value;
+                }
+            }
+            Field("notes",x)=>{st.notes=Default::default();book.active.as_mut().ok_or("No session")?.notes=x}
+            CustomZone(on)=>{st.custom_zone=Some(on);return Ok(Task::none())}
+            Expand(i)=>{
+                if let Some(p)=st.draft.as_mut().filter(|p|i<p.steps.len()){
+                    p.selected=i;
+                    st.expanded=if st.expanded==Some(i){None}else{Some(i)};
+                }
+                return Ok(Task::none())
+            }
             Select(i) if st.draft.is_none()=>{let p=book.active.as_mut().ok_or("No session")?;
                 if i<p.steps.len(){p.selected=i;p.steps[i].skipped=false}}
             Field(..)|Add(..)|Remove(_)|Move(..)|Select(_)=>{
@@ -344,10 +389,10 @@ impl App {
                     },
                     Add(kind,title,key)=>{
                         if !key.is_empty() && p.steps.iter().any(|a|a.kind==kind && a.key==key && a.title==title){return Err("Already in this plan.".into())}
-                        st.picking=false;p.selected=p.steps.len();p.steps.push(Activity{kind,title,key,..Default::default()});
+                        st.picking=false;p.selected=p.steps.len();st.expanded=Some(p.selected);p.steps.push(Activity{kind,title,key,..Default::default()});
                     }
-                    Remove(i) if i<p.steps.len()=>{p.steps.remove(i);p.selected=i.min(p.steps.len().saturating_sub(1))}
-                    Move(i,j) if i<p.steps.len() && j<p.steps.len()=>{p.steps.swap(i,j);p.selected=j}
+                    Remove(i) if i<p.steps.len()=>{st.expanded=None;p.steps.remove(i);p.selected=i.min(p.steps.len().saturating_sub(1))}
+                    Move(i,j) if i<p.steps.len() && j<p.steps.len()=>{p.steps.swap(i,j);p.selected=j;st.expanded=Some(j)}
                     Select(i) if i<p.steps.len()=>p.selected=i,
                     _=>{}
                 }
@@ -453,6 +498,7 @@ impl App {
         }
         self.save_book(book)?;
         use crate::sounds::{notify,Cue};
+        if starting || matches!(a,Finish){self.play.notes=Default::default();}
         if starting{notify(&self.reference.data,Cue::Step)}
         if matches!(a,Finish){notify(&self.reference.data,Cue::Goal);self.play.focus=false;}
         if let Complete(i)=a{if self.reference.data["playSessions"]["active"]["steps"][i]["done"]==true {notify(&self.reference.data,Cue::Task)}}

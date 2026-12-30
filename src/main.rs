@@ -171,12 +171,21 @@ fn main() -> iced::Result {
                 },
             ])
         })
-        .window(window::Settings {
+        .window({
+            let settings = window::Settings {
             size, position,
             min_size: Some(Size::new(360., 164.)),
             exit_on_close_request: false,
             icon,
             ..Default::default()
+            };
+            #[cfg(target_os = "linux")]
+            let settings = {
+                let mut linux = settings;
+                linux.platform_specific.application_id = "eso-command-center-native".into();
+                linux
+            };
+            settings
         })
         .run_with(move || {
             let mut app = initial;

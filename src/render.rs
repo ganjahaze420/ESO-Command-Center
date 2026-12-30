@@ -259,12 +259,13 @@ fn screens() {
                 app.reference.data["characters"]=json!([{"id":"a","name":"Dabs-the-Rosin"}]);
                 app.reference.data["companions"]=json!([{"id":"c","name":"Sharp-as-Night","builds":[{"id":"b","name":"Ice Staff Tank"}]}]);
                 let mut p:session::Plan=serde_json::from_value(json!({
-                    "name":"A morning in Blackwood","character":"a","companion":"c","build":"b","selected":1,
+                    "name":"A morning in Blackwood","zone":"Blackwood","character":"a","companion":"c","build":"b","selected":1,
                     "steps":[{"title":"Crafting writs","kind":"Daily","done":true},
                     {"title":"Defeat Sharpfang","kind":"Companion test","instructions":"Let Sharp fight solo. Record any emergency heals."},
                     {"title":"Complete a delve","kind":"Companion daily"}]
                 })).unwrap();
-                if screen==61 {app.play.draft=Some(p.clone())}
+                if screen==61 {app.play.expanded=Some(1);app.play.draft=Some(p.clone())}
+                if screen==60 {p.notes="Sharp held aggro through the first heavy attack. I stayed out of range and watched how he handled reinforcements without any emergency heals.\nNext run, try the same encounter with a different skill.".into()}
                 if screen==62 {
                     p.steps[1].done=true;p.steps[1].report="sharp".into();p.steps[2].skipped=true;
                     p.notes="Sharp held aggro the entire fight.".into();
@@ -281,6 +282,12 @@ fn screens() {
                 app.reference.data["companions"]=demo_party()["companions"].clone();
                 app.reference.data["playSessions"]=json!({"history":[{"name":"A morning in Blackwood","zone":"Blackwood","companion":"comp_sharp","build":"b4","seconds":2240,"finished":"2026-12-30T13:00:00Z","steps":[{"kind":"Companion test","title":"Sharpfang","done":true},{"kind":"Custom","title":"Explore"}]}]});
                 if screen>79{app.play.draft=Some(Default::default());app.play.picking=screen==81}
+                if screen==80 && w==996 {
+                    let mut plan=session::starters().remove(0);
+                    plan.zone="Jerall Pass".into();
+                    app.play.draft=Some(plan);
+                    app.play.expanded=Some(0);
+                }
             }
             if screen == 63 {
                 use serde_json::json;
@@ -1576,5 +1583,30 @@ fn plan_picker_history_and_interrupted_encounter(){
     let next=app.play.draft.unwrap();
     assert_eq!(next.steps.len(),1);
     assert!(!next.steps[0].skipped && next.steps[0].recorded.is_none());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn session_editor_and_multiline_notes(){
+    use session::Action::*;
+    use iced::widget::text_editor::{Action as Editor,Edit as Change};
+    let (mut app,dir)=isolated("session-notes-wrap");
+    app.setup=None;app.page=0;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    for a in [Open(true),New(0),Field("zone","Jerall Pass".into()),Expand(1),Move(1,0)]{
+        let _=app.session_update(a);
+    }
+    assert_eq!(app.play.expanded,Some(0));
+    let _=app.session_update(Save(false));
+    for edit in [Change::Insert('A'),Change::Enter,Change::Insert('B')]{
+        let _=app.session_update(NoteEdit(Editor::Edit(edit)));
+    }
+    let _=app.session_update(Open(false));
+    let _=app.session_update(Open(true));
+    let p=session::read(&app.reference.data).unwrap().active.unwrap();
+    assert_eq!(p.zone,"Jerall Pass");
+    assert_eq!(p.notes,"A\nB");
+    assert_eq!(p.steps[0].title,"Repeat the same boss");
+    assert!(session::starters().iter().all(|s|s.steps.iter().all(|a|!a.instructions.is_empty())));
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -37,7 +37,73 @@ fn pick(name:&'static str,k:&'static str,id:&str,rows:&[Value])->El<'static>{
         send(Field(k,choices[i].0.clone()))
     }).placeholder("Select").width(Fill).padding(9)].spacing(6).width(Fill).into()
 }
-const ZONES:[&str;8]=["Blackwood","Shadowfen","Murkmire","Western Skyrim","Vvardenfell","Summerset","Northern Elsweyr","Apocrypha"];
+const SCENES:[(&str,&[u8]);56]=[
+    ("Any zone",include_bytes!("../../assets/zones/any-zone.webp")),
+    ("Alik'r Desert",include_bytes!("../../assets/zones/alikr-desert.webp")),
+    ("Apocrypha",include_bytes!("../../assets/zones/apocrypha.webp")),
+    ("Artaeum",include_bytes!("../../assets/zones/artaeum.webp")),
+    ("Auridon",include_bytes!("../../assets/zones/auridon.webp")),
+    ("Bal Foyen",include_bytes!("../../assets/zones/bal-foyen.webp")),
+    ("Bangkorai",include_bytes!("../../assets/zones/bangkorai.webp")),
+    ("Battlegrounds",include_bytes!("../../assets/zones/battlegrounds.webp")),
+    ("Betnikh",include_bytes!("../../assets/zones/betnikh.webp")),
+    ("Blackreach: Arkthzand Cavern",include_bytes!("../../assets/zones/blackreach-arkthzand-cavern.webp")),
+    ("Blackreach: Greymoor Caverns",include_bytes!("../../assets/zones/blackreach-greymoor-caverns.webp")),
+    ("Blackwood",include_bytes!("../../assets/zones/blackwood.webp")),
+    ("Bleakrock Isle",include_bytes!("../../assets/zones/bleakrock-isle.webp")),
+    ("Clockwork City",include_bytes!("../../assets/zones/clockwork-city.webp")),
+    ("Coldharbour",include_bytes!("../../assets/zones/coldharbour.webp")),
+    ("Craglorn",include_bytes!("../../assets/zones/craglorn.webp")),
+    ("Cyrodiil",include_bytes!("../../assets/zones/cyrodiil.webp")),
+    ("Deadlands",include_bytes!("../../assets/zones/deadlands.webp")),
+    ("Deshaan",include_bytes!("../../assets/zones/deshaan.webp")),
+    ("Eastmarch",include_bytes!("../../assets/zones/eastmarch.webp")),
+    ("Eyevea",include_bytes!("../../assets/zones/eyevea.webp")),
+    ("Fargrave",include_bytes!("../../assets/zones/fargrave.webp")),
+    ("Galen and Y'ffelon",include_bytes!("../../assets/zones/galen-and-yffelon.webp")),
+    ("Glenumbra",include_bytes!("../../assets/zones/glenumbra.webp")),
+    ("Gold Coast",include_bytes!("../../assets/zones/gold-coast.webp")),
+    ("Grahtwood",include_bytes!("../../assets/zones/grahtwood.webp")),
+    ("Greenshade",include_bytes!("../../assets/zones/greenshade.webp")),
+    ("Hew's Bane",include_bytes!("../../assets/zones/hews-bane.webp")),
+    ("High Isle and Amenos",include_bytes!("../../assets/zones/high-isle-and-amenos.webp")),
+    ("Imperial City",include_bytes!("../../assets/zones/imperial-city.webp")),
+    ("Imperial Sewers",include_bytes!("../../assets/zones/imperial-sewers.webp")),
+    ("Jerall Pass",include_bytes!("../../assets/zones/jerall-pass.webp")),
+    ("Khenarthi's Roost",include_bytes!("../../assets/zones/khenarthis-roost.webp")),
+    ("Malabal Tor",include_bytes!("../../assets/zones/malabal-tor.webp")),
+    ("Murkmire",include_bytes!("../../assets/zones/murkmire.webp")),
+    ("Northern Elsweyr",include_bytes!("../../assets/zones/elsweyr.webp")),
+    ("Reaper's March",include_bytes!("../../assets/zones/reapers-march.webp")),
+    ("Rivenspire",include_bytes!("../../assets/zones/rivenspire.webp")),
+    ("Shadowfen",include_bytes!("../../assets/zones/shadowfen.webp")),
+    ("Solstice",include_bytes!("../../assets/zones/solstice.webp")),
+    ("Southern Elsweyr",include_bytes!("../../assets/zones/southern-elsweyr.webp")),
+    ("Stonefalls",include_bytes!("../../assets/zones/stonefalls.webp")),
+    ("Stormhaven",include_bytes!("../../assets/zones/stormhaven.webp")),
+    ("Stros M'Kai",include_bytes!("../../assets/zones/stros-mkai.webp")),
+    ("Summerset",include_bytes!("../../assets/zones/summerset.webp")),
+    ("Telvanni Peninsula",include_bytes!("../../assets/zones/telvanni-peninsula.webp")),
+    ("The Brass Fortress",include_bytes!("../../assets/zones/the-brass-fortress.webp")),
+    ("The Earth Forge",include_bytes!("../../assets/zones/the-earth-forge.webp")),
+    ("The Night Market",include_bytes!("../../assets/zones/the-night-market.webp")),
+    ("The Reach",include_bytes!("../../assets/zones/the-reach.webp")),
+    ("The Rift",include_bytes!("../../assets/zones/the-rift.webp")),
+    ("Tideholm",include_bytes!("../../assets/zones/tideholm.webp")),
+    ("Vvardenfell",include_bytes!("../../assets/zones/vvardenfell.webp")),
+    ("West Weald",include_bytes!("../../assets/zones/west-weald.webp")),
+    ("Western Skyrim",include_bytes!("../../assets/zones/skyrim.webp")),
+    ("Wrothgar",include_bytes!("../../assets/zones/wrothgar.webp")),
+];
+#[test]
+fn every_scene_is_distinct_and_decodes(){
+    let mut seen=std::collections::HashSet::new();
+    for (zone,data) in SCENES {
+        assert!(seen.insert(data),"{zone}");
+        let pic=::image::load_from_memory(data).unwrap();
+        assert!(pic.width()>pic.height()*2,"{zone}");
+    }
+}
 fn landscape(p:&Plan,app:&App)->image::Handle{
     if !p.photo.is_empty(){
         use std::hash::{Hash,Hasher};
@@ -46,16 +112,7 @@ fn landscape(p:&Plan,app:&App)->image::Handle{
         let spec=serde_json::json!({"kind":"local","bannerJpeg":p.photo,"stamp":hash.finish().to_string()});
         if let Some(h)=app.play.cache.images(&app.reference.data,&spec,0).sharp{return h}
     }
-    let bytes:&'static [u8]=match p.zone.trim().to_lowercase().as_str(){
-        "shadowfen"=>include_bytes!("../../assets/zones/shadowfen.webp"),
-        "murkmire"=>include_bytes!("../../assets/zones/murkmire.webp"),
-        "western skyrim"=>include_bytes!("../../assets/zones/skyrim.webp"),
-        "vvardenfell"=>include_bytes!("../../assets/zones/vvardenfell.webp"),
-        "summerset"=>include_bytes!("../../assets/zones/summerset.webp"),
-        "northern elsweyr"=>include_bytes!("../../assets/zones/elsweyr.webp"),
-        "apocrypha"=>include_bytes!("../../assets/zones/apocrypha.webp"),
-        _=>include_bytes!("../../assets/zones/blackwood.webp"),
-    };
+    let bytes=SCENES.iter().find(|(z,_)|z.eq_ignore_ascii_case(p.zone.trim())).unwrap_or(&SCENES[0]).1;
     thread_local!{static LAST:std::cell::RefCell<Option<(usize,image::Handle)>>=const{std::cell::RefCell::new(None)};}
     LAST.with(|slot|{
         let mut cache=slot.borrow_mut();
@@ -106,13 +163,23 @@ impl App {
         let data=&self.reference.data;
         let c=arr(data,"companions").iter().find(|c|c["id"]==p.companion).unwrap_or(&Value::Null);
         let builds=arr(data,"playerBuilds").iter().filter(|v|p.character.is_empty()||v["characterId"]==p.character).cloned().collect::<Vec<_>>();
-        let mut art=row![action("Choose screenshot",Photo(false))].spacing(8);
+        let scenes=SCENES.iter().map(|e|e.0).collect::<Vec<_>>();
+        let selected=scenes.iter().copied().find(|z|z.eq_ignore_ascii_case(p.zone.trim()));
+        let custom=self.play.custom_zone.unwrap_or(!p.zone.is_empty() && selected.is_none());
+        let mut location=column![label("Zone")].width(Fill).spacing(6);
+        if custom {
+            location=location.push(field("Enter location","zone",&p.zone));
+        }else{
+            location=location.push(crate::keys::picker(scenes,Some(selected.unwrap_or(if p.zone.is_empty(){"Any zone"}else{"Choose a zone"})),|v:&'static str|
+                send(Field("zone",if v=="Any zone"{String::new()}else{v.into()}))).width(Fill).padding(10));
+        }
+        let mut art=row![action(if custom{"Browse zones"}else{"Custom location"},CustomZone(!custom)),
+            action(if p.photo.is_empty(){"Use screenshot"}else{"Replace screenshot"},Photo(false))].spacing(10);
         if !p.photo.is_empty(){art=art.push(action("Use zone artwork",Photo(true)))}
-        let mut body=column![buttons,strip(p,self,if p.name.is_empty(){"Plan your session".into()}else{p.name.clone()},format!("{} activities   ·   {}",p.steps.len(),if p.zone.is_empty(){"Choose any zone or leave it open"}else{&p.zone})),
+        let body=column![buttons,strip(p,self,if p.name.is_empty(){"Plan your session".into()}else{p.name.clone()},format!("{} activities   ·   {}",p.steps.len(),if p.zone.is_empty(){"Any zone"}else{&p.zone})),
             card(column![
                 row![column![label("Session name"),field("Name this session","name",&p.name)].width(Fill).spacing(6),
-                    column![label("Zone"),row![field("Optional","zone",&p.zone),
-                    crate::keys::picker(ZONES.to_vec(),None::<&str>,|v:&'static str|send(Field("zone",v.into()))).placeholder("Scenes").padding(9)].spacing(6)].width(Fill).spacing(6)].spacing(14),
+                    location].spacing(14),
                 row![pick("Character","character",&p.character,arr(data,"characters")),pick("Player build","player",&p.player,&builds)].spacing(14),
                 row![pick("Companion","companion",&p.companion,arr(data,"companions")),pick("Companion build","build",&p.build,arr(c,"builds"))].spacing(14),
                 art.wrap()
@@ -123,25 +190,35 @@ impl App {
                 .push(row![action("Companion test",Add("Companion test".into(),String::new(),String::new())),action("Player test",Add("Player test".into(),String::new(),String::new())),action("Custom activity",Add("Custom".into(),String::new(),String::new()))].spacing(10).wrap());
             return body.push(card(list)).into()
         }
-        list=list.push(text("Drag the numbered grip to reorder. Select a title to edit.").size(14).style(appearance::paint(MUTED)));
         for (i,a) in p.steps.iter().enumerate(){
-            let current=self.play.over.unwrap_or(p.selected)==i;
-            let mut line=row![iced::widget::mouse_area(container(text(format!("≡  {}",i+1)).style(appearance::paint(GOLD))).padding(6)).interaction(iced::mouse::Interaction::Grab).on_press(send(Drag(i))),crate::keys::button(text(if a.title.is_empty(){a.kind.clone()}else{a.title.clone()}))
-                .width(Fill).padding(8).style(move|theme,status|selection(theme,status,current)).on_press(send(Select(i)))].align_y(Alignment::Center).spacing(6);
-            if i>0 {line=line.push(action("Up",Move(i,i-1)))}
-            if i+1<p.steps.len(){line=line.push(action("Down",Move(i,i+1)))}
-            list=list.push(iced::widget::mouse_area(line).on_enter(send(Hover(i))));
+            let open=self.play.expanded==Some(i);
+            let current=self.play.over.map_or(open,|j|j==i);
+            let title=if a.title.trim().is_empty(){format!("New {}",a.kind.to_lowercase())}else{a.title.clone()};
+            let kind=match a.kind.as_str(){"Custom"=>"Activity",other=>other};
+            let summary=row![text(title).width(Fill).size(px(18)),
+                text(kind.to_owned()).style(appearance::paint(GOLD)).size(px(14)),
+                text(if open{"Done"}else{"Edit"}).style(appearance::paint(SAGE))].spacing(14).align_y(Alignment::Center);
+            let grip=iced::widget::mouse_area(container(text(format!("≡  {}",i+1)).style(appearance::paint(GOLD))).padding(8))
+                .interaction(iced::mouse::Interaction::Grab).on_press(send(Drag(i)));
+            let line=row![grip,crate::keys::button(summary).width(Fill).padding(10)
+                .style(move|theme,status|selection(theme,status,current)).on_press(send(Expand(i)))].spacing(6).align_y(Alignment::Center);
+            list=list.push(iced::widget::horizontal_rule(1)).push(iced::widget::mouse_area(line).on_enter(send(Hover(i))));
             if !a.key.is_empty() && session::source(self,a).is_none(){list=list.push(text("Source unavailable. Remove this row and choose its replacement.").style(appearance::paint(GOLD)))}
+            if open {
+                let mut detail=column![].spacing(9);
+                if a.key.is_empty() && a.report.is_empty() && a.recorded.is_none(){
+                    detail=detail.push(label(if a.kind.ends_with("test"){"Encounter name"}else{"Activity name"}))
+                        .push(field("Enter a name","title",&a.title));
+                }
+                detail=detail.push(label("Instructions")).push(field("What would you like to remember?","instructions",&a.instructions));
+                let mut tools=row![].spacing(10).align_y(Alignment::Center);
+                if i>0{tools=tools.push(action("Move up",Move(i,i-1)))}
+                if i+1<p.steps.len(){tools=tools.push(action("Move down",Move(i,i+1)))}
+                if a.recorded.is_none() && a.report.is_empty(){tools=tools.push(action("Remove from plan",Remove(i)))}
+                list=list.push(container(detail.push(tools.wrap())).padding([6,14]).width(Fill));
+            }
         }
-        let mut detail=column![widget_heading("Activity details")].spacing(10);
-        if let Some(a)=p.steps.get(p.selected){
-            detail=detail.push(text(a.kind.clone()).style(appearance::paint(GOLD)));
-            if a.key.is_empty() && a.report.is_empty(){detail=detail.push(field("Activity or encounter","title",&a.title))}
-            else {detail=detail.push(text(a.title.clone()))}
-            detail=detail.push(label("Instructions")).push(field("Things to remember","instructions",&a.instructions));
-            if a.recorded.is_none() && a.report.is_empty(){detail=detail.push(action("Remove activity",Remove(p.selected)))}
-        }else{detail=detail.push(text("Add an activity below to get started."))}
-        body.push(pair(card(list),card(detail),self.window_width>=1150.)).into()
+        body.push(card(list)).into()
     }
     fn picker_panel(&self,p:&Plan)->El<'static>{
         let data=&self.reference.data;
@@ -189,7 +266,7 @@ impl App {
         if last.is_empty(){sources=sources.push(text("No matching activities left to add."))}
         card(sources)
     }
-    pub(super) fn session_view(&self)->El<'static>{
+    pub(super) fn session_view(&self)->El<'_>{
 
         if let Some(p)=&self.play.draft{return self.plan_editor(p)}
         let book=match session::read(&self.reference.data){Ok(b)=>b,Err(e)=>return text(e).into()};
@@ -316,7 +393,12 @@ impl App {
                 if self.play.fight.is_none() && a.recorded.is_none(){detail=detail.push(action("Skip for now",Skip))}
             }else {detail=detail.push(text("Select another activity or finish your session."))}
             body=body.push(if expanded {pair(card(list),card(detail),self.window_width>=1160.)}else{card(detail)});
-            let notes:El<'static>=if recap{text(p.notes).into()}else{field("Jot down a thought…","notes",&p.notes)};
+            let notes:El<'_>=if recap{text(p.notes).into()}else{
+                let notes=self.play.notes.get_or_init(||iced::widget::text_editor::Content::with_text(&p.notes));
+                iced::widget::text_editor(notes).height(188).padding(12)
+                    .wrapping(iced_core::text::Wrapping::WordOrGlyph)
+                    .on_action(|edit|send(NoteEdit(edit))).into()
+            };
             body=body.push(card(column![editor_heading(12,"Session notes",GOLD),notes].spacing(10)));
         }else{
             let intro=Plan::default();
