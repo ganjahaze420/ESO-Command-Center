@@ -1597,6 +1597,12 @@ fn session_editor_and_multiline_notes(){
         let _=app.session_update(a);
     }
     assert_eq!(app.play.expanded,Some(0));
+    let _=app.session_update(InstructionEdit(0,Editor::Edit(Change::Enter)));
+    let edited=app.play.draft.as_ref().unwrap().steps[0].instructions.clone();
+    assert!(edited.contains('\n'));
+    let _=app.session_update(Expand(1));
+    let _=app.session_update(InstructionEdit(1,Editor::Edit(Change::Insert('!'))));
+    assert!(!app.play.draft.as_ref().unwrap().steps[1].instructions.contains('\n'));
     let _=app.session_update(Save(false));
     for edit in [Change::Insert('A'),Change::Enter,Change::Insert('B')]{
         let _=app.session_update(NoteEdit(Editor::Edit(edit)));
@@ -1605,6 +1611,7 @@ fn session_editor_and_multiline_notes(){
     let _=app.session_update(Open(true));
     let p=session::read(&app.reference.data).unwrap().active.unwrap();
     assert_eq!(p.zone,"Jerall Pass");
+    assert_eq!(p.steps[0].instructions,edited);
     assert_eq!(p.notes,"A\nB");
     assert_eq!(p.steps[0].title,"Repeat the same boss");
     assert!(session::starters().iter().all(|s|s.steps.iter().all(|a|!a.instructions.is_empty())));

@@ -116,6 +116,7 @@ pub fn read(data:&Value)->Result<Book>{
 }
 #[derive(Default)]
 pub struct State {
+    pub instructions:std::cell::OnceCell<iced::widget::text_editor::Content>,
     pub notes:std::cell::OnceCell<iced::widget::text_editor::Content>,
     pub expanded:Option<usize>,pub custom_zone:Option<bool>,
     pub plan_expanded:bool,pub focus:bool,pub picking:bool,pub group:String,pub chosen:Vec<(String,String,String)>,
@@ -126,7 +127,7 @@ pub struct State {
 }
 #[derive(Debug,Clone)]
 pub enum Action {
-    NoteEdit(iced::widget::text_editor::Action),Expand(usize),CustomZone(bool),ShowPlan(bool),Focus,Picker(bool),Group(String),Mark((String,String,String),bool),Insert,
+    InstructionEdit(usize,iced::widget::text_editor::Action),NoteEdit(iced::widget::text_editor::Action),Expand(usize),CustomZone(bool),ShowPlan(bool),Focus,Picker(bool),Group(String),Mark((String,String,String),bool),Insert,
     Filter(usize,String),Clear,HistoryFor(String,usize),Carry(usize),Photo(bool),Recover(bool),
     Drag(usize),Hover(usize),DropStep(bool),
     AskDelete(usize), KeepSession, DeleteSession,
@@ -222,6 +223,9 @@ impl App {
         }
         let starting=book.active.is_none() && matches!(a,Save(false)) && self.play.editing_template.is_none();
         let st=&mut self.play;
+        if matches!(a,Edit|New(_)|Template(_)|Cancel|Open(_)|Carry(_)|Expand(_)|Add(..)|Remove(_)|Insert|Select(_)|Field("instructions",_)){
+            st.instructions=Default::default();
+        }
         if matches!(a,Edit|New(_)|Template(_)|Cancel|Open(_)|Carry(_)){
             st.expanded=None;st.custom_zone=None;st.picking=false;st.chosen.clear();st.group.clear();st.query.clear();st.dragging=None;st.over=None;
         }
@@ -354,6 +358,17 @@ impl App {
                 }
             }
             Field("search",x)=>{st.query=x;return Ok(Task::none())}
+            InstructionEdit(i,edit)=>{
+                if st.expanded!=Some(i){return Ok(Task::none())}
+                if let Some(step)=st.draft.as_mut().and_then(|p|p.steps.get_mut(i)){
+                    st.instructions.get_or_init(||iced::widget::text_editor::Content::with_text(&step.instructions));
+                    if let Some(editor)=st.instructions.get_mut(){
+                        editor.perform(edit);
+                        step.instructions=editor.lines().map(|line|line.to_string()).collect::<Vec<_>>().join("\n");
+                    }
+                }
+                return Ok(Task::none())
+            }
             NoteEdit(edit)=>{
                 let plan=book.active.as_mut().ok_or("No session")?;
                 st.notes.get_or_init(||iced::widget::text_editor::Content::with_text(&plan.notes));

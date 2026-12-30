@@ -152,7 +152,7 @@ fn pair(a:El<'static>,b:El<'static>,wide:bool)->El<'static>{
     else {column![a,b].spacing(12).into()}
 }
 impl App {
-    fn plan_editor(&self,p:&Plan)->El<'static>{
+    fn plan_editor(&self,p:&Plan)->El<'_>{
         if self.play.picking {return self.picker_panel(p)}
         let editing=self.play.editing_template.is_some();
         let active=self.reference.data["playSessions"]["active"].is_object();
@@ -210,7 +210,10 @@ impl App {
                     detail=detail.push(label(if a.kind.ends_with("test"){"Encounter name"}else{"Activity name"}))
                         .push(field("Enter a name","title",&a.title));
                 }
-                detail=detail.push(label("Instructions")).push(field("What would you like to remember?","instructions",&a.instructions));
+                let instructions=self.play.instructions.get_or_init(||iced::widget::text_editor::Content::with_text(&a.instructions));
+                detail=detail.push(label("Instructions")).push(iced::widget::text_editor(instructions)
+                    .height(92).padding(10).wrapping(iced::advanced::text::Wrapping::WordOrGlyph)
+                    .on_action(move|edit|send(InstructionEdit(i,edit))));
                 let mut tools=row![].spacing(10).align_y(Alignment::Center);
                 if i>0{tools=tools.push(action("Move up",Move(i,i-1)))}
                 if i+1<p.steps.len(){tools=tools.push(action("Move down",Move(i,i+1)))}
