@@ -37,7 +37,43 @@ fn occupy(heights: &mut [f32], column: usize, span: usize, y: f32, height: f32) 
     }
 }
 
+pub struct Glass {
+    pub blur:Option<iced::widget::image::Handle>,
+    pub opacity:f32,pub dim:f32,pub edge:bool,pub shadow:bool,
+    pub width:f32,pub height:f32,pub rail:bool,
+}
+impl Glass {
+    fn paint(&self,renderer:&mut iced::Renderer,bounds:Rectangle,viewport:&Rectangle,hover:bool,theme:&iced::Theme){
+        use iced::advanced::{Renderer as _,image::{Image,Renderer as _}};
+        use iced::{Color,Border};
+        let Some(clip)=bounds.intersection(viewport) else{return};
+        if let Some(handle)=&self.blur {
+            let dimensions=renderer.measure_image(handle);
+            let scale=(self.width/dimensions.width as f32).max(self.height/dimensions.height as f32);
+            let w=dimensions.width as f32*scale;
+            let h=dimensions.height as f32*scale;
+            let rect=Rectangle{x:viewport.x+if self.rail{-242.}else{0.}+(self.width-w)*0.5,
+                y:viewport.y+(self.height-h)*0.5,width:w,height:h};
+            renderer.with_layer(clip,|r|r.draw_image(Image::new(handle.clone()),rect));
+        }
+        let bright=crate::appearance::palette(theme).light();
+        let mut color=if bright{Color::from_rgb8(243,240,222)}else{Color::from_rgb8(14,32,25)};
+        color.a=1.-(1.-self.opacity)*(1.-self.dim);
+        let border=Color::from_rgba(0.96,0.81,0.55,if hover{0.85}else if self.edge{0.49}else{0.12});
+        renderer.fill_quad(renderer::Quad{
+            bounds,border:Border{radius:12.into(),width:1.,color:border},
+            shadow:iced::Shadow{color:Color::from_rgba(0.,0.,0.,if self.shadow{0.32}else{0.}),
+                offset:Vector::new(0.,4.),blur_radius:if self.shadow{12.}else{0.}},
+        },color);
+        if self.edge && bounds.width>28. {
+            renderer.fill_quad(renderer::Quad{bounds:Rectangle{x:bounds.x+14.,y:bounds.y+1.,width:bounds.width-28.,height:1.},..Default::default()},Color::from_rgba(1.,0.93,0.7,0.21));
+        }
+    }
+}
+
 pub struct Masonry<'a, Message> {
+    free:Option<(f32,Vec<crate::scenery::BoxPos>,bool)>,
+    glass:Option<Glass>,
     columns: usize,
     unit: f32,
     spans: Vec<usize>,
@@ -45,6 +81,14 @@ pub struct Masonry<'a, Message> {
 }
 
 impl<'a, Message> Masonry<'a, Message> {
+    pub fn panel(widget:Element<'a,Message>,glass:Glass)->Self{
+        let mut v=Self::new(1,0.,vec![(1,widget)]);
+        v.glass=Some(glass);v
+    }
+    pub fn free(height:f32,items:Vec<(crate::scenery::BoxPos,Element<'a,Message>)>,guides:bool)->Self{
+        let (boxes,children)=items.into_iter().unzip();
+        Self{free:Some((height,boxes,guides)),glass:None,columns:1,unit:0.,spans:vec![],children}
+    }
     pub fn new(columns: u64, unit: f32, items: Vec<(u64, Element<'a, Message>)>) -> Self {
         let (spans, children) = items
             .into_iter()
@@ -52,6 +96,7 @@ impl<'a, Message> Masonry<'a, Message> {
             .unzip();
 
         Self {
+            free:None,glass:None,
             columns: columns.clamp(1, 4) as usize,
             unit,
             spans,
@@ -82,6 +127,19 @@ impl<'a, Message> Widget<Message, iced::Theme, iced::Renderer> for Masonry<'a, M
         renderer: &iced::Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
+        if self.glass.is_some(){
+            let node=self.children[0].as_widget().layout(&mut tree.children[0],renderer,limits);
+            return layout::Node::with_children(node.size(),vec![node])
+        }
+        if let Some((height,boxes,_))=&self.free{
+            let width=limits.max().width;
+            let nodes=self.children.iter().zip(&mut tree.children).zip(boxes).map(|((child,state),b)|{
+                let size=Size::new(b.w.min(width),b.h);
+                let limits=layout::Limits::new(size,size);
+                child.as_widget().layout(state,renderer,&limits).move_to(Point::new(b.x.min((width-size.width).max(0.)),b.y))
+            }).collect();
+            return layout::Node::with_children(Size::new(width,*height),nodes)
+        }
         let total_width = self.unit * self.columns as f32 + GAP * (self.columns - 1) as f32;
 
         let width = total_width.min(limits.max().width).max(1.0);
@@ -156,9 +214,9 @@ impl<'a, Message> Widget<Message, iced::Theme, iced::Renderer> for Masonry<'a, M
 
         for ((child, state), child_layout) in self
             .children
-            .iter_mut()
-            .zip(&mut tree.children)
-            .zip(layout.children())
+            .iter_mut().rev()
+            .zip(tree.children.iter_mut().rev())
+            .zip(layout.children().rev())
         {
             let status = child.as_widget_mut().on_event(
                 state,
@@ -173,6 +231,7 @@ impl<'a, Message> Widget<Message, iced::Theme, iced::Renderer> for Masonry<'a, M
 
             if status == event::Status::Captured {
                 result = event::Status::Captured;
+                if self.free.is_some(){break}
             }
         }
 
@@ -210,6 +269,20 @@ impl<'a, Message> Widget<Message, iced::Theme, iced::Renderer> for Masonry<'a, M
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
+        if let Some(glass)=&self.glass{
+            glass.paint(renderer,layout.bounds(),viewport,cursor.is_over(layout.bounds()),theme);
+        }
+        if matches!(self.free,Some((_,_,true))){
+            use iced::advanced::Renderer as _;
+            let b=layout.bounds();
+            let ink=iced::Color::from_rgba(0.95,0.8,0.5,0.24);
+            for x in (0..b.width as usize).step_by(48){
+                renderer.fill_quad(renderer::Quad{bounds:Rectangle{x:b.x+x as f32,width:1.,..b},..Default::default()},ink);
+            }
+            for y in (0..b.height as usize).step_by(48){
+                renderer.fill_quad(renderer::Quad{bounds:Rectangle{y:b.y+y as f32,height:1.,..b},..Default::default()},ink);
+            }
+        }
         for ((child, state), child_layout) in self
             .children
             .iter()

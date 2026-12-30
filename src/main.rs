@@ -12,6 +12,7 @@ mod crafting;
 mod cycles;
 mod dashboard;
 mod dashboard_layout;
+mod scenery;
 mod data;
 mod economy;
 mod journal;
@@ -139,7 +140,7 @@ fn main() -> iced::Result {
                 } else if app.page == 0 && app.dashboard_customizing {
                     iced::event::listen_with(|event, status, _| match event {
                         iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => {
-                            Some(Msg::DashboardPointerMoved(position.x))
+                            Some(Msg::DashboardPointerMoved(position))
                         }
                         iced::Event::Mouse(iced::mouse::Event::ButtonReleased(
                             iced::mouse::Button::Left,
@@ -210,6 +211,7 @@ struct App {
     dashboard_dragging: Option<String>,
     dashboard_drop_target: Option<String>,
     dashboard_resize: Option<dashboard::Resize>,
+    scenery: scenery::State,
     dashboard_cursor_x: f32,
     companions: companions::State,
     setup: Option<setup::Setup>,
@@ -276,7 +278,8 @@ enum Msg {
     DashboardDragCancel,
     DashboardResizeStart(String),
     DashboardResizeCancel,
-    DashboardPointerMoved(f32),
+    Scene(scenery::Action),
+    DashboardPointerMoved(iced::Point),
     DashboardPointerReleased(bool),
     Companion(companions::Action),
     Setup(setup::Action),
@@ -392,6 +395,7 @@ impl App {
             dashboard_dragging: None,
             dashboard_drop_target: None,
             dashboard_resize: None,
+            scenery: Default::default(),
             dashboard_cursor_x: 0.0,
             companions: companions::State::default(),
             setup: store.needs_setup().then(setup::Setup::initial),
@@ -432,6 +436,7 @@ impl App {
         // Also accept size events while the workspace is locked or restoring.
         if let Msg::Viewport(size)=m {
             if size.width > 0. && size.height > 0. {
+                self.scenery.drag=None;
                 self.window_width=size.width;
                 self.window_height=size.height;
                 self.dashboard_resize=None;
@@ -441,7 +446,7 @@ impl App {
                     if !ed.focused() && size.width < 1000. {ed.side=false;}
                 }
             }
-            return Task::none();
+            return window::get_latest().and_then(window::get_maximized).map(|b|Msg::Scene(scenery::Action::Maximized(b)));
         }
         if let Msg::Tab(reverse)=m {
             return (if reverse {iced::widget::focus_previous()}else{iced::widget::focus_next()}).chain(keys::reveal())
@@ -516,6 +521,7 @@ impl App {
         }
         self.track(&m);
         match m {
+            Msg::Scene(action)=>return self.scene_update(action),
             Msg::Version(action)=>return self.version_update(action),
             Msg::PinnedView(i, b) => {
                 self.pinned_done[i] = b;
@@ -684,7 +690,9 @@ impl App {
             _ => {}
         }
         match &m {
-            Msg::DashboardPointerMoved(x) => {
+            Msg::DashboardPointerMoved(p) => {
+                self.scene_move(*p);
+                let x=&p.x;
                 self.dashboard_cursor_x = *x;
 
                 if let Some(resize) = &mut self.dashboard_resize {
@@ -726,11 +734,13 @@ impl App {
             }
 
             Msg::DashboardResizeCancel => {
+                self.scenery.drag=None;
                 self.dashboard_resize = None;
                 return Task::none();
             }
 
             Msg::DashboardPointerReleased(ignored) => {
+                self.scene_release();
                 if let Some(resize) = self.dashboard_resize.take() {
                     if self.store.native
                         && self.page == 0
@@ -813,6 +823,7 @@ impl App {
             }
 
             Msg::DashboardDragCancel => {
+                self.scenery.drag=None;
                 self.dashboard_resize = None;
                 self.dashboard_dragging = None;
                 self.dashboard_drop_target = None;
@@ -954,6 +965,9 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
+                self.scenery.drag=None;
+                self.scenery.editor=None;
+                self.scenery.reset=false;
                 self.versions=None;
                 self.managing_tasks=false;
                 if i==14 && self.store.native {

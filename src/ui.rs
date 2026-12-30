@@ -16,6 +16,7 @@ mod privacy_view;
 mod task_view;
 mod session_view;
 mod productivity;
+mod scenery_view;
 use super::*;
 use iced::{
     widget::{
@@ -133,6 +134,7 @@ fn widget_title(scheme: &appearance::Scheme, page: usize, name: &'static str) ->
 }
 
 fn card<'a>(body: impl Into<El<'a>>) -> El<'a> {
+    if scenery_view::FLAT.with(|f|f.get()){return container(body).width(Fill).padding(16).into()}
     container(body)
         .width(Fill)
         .style(|theme| container::Style {
@@ -427,12 +429,17 @@ impl App {
                 .spacing(10),
             );
         }
+        let art=&self.reference.data["settings"]["dashboardArt"];
+        let wallpaper=if self.page==0 && self.store.native && !self.play.open && self.scenery.editor.is_none(){
+            scenery_view::wallpaper(self).sharp
+        }else{None};
+        let translucent=wallpaper.is_some() && art["rail"]==true;
         let rail = container(rail_body)
             .padding(16)
             .width(SIDEBAR)
             .height(Fill)
-            .style(|theme| container::Style {
-                background: Some(crate::appearance::palette(theme).rail.into()),
+            .style(move |theme| container::Style {
+                background: Some(Color{a:if translucent{0.82}else{1.},..appearance::palette(theme).rail}.into()),
                 ..Default::default()
             });
         if self.page == 12 {
@@ -450,7 +457,7 @@ impl App {
 
         if in_session {
             header=header.push(horizontal_space()).push(card_action("Dashboard",Msg::Session(session::Action::Open(false))));
-        } else if self.page==0 && self.store.native {
+        } else if self.page==0 && self.store.native && self.scenery.editor.is_none() {
             header=header.push(horizontal_space()).push(card_action(
                 if self.dashboard_customizing {"Done customizing"} else {"Customize"},
                 Msg::Tracker(tasks::Action::DashboardCustomize)));
@@ -483,6 +490,7 @@ impl App {
                 .style(|theme| surface(theme, PANEL, EDGE)))
         }
         main = main.push(match self.page {
+            0|13 if self.scenery.editor.is_some()=>self.art_settings(self.scenery.editor.as_ref().unwrap()),
             0 if in_session => self.session_view(),
             0 => self.dashboard(),
             1 => self.checklist(),
@@ -529,9 +537,7 @@ impl App {
             && self.journal.editing() && self.journal.ask.is_none() {
             column![self.encounter_timer(),page].width(Fill).height(Fill).into()
         } else { page.into() };
-        if !floating {
-            return row![rail, page].into();
-        }
+
         let navigation = container(
             row![
                 crate::keys::button(destination(0, "Dashboard", self.scheme().theme().extended_palette().primary.base.text, self.compact())).on_press(Msg::Page(0)),
@@ -549,11 +555,16 @@ impl App {
             .height(Fill)
             .align_x(Alignment::Center)
             .align_y(Alignment::End);
-        row![
-            rail,
-            iced::widget::stack![page, overlay].width(Fill).height(Fill)
-        ]
-        .into()
+        let page:El<'_>=if floating{iced::widget::stack![page,overlay].width(Fill).height(Fill).into()}else{page};
+        if let Some(h)=wallpaper{
+            let background=iced::widget::stack![
+                image(h).width(Fill).height(Fill).content_fit(iced::ContentFit::Cover),
+                scenery_view::shade(scenery::number(art,"dim",28,0,85))
+            ].width(Fill).height(Fill);
+            if translucent{return iced::widget::stack![background,row![rail,page]].width(Fill).height(Fill).into()}
+            return row![rail,iced::widget::stack![background,page].width(Fill).height(Fill)].into()
+        }
+        row![rail,page].into()
     }
 
     fn character_overview(&self) -> El<'_> {
@@ -704,23 +715,33 @@ impl App {
         let order = dash::order(settings);
         let mut body = Column::new().spacing(16);
 
-        let aligned = settings["nativeDashboardRows"] != false;
+        let free=self.store.native && settings["freeDashboard"]==true;
+        let cfg=&settings["dashboardArt"];
+        let aligned=!free && settings["nativeDashboardRows"]!=false;
+        let pic=scenery_view::wallpaper(self);
         let zone = setup::zone(settings);
         let server = s(settings, "server");
         let mut toolbar = row![crate::typography::label(format!("{}   ·   {zone}",
             if server.is_empty() { "NA" } else { server })).style(appearance::paint(MUTED))]
             .align_y(Alignment::Center).spacing(12);
         if self.store.native {
-            toolbar=toolbar.push(card_action(if d["playSessions"]["active"].is_object() {"Resume session"}else{"Start session"},Msg::Session(session::Action::Open(true)))).push(self.dashboard_character_filter())
-                .push(card_action(if aligned {"Custom grid"} else {"Aligned rows"},
-                    Msg::Tracker(tasks::Action::DashboardRows(!aligned))));
+            toolbar=toolbar.push(card_action(if d["playSessions"]["active"].is_object() {"Resume session"}else{"Start session"},Msg::Session(session::Action::Open(true)))).push(self.dashboard_character_filter());
+            if free{
+                toolbar=toolbar.push(card_action(if self.scenery.fallback{"Return to layout"}else{"List view"},Msg::Scene(scenery::Action::ToggleFallback)));
+            }
+            if !aligned{toolbar=toolbar.push(card_action("Aligned rows",Msg::Tracker(tasks::Action::DashboardRows(true))))}
+            if aligned || free{toolbar=toolbar.push(card_action("Custom grid",Msg::Tracker(tasks::Action::DashboardRows(false))))}
+            if !free{toolbar=toolbar.push(card_action("Freeform",Msg::Scene(scenery::Action::Free(true))))}
+            if self.dashboard_customizing{toolbar=toolbar.push(card_action("Appearance",Msg::Scene(scenery::Action::Settings)))}
         }
         body=body.push(toolbar.wrap());
         if self.store.native && self.dashboard_customizing && aligned {
             body=body.push(crate::typography::label("Aligned rows group key widgets automatically. Switch to Custom grid to use your saved positions and widths.").style(appearance::paint(MUTED)));
         }
 
-        if self.store.native && self.dashboard_customizing {
+        if free && self.dashboard_customizing{
+            body=body.push(self.free_controls());
+        }else if self.store.native && self.dashboard_customizing {
             let mut panel = column![
                 crate::typography::label("Customize Dashboard").size(crate::typography::px(21)).style(crate::appearance::paint(SAGE)),
                 crate::typography::label(
@@ -836,6 +857,7 @@ impl App {
             body = body.push(card(panel));
         }
 
+        scenery_view::FLAT.with(|f|f.set(cfg["glass"]==true));
         let timers = cycles::countdowns(settings, chrono::Utc::now());
 
         let mut tasks = column![row![
@@ -892,10 +914,10 @@ impl App {
         let mut widgets: Vec<(&str, El<'_>)> = Vec::new();
 
         for (key, index) in [("daily_reset", 0), ("weekly_reset", 1)] {
-            if dash::visible(settings, key) {
+            if free || dash::visible(settings, key) {
                 let seconds = timers.as_ref().map(|times| times[index]).unwrap_or(-1);
                 widgets.push((key, reset_gauge::widget(
-                    self.scheme(), index == 1, seconds, settings["autoReset"] != false, aligned && !self.dashboard_customizing,
+                    self.scheme(), index == 1, seconds, settings["autoReset"] != false, free || aligned && !self.dashboard_customizing,
                 )));
             }
         }
@@ -905,7 +927,7 @@ impl App {
             ("weekly_summary", 3),
             ("goal_summary", 4),
         ] {
-            if !dash::visible(settings, key) {
+            if !free && !dash::visible(settings, key) {
                 continue;
             }
             let all = self
@@ -958,22 +980,22 @@ impl App {
         }
 
         if self.store.native {
-            if dash::visible(settings, "character") {
+            if free || dash::visible(settings, "character") {
                 widgets.push(("character", self.character_overview()))
             }
-            if dash::visible(settings, "research") {
+            if free || dash::visible(settings, "research") {
                 if let Some(active) = self.research_widget() {
                     widgets.push(("research", active));
                 }
             }
-            if dash::visible(settings, "economy") {
+            if free || dash::visible(settings, "economy") {
                 widgets.push(("economy", self.gold_widget()));
             }
-            if dash::visible(settings, "gold_goal") {
+            if free || dash::visible(settings, "gold_goal") {
                 widgets.push(("gold_goal", self.goal_widget()));
             }
         }
-        if self.store.native && dash::visible(settings,"companion_daily") {
+        if free || self.store.native && dash::visible(settings,"companion_daily") {
             widgets.push(("companion_daily",self.routine_panel(true)));
         }
         widgets.push(("checklist", card(tasks)));
@@ -992,6 +1014,14 @@ impl App {
                 .spacing(10),
             ),
         ));
+
+        if self.store.native{widgets.push(("session",self.session_card()))}
+        scenery_view::FLAT.with(|f|f.set(false));
+        if cfg["hideEmpty"]==true && !self.dashboard_customizing{
+            widgets.retain(|(k,_)|self.populated(k));
+        }
+        if free{return body.push(self.free_board(widgets,&pic)).into()}
+        widgets=widgets.into_iter().map(|(k,v)|(k,scenery_view::glass(self,k,&pic,v))).collect();
 
         if aligned && !self.dashboard_customizing && self.store.native {
             // Move only visible widgets into the overview. Leave the rest in their saved grid.
@@ -1508,6 +1538,7 @@ column![crate::typography::label("Replace the native workspace with the previous
         column![
             text_input("Search settings…","").on_input(|q|Msg::Find(find::Action::Query(q))).on_submit(Msg::Find(find::Action::Settings)).padding(10),
             self.preference_summary(),
+            card_action("Dashboard Appearance",Msg::Scene(scenery::Action::Settings)),
             self.privacy_controls(),
             self.workspace_controls(),
             self.backups_panel(),

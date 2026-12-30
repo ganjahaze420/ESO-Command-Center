@@ -32,12 +32,14 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..74 {
-            if page>=66 && w!=996 {continue}
+        for page in 0..77 {
+            app.scenery=Default::default();app.dashboard_customizing=false;
+            app.window_height=h as f32;
+            if (66..=73).contains(&page) && w!=996 {continue}
             if page>=64 && !matches!(w,996|1440){continue}
             app.economy.history=false;
             app.versions=None;
-            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=73) {continue;}
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62) {
                 continue;
             }
@@ -79,7 +81,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
-                64=>6,65=>11,66..=73=>17,
+                64=>6,65=>11,66..=73=>17,74..=76=>0,
                 _ => screen,
             };
             if screen == 15 {
@@ -302,7 +304,7 @@ fn screens() {
                 app.economy.month=chrono::NaiveDate::from_ymd_opt(2026,12,1);
                 app.economy.day=Some(17);
             }
-            if screen>=66 {
+            if (66..=73).contains(&screen) {
                 use serde_json::json;
                 let mut data=demo_party();
                 let j=screen-66;
@@ -316,6 +318,24 @@ fn screens() {
                 app.companions=companions::State::load(&data);
                 app.companions.featured=journal::val(&data["companions"][j]["id"]);
                 app.reference.data=data;
+            }
+            if screen>=74{
+                use serde_json::json;
+                app.play=Default::default();
+                app.store.native=true;
+                app.dashboard_customizing=screen==75;
+                app.reference.data=demo_party();
+                let d=&mut app.reference.data;
+                d["settings"]["freeDashboard"]=json!(true);
+                d["settings"]["dashboardArt"]=json!({"glass":true,"art":{"default":{"kind":"blackwood"}}});
+                d["startingBalances"]=json!({"carried":42500,"bank":700000});
+                d["items"]=json!([{"id":"a","title":"Crafting writs","type":"daily","pinned":true},{"id":"b","title":"Complete a delve","type":"daily","pinned":true}]);
+                d["playSessions"]=json!({"active":{"name":"A morning in Blackwood","steps":[{"kind":"Daily","title":"Writs","done":true},{"kind":"Companion test","title":"Sharpfang"}]}});
+                if screen==76{
+                    app.scenery.editor=Some(d["settings"]["dashboardArt"].clone());
+                    app.scenery.scope="default".into();
+                    app.scenery.widget="daily_reset".into();
+                }
             }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),
@@ -351,7 +371,7 @@ fn screens() {
                     // Keep the companion report comparison in the session/report preview bundle.
                     let preview=match screen {
                         63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
-                        66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
+                        74..=76=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
                     };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
                         .unwrap()
@@ -1419,5 +1439,43 @@ fn session_plan_toggle_does_not_interrupt_encounter(){
         assert!(app.play.fight.as_ref().unwrap().running());
         assert_eq!(app.reference.data,data);
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn scene_switches_and_round_trips(){
+    use serde_json::json;
+    use scenery::Action::*;
+    let (mut app,dir)=isolated("dashboard-art");
+    app.setup=None;
+    let mut data=setup::fresh();
+    data["characters"]=json!([{"id":"player","name":"Warden"}]);
+    data["companions"]=json!([{"id":"sharp","name":"Sharp-as-Night"}]);
+    data["playSessions"]=json!({"active":{"character":"player","companion":"sharp","zone":"Blackwood","name":"Session"}});
+    app.store.start(&mut app.reference,data).unwrap();
+    app.page=0;
+    let pair=scenery::scope("player","sharp");
+    let who=scenery::scope("player","");
+    let jpeg=companions::banner::import(include_bytes!("../assets/blackwood.webp")).unwrap();
+    for a in [Settings,Config("glass",json!(true)),Config("zones",json!(true)),Scope("zone:blackwood".into()),Art("blackwood".into(),"".into()),
+        Scope(who.clone()),Art("classic".into(),"".into()),Scope(pair.clone()),Config("perScene",json!(true))]{
+        let _=app.scene_update(a);
+    }
+    app.scenery.editor.as_mut().unwrap()["art"][&pair]=json!({"kind":"local","bannerJpeg":jpeg,"bannerZoom":120});
+    for a in [Apply,Free(true),Lock("economy".into(),true),Visible("session".into(),false)]{let _=app.scene_update(a);}
+    let d=&app.reference.data;
+    assert_eq!(scenery::current(d,""),pair);
+    let key=scenery::layout_key(d,"",false);
+    assert_ne!(key,scenery::layout_key(d,"",true));
+    assert_eq!(d["settings"]["freeBoards"][&key]["locked"]["economy"],true);
+    let zip=dir.join("scene.zip");
+    backup::export(&dir,&zip,d.clone(),Some(&app.planner)).unwrap();
+    let mut back=backup::prepare(&zip,false).unwrap().data;
+    assert_eq!(back["settings"]["dashboardArt"],d["settings"]["dashboardArt"]);
+    assert_eq!(back["settings"]["freeBoards"],d["settings"]["freeBoards"]);
+    back["settings"]["dashboardArt"]["art"][&pair]=json!(null);
+    assert_eq!(scenery::current(&back,""),who);
+    back["settings"]["dashboardArt"]["art"][&who]=json!(null);
+    assert_eq!(scenery::current(&back,""),"zone:blackwood");
     std::fs::remove_dir_all(dir).unwrap();
 }

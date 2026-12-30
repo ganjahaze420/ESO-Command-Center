@@ -370,10 +370,14 @@ impl App {
             }
             DashboardRows(enabled) => {
                 let mut next = data.clone();
+                next["settings"]["freeDashboard"]=json!(false);
                 next["settings"]["nativeDashboardRows"] = json!(enabled);
                 return self.store.write_workspace(&mut self.reference, next, false);
             }
             DashboardCustomize => {
+                self.scenery.drag=None;
+                self.scenery.reset=false;
+                self.scenery.list=false;
                 self.dashboard_customizing = !self.dashboard_customizing;
                 self.dashboard_reset_pending = false;
                 return Ok(());

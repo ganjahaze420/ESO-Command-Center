@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-pub const WIDGETS: [(&str, &str, u64); 17] = [
+pub const WIDGETS: [(&str, &str, u64); 18] = [
     ("daily_reset", "Daily reset", 2),
     ("weekly_reset", "Weekly reset", 2),
     ("daily_summary", "Daily completion", 1),
@@ -18,6 +18,7 @@ pub const WIDGETS: [(&str, &str, u64); 17] = [
     ("economy", "Economy", 2),
     ("gold_goal", "Gold goal", 2),
     ("research", "Active research", 2),
+    ("session","Today’s Session",2),
 ];
 
 pub fn valid(key: &str) -> bool {
@@ -55,7 +56,7 @@ pub fn visible(settings: &Value, key: &str) -> bool {
         return value;
     }
 
-    if key=="companion_daily" {return false;}
+    if key=="companion_daily" || key=="session" {return false;}
     let legacy = match key {
         "daily_summary" | "weekly_summary" | "goal_summary" => "summary",
         "daily_reset" | "weekly_reset" => "resets",

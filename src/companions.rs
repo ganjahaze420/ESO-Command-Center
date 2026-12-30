@@ -287,7 +287,7 @@ pub fn choices(v: &Value) -> Vec<(usize, usize)> {
         .flat_map(|(i, c)| (0..rows(c, "builds").len()).map(move |j| (i, j)))
         .collect()
 }
-fn decode(bytes: &[u8]) -> Result<image::DynamicImage> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<image::DynamicImage> {
     let mut reader = image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|e| e.to_string())?;

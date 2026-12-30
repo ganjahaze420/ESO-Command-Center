@@ -333,3 +333,8 @@ mod tests {
         assert_eq!(c["photo"], "separate");
     }
 }
+
+pub(crate) fn landscape(c:&Value)->Option<DynamicImage>{
+    let art=match source(c){Some(Source::BuiltIn(a))=>a,_=>automatic(active(c)).unwrap_or(Art::Ice)};
+    decode(asset(companion(c)?,art).1).ok()
+}
