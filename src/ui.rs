@@ -78,7 +78,11 @@ fn surface(theme: &Theme, c: Color, edge: Color) -> container::Style {
 }
 // One visual language for card actions, including hover and keyboard focus.
 fn card_action(label: &'static str, msg: Msg) -> El<'static> {
-    crate::keys::button(crate::typography::button_text(label).size(crate::typography::px(15)))
+    let caption=crate::typography::button_text(label).size(crate::typography::px(15));
+    let content:El<'static>=if label=="Edit plan"{
+        row![image(navigation::ledger(navigation::Ledger::Pencil,GOLD)).width(18).height(18),caption].spacing(7).align_y(Alignment::Center).into()
+    }else{caption.into()};
+    crate::keys::button(content)
         .padding([6, 10])
         .style(move |theme: &Theme, status| {
             let p = appearance::palette(theme);
@@ -461,7 +465,7 @@ impl App {
             header=header.push(horizontal_space()).push(card_action("Edit plan",Msg::Session(session::Action::Edit)));
         }
         if in_session {
-            header=header.push(horizontal_space()).push(card_action("Dashboard",Msg::Session(session::Action::Open(false))));
+            header=header.push(if self.play.draft.is_none() && self.play.recap.is_none() && self.reference.data["playSessions"]["active"].is_object() && self.play.fight.is_none(){iced::widget::Space::with_width(8)}else{horizontal_space()}).push(card_action("Dashboard",Msg::Session(session::Action::Open(false))));
         } else if self.page==0 && self.store.native && self.scenery.editor.is_none() {
             header=header.push(horizontal_space()).push(card_action(
                 if self.dashboard_customizing {"Done customizing"} else {"Customize"},
@@ -542,7 +546,7 @@ impl App {
         .width(Fill)
         .height(Fill);
         // Keep the stopwatch outside the scrolling form, even on Review.
-        let page: El<'_> = if self.store.native && self.page==15 && self.journal.comp
+        let page: El<'_> = if self.store.native && matches!(self.page,8|15)
             && self.journal.editing() && self.journal.ask.is_none() {
             column![self.encounter_timer(),page].width(Fill).height(Fill).into()
         } else { page.into() };

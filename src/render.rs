@@ -267,7 +267,7 @@ fn screens() {
                 if screen==61 {app.play.expanded=Some(1);app.play.draft=Some(p.clone())}
                 if screen==60 {p.notes="Sharp held aggro through the first heavy attack. I stayed out of range and watched how he handled reinforcements without any emergency heals.\nNext run, try the same encounter with a different skill.".into()}
                 if screen==62 {
-                    p.steps[1].done=true;p.steps[1].report="sharp".into();p.steps[2].skipped=true;
+                    p.seconds=1725;p.result=Some([17500,3250]);p.steps[1].done=true;p.steps[1].report="sharp".into();p.steps[2].skipped=true;
                     p.notes="Sharp held aggro the entire fight.".into();
                     app.reference.data["companionTests"]=json!([{"id":"sharp","measurements":{"damageDuration":450,"lowestHealth":36,"deaths":0,"lostAggro":0}}]);
                     app.reference.data["playSessions"]=json!({"history":[p]});
@@ -1615,5 +1615,26 @@ fn session_editor_and_multiline_notes(){
     assert_eq!(p.notes,"A\nB");
     assert_eq!(p.steps[0].title,"Repeat the same boss");
     assert!(session::starters().iter().all(|s|s.steps.iter().all(|a|!a.instructions.is_empty())));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn duplicate_session_template_is_independent(){
+    use session::Action::*;
+    let (mut app,dir)=isolated("template-copy");
+    app.setup=None; app.page=0;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    for a in [Open(true),New(0),Save(true),Cancel,Duplicate(0),Cancel]{
+        let _=app.session_update(a);
+    }
+    assert_eq!(session::read(&app.reference.data).unwrap().templates.len(),1);
+    for a in [Duplicate(0),Field("name","Second run".into()),Remove(0),Save(false)]{
+        let _=app.session_update(a);
+    }
+    let book=session::read(&app.reference.data).unwrap();
+    assert!(book.active.is_none());
+    assert_eq!(book.templates.len(),2);
+    assert_eq!(book.templates[1].name,"Second run");
+    assert_eq!(book.templates[0].steps.len(),book.templates[1].steps.len()+1);
     std::fs::remove_dir_all(dir).unwrap();
 }

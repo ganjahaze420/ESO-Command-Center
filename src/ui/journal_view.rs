@@ -615,9 +615,6 @@ impl App {
                 }
             }
         }
-        if st.editing() && !st.comp {
-            body=body.push(self.encounter_timer());
-        }
         match st.step {
             1 => {
                 let mut id = column![

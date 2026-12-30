@@ -9,3 +9,4 @@ Terminal=false
 Categories=Game;
 Keywords=ESO;Tamriel;Builds;Crafting;Journal;
 StartupNotify=false
+StartupWMClass=eso-command-center-native

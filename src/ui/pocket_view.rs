@@ -28,13 +28,16 @@ impl App {
                     body=body.push(text(format!("{}   ·   {}",s(c,"name"),build.map_or("No build",|b|s(b,"name")))).size(15));
                 }
             }
-            if let Some(a)=current{
+            if p.checkpoint.is_some() && self.play.fight.is_none(){
+                body=body.push(card_action("Recover interrupted timer",Pocket(Plan)));
+            }else if let Some(a)=current{
                 body=body.push(text(a.title.clone()).size(20).style(appearance::paint(SAGE)));
                 let mut controls=iced::widget::Row::new().spacing(8).align_y(Alignment::Center);
                 if let Some(clock)=&self.play.fight{
                     controls=controls.push(text(session::time(clock.seconds())).size(21))
                         .push(if clock.running(){card_action("Pause",Session(Act::Encounter(Control::Pause)))}else{card_action("Resume",Session(Act::Encounter(Control::Start)))})
                         .push(card_action("Stop",Session(Act::Encounter(Control::Stop))));
+                    if !st.folded{controls=controls.push(card_action("Open test",Pocket(Record)))}
                 }else if let Some(seconds)=a.recorded{
                     controls=controls.push(text(session::time(seconds))).push(card_action("Record results",Pocket(Record)));
                 }else{
@@ -54,7 +57,10 @@ impl App {
                 }
             }else{body=body.push(card_action("Review session",Pocket(Plan)))}
             if !st.folded {
-                body=body.push(text_input("Quick session note…",&p.notes).padding(9).on_input(|x|Session(Act::Field("notes",x))));
+                let notes=self.play.notes.get_or_init(||iced::widget::text_editor::Content::with_text(&p.notes));
+                body=body.push(label("Session notes")).push(iced::widget::text_editor(notes).height(104).padding(9)
+                    .wrapping(iced::advanced::text::Wrapping::WordOrGlyph)
+                    .on_action(|edit|Session(Act::NoteEdit(edit))));
             }
         }else{body=body.push(card_action("Start a session",Pocket(Plan)))}
         if !st.folded {

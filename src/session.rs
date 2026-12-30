@@ -15,6 +15,9 @@ pub struct Clock {
     pub stopped:bool,
 }
 impl Clock {
+    pub fn recorded(seconds:u64)->Self{
+        Self{elapsed:Duration::from_secs(seconds),stopped:true,..Default::default()}
+    }
     pub fn paused(&self)->bool { !self.running() && !self.stopped && !self.elapsed.is_zero() }
     pub fn running(&self)->bool { self.start.is_some() }
     pub fn seconds(&self)->u64 {
@@ -131,7 +134,7 @@ pub enum Action {
     Filter(usize,String),Clear,HistoryFor(String,usize),Carry(usize),Photo(bool),Recover(bool),
     Drag(usize),Hover(usize),DropStep(bool),
     AskDelete(usize), KeepSession, DeleteSession,
-    Open(bool), Edit, Cancel, New(usize), Template(usize), Save(bool),
+    Open(bool), Edit, Cancel, New(usize), Template(usize), Duplicate(usize), Save(bool),
     Field(&'static str,String), Select(usize), Add(String,String,String), Move(usize,usize),
     Remove(usize), Complete(usize), Skip, Test, Report(usize), Timing(Control), Encounter(Control), Finish, Recap(usize),
 }
@@ -219,18 +222,18 @@ impl App {
             if self.play.fight.is_none() && p.checkpoint.is_some() && !matches!(a,Recover(_)|Open(_)|ShowPlan(_)|Focus|Recap(_)|Report(_)|NoteEdit(_)|Field("notes",_)){
                 return Err("Review the interrupted timer before changing activities.".into())
             }
-            if !self.play.clock.running(){p.seconds+=p.elapsed;p.elapsed=0;}
+            if !self.play.clock.running(){p.seconds=p.seconds.saturating_add(p.elapsed);p.elapsed=0;}
         }
         let starting=book.active.is_none() && matches!(a,Save(false)) && self.play.editing_template.is_none();
         let st=&mut self.play;
-        if matches!(a,Edit|New(_)|Template(_)|Cancel|Open(_)|Carry(_)|Expand(_)|Add(..)|Remove(_)|Insert|Select(_)|Field("instructions",_)){
+        if matches!(a,Edit|New(_)|Template(_)|Duplicate(_)|Cancel|Open(_)|Carry(_)|Expand(_)|Add(..)|Remove(_)|Insert|Select(_)|Field("instructions",_)){
             st.instructions=Default::default();
         }
-        if matches!(a,Edit|New(_)|Template(_)|Cancel|Open(_)|Carry(_)){
+        if matches!(a,Edit|New(_)|Template(_)|Duplicate(_)|Cancel|Open(_)|Carry(_)){
             st.expanded=None;st.custom_zone=None;st.picking=false;st.chosen.clear();st.group.clear();st.query.clear();st.dragging=None;st.over=None;
         }
         if !matches!(a,DeleteSession) { st.deleting = None; }
-        if st.fight.is_some() && !matches!(a,Focus|ShowPlan(_)|Encounter(_)|Timing(_)|NoteEdit(_)|Field("notes",_)|Open(_)|Cancel){
+        if st.fight.is_some() && !matches!(a,Focus|ShowPlan(_)|Test|Encounter(_)|Timing(_)|NoteEdit(_)|Field("notes",_)|Open(_)|Cancel){
             return Err("Stop the encounter timer before switching activities.".into());
         }
         if !matches!(a,Encounter(Control::Reset)) {st.reset_pending=false}
@@ -333,6 +336,18 @@ impl App {
                 }
                 st.draft=Some(p);st.editing_template=None;st.query.clear();return Ok(top())
             }
+            Duplicate(i)=>{
+                let mut copy=book.templates.get(i).ok_or("Missing template")?.template();
+                let base=format!("{} (copy)",copy.name);
+                copy.name=base.clone();
+                let mut n=2;
+                while book.templates.iter().any(|t|t.name==copy.name){
+                    copy.name=format!("{base} {n}");n+=1;
+                }
+                st.editing_template=Some(book.templates.len());
+                st.draft=Some(copy);
+                return Ok(top())
+            }
             Template(i)=>{st.draft=book.templates.get(i).cloned();st.editing_template=Some(i);return Ok(top())}
             Save(template)=>{
                 let p=st.draft.as_ref().ok_or("Missing draft")?;
@@ -346,7 +361,8 @@ impl App {
                     }
                 }
                 if let Some(i)=st.editing_template {
-                    *book.templates.get_mut(i).ok_or("Template unavailable")?=p.template()
+                    if i==book.templates.len(){book.templates.push(p.template())}
+                    else{*book.templates.get_mut(i).ok_or("Template unavailable")?=p.template()}
                 }else if template {book.templates.push(p.template())}
                 else {
                     let mut saved=p.clone();
@@ -421,6 +437,7 @@ impl App {
             Test=>{
                 let p=book.active.as_ref().ok_or("No session")?;
                 let step=p.steps.get(p.selected).ok_or("Select an encounter")?;
+                if step.done || step.skipped || !step.kind.ends_with(" test"){return Err("Select an open test.".into())}
                 let comp=step.kind=="Companion test";
                 let page=if comp {15}else{8};
                 if self.section_hidden(page){return Err("Enable this journal in Settings first.".into())}
@@ -437,6 +454,7 @@ impl App {
                 if let Some(seconds)=step.recorded {
                     let _=self.journal_update(journal::Action::Measure("damageDuration","s",time(seconds)));
                 }
+                self.journal.timer=self.play.fight.clone().or_else(||step.recorded.map(Clock::recorded)).unwrap_or_default();
                 self.journal.planned=Some(p.selected);
                 return Ok(nav.chain(task))
             }
@@ -497,6 +515,7 @@ impl App {
                 let step=p.steps.get_mut(p.selected).ok_or("Select an activity")?;
                 if step.recorded.is_some(){return Err("Save the report or reset its time first.".into())}
                 if matches!(a,Skip){step.skipped=true}
+                else if !step.report.is_empty(){return Err("This activity has a saved report.".into())}
                 else if !step.key.is_empty(){
                     let (_,msg)=source(self,step).ok_or("Source missing or ambiguous. Relink in Edit plan.".to_owned())?;
                     let t=self.update(msg);
@@ -526,7 +545,7 @@ impl App {
         }
         Ok(Task::none())
     }
-    fn save_book(&mut self,book:Book)->Result<()>{
+    pub(crate) fn save_book(&mut self,book:Book)->Result<()>{
         let mut data=self.reference.data.clone();
         data["playSessions"]=json!(book);
         self.store.commit(&mut self.reference,data)

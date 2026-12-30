@@ -23,6 +23,10 @@ fn delete_button(name:&'static str,a:Action)->El<'static>{
 fn primary(name:&'static str,a:Action)->El<'static>{
     crate::keys::button(crate::typography::button_text(name)).padding([10,18]).on_press(send(a)).into()
 }
+fn main_action(name:&'static str,a:Action)->El<'static>{
+    crate::keys::button(container(crate::typography::button_text(name)).center_x(Fill))
+        .width(Fill).padding(12).on_press(send(a)).into()
+}
 fn field(name:&'static str,k:&'static str,v:&str)->El<'static>{
     text_input(name,v).padding(10).on_input(move|x|send(Field(k,x))).into()
 }
@@ -287,16 +291,16 @@ impl App {
             if !recap {session::refresh(self,&mut p)}
             let mut tools=row![].spacing(10).align_y(Alignment::Center);
             if recap {
-                tools=tools.push(action("Back to sessions",Open(true))).push(text(p.finished.clone()));
+                tools=tools.push(action("Back to sessions",Open(true))).push(text(p.finished.chars().take(10).collect::<String>()));
                 if let Some(i)=self.play.recap { tools=tools.push(delete_button("Delete session",AskDelete(i))); }
             }else{
                 tools=tools.push(action(if self.play.focus{"Show sidebar"}else{"Focus view"},Focus));
-                tools=tools.push(if self.play.clock.running(){action("Pause session",Timing(Control::Pause))}else{action(if p.seconds==0 {"Start clock"}else{"Resume clock"},Timing(Control::Start))});
+                tools=tools.push(if self.play.clock.running(){action("Pause session",Timing(Control::Pause))}else{action(if p.seconds==0 && p.elapsed==0 {"Start session timer"}else{"Resume session"},Timing(Control::Start))});
                 if self.play.confirm {tools=tools.push(action("Cancel",Cancel)).push(primary("Confirm finish",Finish))}
                 else {tools=tools.push(action("Finish session",Finish))}
             }
             let seconds=p.seconds+if recap || !self.play.clock.running(){p.elapsed}else{self.play.clock.seconds()};
-            tools=tools.push(text(format!("Session time   {}",session::time(seconds))).style(appearance::paint(SAGE)));
+            if !recap || seconds>0{tools=tools.push(text(format!("Session time   {}",session::time(seconds))).style(appearance::paint(SAGE)));}
             body=body.push(tools.wrap()).push(banner(&p,self));
             if !recap && self.play.fight.is_none(){
                 if let Some(t)=p.checkpoint{
@@ -306,22 +310,31 @@ impl App {
                 }
             }
             let expanded=recap || self.play.plan_expanded;
-            let mut heading=row![widget_heading("Session plan")].align_y(Alignment::Center);
+            let mut heading=row![widget_heading(if recap{"Activity results"}else{"Session plan"})].align_y(Alignment::Center);
             if !recap {heading=heading.push(horizontal_space()).push(action("Minimize",ShowPlan(false)))}
             let mut list=column![heading].spacing(10);
             let selected=p.selected;
             for (i,a) in p.steps.iter().enumerate().filter(|_|expanded){
+                if i>0{list=list.push(iced::widget::horizontal_rule(1))}
                 let mut line=row![].align_y(Alignment::Center).spacing(10);
-                if recap || !a.report.is_empty(){line=line.push(text(if a.done {"Done"}else if a.skipped {"Skipped"}else{"Open"}).style(appearance::paint(SAGE)))}
+                if !recap && i==selected && !a.done && !a.skipped{
+                    line=line.push(container(iced::widget::Space::new(4,44)).style(|_|container::Style{background:Some(GOLD.into()),..Default::default()}));
+                }
+                if recap || !a.report.is_empty(){line=line.push(text(if a.done {"Done"}else if a.skipped {"Skipped"}else{"Open"}).style(appearance::paint(if a.done{SAGE}else if a.skipped{GOLD}else{MUTED})))}
                 else {line=line.push(crate::keys::checkbox("",a.done).on_toggle(move |_|send(Complete(i))))}
-                let mut subtitle=if a.skipped{format!("↪  Skipped   ·   {}",a.kind)}else{a.kind.clone()};
-                if a.kind=="Companion test"{
+                let mut subtitle=if a.skipped && !recap{format!("↪  Skipped   ·   {}",a.kind)}else{a.kind.clone()};
+                if recap && a.kind=="Companion test" && !p.party[2].is_empty(){
+                    subtitle.push_str(&format!("   ·   {}",p.party[2]));
+                }else if a.kind=="Companion test"{
                     if let Some(build)=self.reference.rows("companions").iter().find(|c|c["id"]==p.companion)
                         .and_then(|c|arr(c,"builds").iter().find(|b|b["id"]==p.build)){
                         subtitle.push_str(&format!("   ·   {}",val(&build["name"])))
                     }
                 }
-                let title=column![text(a.title.clone()).size(px(18)).style(appearance::paint(if a.done {MUTED}else{INK})),text(subtitle).size(px(14)).style(appearance::paint(if a.skipped{GOLD}else{MUTED}))].spacing(4);
+                let name:El<'static>=if a.done{
+                    iced::widget::rich_text(vec![iced::widget::span(a.title.clone()).strikethrough(true).color(MUTED)]).size(px(18)).into()
+                }else{text(a.title.clone()).size(px(18)).style(appearance::paint(INK)).into()};
+                let title=column![name,text(subtitle).size(px(14)).style(appearance::paint(if a.skipped{GOLD}else{MUTED}))].spacing(4);
                 if recap {line=line.push(title.width(Fill))}
                 else {line=line.push(crate::keys::button(title).width(Fill).padding(9).on_press(send(Select(i))).style(move|theme,status|selection(theme,status,selected==i)))}
                 if !recap && !a.report.is_empty(){line=line.push(action("View report",Report(i)))}
@@ -339,20 +352,29 @@ impl App {
                 let skipped=p.steps.iter().filter(|s|s.skipped && !s.done).count();
                 let open=p.steps.iter().filter(|s|!s.done && !s.skipped).count();
                 let completed=p.steps.iter().filter(|a|a.done).count();
-                detail=detail.push(text(format!("{completed} completed   ·   {skipped} skipped   ·   {open} unfinished")));
+                let mut counts=row![].spacing(10);
+                for (name,num,color) in [("Completed",completed,SAGE),("Skipped",skipped,GOLD),("Unfinished",open,MUTED)]{
+                    counts=counts.push(column![text(num.to_string()).font(crate::typography::HEADING).size(px(29)).style(appearance::paint(color)),text(name).size(px(14))].spacing(3).width(Fill))
+                }
+                detail=detail.push(counts);
                 let tests=p.steps.iter().filter(|a|!a.report.is_empty()).count();
                 let earned=p.steps.iter().filter(|a|a.kind=="Achievement" && a.done).count();
-                if tests+earned>0{detail=detail.push(text(format!("{tests} reports   ·   {earned} achievements")).style(appearance::paint(GOLD)))}
+                if earned>0{
+                    detail=detail.push(editor_heading(10,"Achievements",GOLD));
+                    for a in p.steps.iter().filter(|a|a.kind=="Achievement" && a.done){detail=detail.push(text(a.title.clone()))}
+                }
                 if let Some([inc,out])=p.result.filter(|n|*n!=[0,0]){
-                    detail=detail.push(label("Ledger change during session"));
-                    for (name,v) in [("Income",inc),("Expenses",out),("Net profit",inc-out)]{
-                        detail=detail.push(row![text(name).width(Fill),text(crate::economy::gold(v as i128)).style(appearance::paint(SAGE))])
+                    detail=detail.push(iced::widget::horizontal_rule(1)).push(editor_heading(11,"Session earnings",GOLD));
+                    for (name,v) in [("Income",inc),("Expenses",out),("Net profit",inc.saturating_sub(out))]{
+                        detail=detail.push(row![text(name).width(Fill),text(crate::economy::gold(v as i128)).size(px(20)).font(crate::typography::HEADING).style(appearance::paint(if (name=="Expenses" && v>0) || v<0{iced::color!(0xef968d)}else{SAGE}))])
                     }
                 }
                 if open+skipped>0{
                     if let Some(i)=self.play.recap{detail=detail.push(action("Carry unfinished activities forward",Carry(i)))}
                 }
+                if tests>0{detail=detail.push(editor_heading(15,"Encounter highlights",GOLD))}
                 for (i,a) in p.steps.iter().enumerate().filter(|(_,a)|!a.report.is_empty()){
+                    detail=detail.push(iced::widget::horizontal_rule(1));
                     let tests=arr(&self.reference.data,journal::key(a.kind=="Companion test"));
                     if let Some(t)=tests.iter().find(|t|t["id"]==a.report){
                         detail=detail.push(text(a.title.clone()).style(appearance::paint(GOLD)));
@@ -364,22 +386,22 @@ impl App {
                             }
                         }
                         detail=detail.push(action("View report",Report(i)));
-                    }
+                    }else{detail=detail.push(text(format!("{} · Report unavailable",a.title)).style(appearance::paint(MUTED)))}
                 }
             }else if let Some(a)=p.steps.get(p.selected).filter(|a|!a.done && !a.skipped){
-                detail=detail.push(editor_heading(match a.kind.as_str(){"Companion test"=>15,"Player test"=>8,"Achievement"=>10,"Checklist"=>1,"Companion daily"=>14,_=>2},a.title.clone(),GOLD)).push(text(a.instructions.clone()))
-                    ;
+                detail=detail.push(editor_heading(match a.kind.as_str(){"Companion test"=>15,"Player test"=>8,"Achievement"=>10,"Checklist"=>1,"Companion daily"=>14,_=>2},a.title.clone(),GOLD));
+                if !a.instructions.is_empty(){detail=detail.push(text(a.instructions.clone()))}
                 if a.kind.ends_with(" test"){
                     if let Some(clock)=&self.play.fight{
                         detail=detail.push(text(format!("Encounter   {}",session::time(clock.seconds()))).size(px(25)).style(appearance::paint(SAGE)))
                             .push(row![if clock.running(){action("Pause",Encounter(Control::Pause))}else{action("Resume",Encounter(Control::Start))},
-                                primary("Stop",Encounter(Control::Stop))].spacing(12));
+                                primary("Stop",Encounter(Control::Stop)),action("Open test",Test)].spacing(12).wrap());
                     }else if let Some(seconds)=a.recorded{
                         detail=detail.push(text(format!("Recorded   {}",session::time(seconds))).size(px(24)).style(appearance::paint(SAGE)))
-                            .push(primary("Record results",Test))
+                            .push(main_action("Record results",Test))
                             .push(action(if self.play.reset_pending {"Confirm reset"}else{"Reset time"},Encounter(Control::Reset)));
                     }else{
-                        detail=detail.push(row![primary("Start test",Test),action("Start timer",Encounter(Control::Start))].spacing(10).wrap());
+                        detail=detail.push(row![main_action("Start test",Test),action("Start timer",Encounter(Control::Start))].spacing(10).align_y(Alignment::Center));
                     }
                 }else{
                     if a.kind=="Achievement"{
@@ -391,18 +413,25 @@ impl App {
                     if a.kind=="Task" && arr(&self.reference.data,"items").iter().any(|t|t["id"]==a.key && t["target"].as_i64().unwrap_or_default()>1){
                         detail=detail.push(card_action("+1 progress",Msg::Tracker(tasks::Action::Adjust(a.key.clone(),1))))
                     }
-                    detail=detail.push(primary("Mark complete",Complete(p.selected)))
+                    detail=detail.push(main_action("Mark complete",Complete(p.selected)))
                 }
                 if self.play.fight.is_none() && a.recorded.is_none(){detail=detail.push(action("Skip for now",Skip))}
-            }else {detail=detail.push(text("Select another activity or finish your session."))}
+            }else if let Some((i,a))=p.steps.iter().enumerate().find(|(_,a)|!a.done && !a.skipped){
+                detail=detail.push(text(a.title.clone())).push(main_action("Continue with this activity",Select(i)));
+            }else if let Some((i,a))=p.steps.iter().enumerate().find(|(_,a)|a.skipped && !a.done){
+                detail=detail.push(text(format!("Skipped earlier   ·   {}",a.title)).style(appearance::paint(GOLD))).push(main_action("Revisit activity",Select(i)));
+            }else{detail=detail.push(text("All activities complete.").style(appearance::paint(SAGE)));
+                if !self.play.confirm{detail=detail.push(main_action("Finish session",Finish))}
+            }
             body=body.push(if expanded {pair(card(list),card(detail),self.window_width>=1160.)}else{card(detail)});
+            let notes_empty=p.notes.trim().is_empty();
             let notes:El<'_>=if recap{text(p.notes).into()}else{
                 let notes=self.play.notes.get_or_init(||iced::widget::text_editor::Content::with_text(&p.notes));
                 iced::widget::text_editor(notes).height(188).padding(12)
                     .wrapping(iced::advanced::text::Wrapping::WordOrGlyph)
                     .on_action(|edit|send(NoteEdit(edit))).into()
             };
-            body=body.push(card(column![editor_heading(12,"Session notes",GOLD),notes].spacing(10)));
+            if !recap || !notes_empty{body=body.push(card(column![editor_heading(12,"Session notes",GOLD),notes].spacing(10)))}
         }else{
             let intro=Plan::default();
             body=body.push(strip(&intro,self,"Where to next?".into(),"Start a blank plan or choose a routine below.".into()));
@@ -420,7 +449,7 @@ impl App {
                         _=>(12,"Your saved routine")
                     };
                     let mut controls=row![action("Use template",New(*i))].spacing(8);
-                    if *i>=4{controls=controls.push(action("Edit",Template(*i-4)))}
+                    if *i>=4{controls=controls.push(action("Edit",Template(*i-4))).push(action("Duplicate",Duplicate(*i-4)))}
                     let tile=column![row![image(navigation::icon(page,GOLD)).width(32).height(32),horizontal_space(),
                         text(format!("{} activities",p.steps.len())).style(appearance::paint(SAGE))].align_y(Alignment::Center),
                         text(p.name.clone()).font(crate::typography::HEADING).size(px(23)),

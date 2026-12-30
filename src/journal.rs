@@ -501,6 +501,19 @@ impl State {
         app.store.notice = "Test saved.".into();
         Ok(())
     }
+    fn save_planned_clock(&self,app:&mut App,index:usize,seconds:u64)->Result<()>{
+        let mut book=crate::session::read(&app.reference.data)?;
+        let p=book.active.as_mut().ok_or("Session ended")?;
+        let step=p.steps.get_mut(index).ok_or("Missing encounter")?;
+        if p.selected!=index || step.done || (step.kind=="Companion test")!=self.comp {
+            return Err("The current activity changed. Reopen the test.".into())
+        }
+        p.checkpoint=None;
+        if self.pending_time.is_none() || step.recorded.is_none(){step.recorded=Some(seconds)}
+        app.save_book(book)?;
+        app.play.fight=None;
+        Ok(())
+    }
     fn handle(&mut self, app: &mut App, a: Action) -> Result<Task<Msg>> {
         let data = &app.reference.data;
         let folder = app.store.path.with_file_name("journal-v1");
@@ -527,6 +540,7 @@ impl State {
             Timer(control) if self.editing()=>{
                 use crate::session::Control;
                 let mut apply=None;
+                let was_live=self.timer.running() || self.timer.paused();
                 match control {
                     Control::Keep=>self.pending_time=None,
                     Control::Use=>apply=self.pending_time.take(),
@@ -539,6 +553,19 @@ impl State {
                     }
                     Control::Reset=>{self.timer.change(control);self.pending_time=None}
                     _=>self.timer.change(control)
+                }
+                if let Some(index)=self.planned {
+                    match control {
+                        Control::Start | Control::Pause if !self.timer.stopped=>{
+                            app.play.fight=Some(self.timer.clone());
+                            app.checkpoint_session();
+                        }
+                        Control::Stop if was_live || self.pending_time.is_none()=>{
+                            self.save_planned_clock(app,index,self.timer.seconds())?;
+                        }
+                        Control::Use if apply.is_some()=>self.save_planned_clock(app,index,self.timer.seconds())?,
+                        _=>{}
+                    }
                 }
                 if let Some(t)=apply {
                     self.draft["measurements"]["damageDuration"]=json!({"value":t,"unit":"s"});
@@ -864,6 +891,37 @@ mod tests {
                 Custom(0, "value", "99".into()),
             ],
         )
+    }
+    #[test]
+    fn linked_timer_continues_from_compact_into_either_journal(){
+        use crate::{session::{self,Action as A,Control},pocket::Action as P};
+        for comp in [false,true] {
+            let (mut app,dir)=fresh();
+            let _=app.update(Msg::Page(0));
+            let kind=if comp{"Companion test"}else{"Player test"};
+            for action in [A::Open(true),A::New(usize::MAX),A::Field("name","Timer".into()),
+                A::Field("companion","c".into()),A::Field("build","cb".into()),A::Field("player","p".into()),
+                A::Add(kind.into(),"First".into(),String::new()),A::Add(kind.into(),"Next".into(),String::new()),A::Save(false)]{
+                let _=app.update(Msg::Session(action));
+            }
+            let _=app.update(Msg::Pocket(P::Enter(None,false)));
+            let _=app.update(Msg::Session(A::Encounter(Control::Start)));
+            let _=app.update(Msg::Pocket(P::Record));
+            assert!(app.journal.timer.running(),"{}",app.store.notice);
+            send(&mut app,[Timer(Control::Pause),Timer(Control::Start),Timer(Control::Stop)]);
+            let plan=session::read(&app.reference.data).unwrap().active.unwrap();
+            assert!(plan.steps[0].recorded.is_some() && !plan.steps[0].done);
+            assert!(app.play.fight.is_none() && plan.checkpoint.is_none());
+            send(&mut app,[Measure("damageDuration","s","1:02:03".into()),Save]);
+            assert_eq!(app.page,0,"{}",app.journal.error);
+            let reports=app.reference.rows(key(comp));
+            assert_eq!(reports.len(),1);
+            assert_eq!(value(&reports[0]["measurements"]["damageDuration"]),"3723");
+            let _=app.update(Msg::Session(A::Test));
+            assert!(!app.journal.timer.running() && !app.journal.timer.stopped);
+            assert!(value(&app.journal.draft["measurements"]["damageDuration"]).is_empty());
+            let _=fs::remove_dir_all(dir);
+        }
     }
     #[test]
     fn timed_plan_returns_to_dashboard_with_a_single_saved_report(){

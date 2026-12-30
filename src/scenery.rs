@@ -53,7 +53,7 @@ impl Cache{
         let Some(src)=source(spec) else{return Pictures::default()};
         let crop=banner::crop(spec);
         let local=spec["kind"]=="local";
-        let c=rows(d,"companions").iter().find(|c|c["id"]==src);
+        let c=if local{None}else{rows(d,"companions").iter().find(|c|c["id"]==src)};
         let tag=if local {val(spec,"stamp")}else{src};
         let weapon=c.map(crate::companions::current_weapon).unwrap_or_default();
         let banner=c.map(|v|val(v,"bannerMode")).unwrap_or_default();
@@ -87,8 +87,9 @@ impl BoxPos {
         self.x<b.x+b.w+8. && self.x+self.w+8.>b.x && self.y<b.y+b.h+8. && self.y+self.h+8.>b.y
     }
     pub fn fit(mut self,w:f32,h:f32)->Self{
-        self.w=self.w.clamp(304.,w.max(304.));
-        self.h=self.h.clamp(166.,h.max(166.));
+        let (w,h)=(w.max(0.),h.max(0.));
+        self.w=self.w.clamp(304_f32.min(w),w);
+        self.h=self.h.clamp(166_f32.min(h),h);
         self.x=self.x.clamp(0.,(w-self.w).max(0.));
         self.y=self.y.clamp(0.,(h-self.h).max(0.));
         self
@@ -260,4 +261,7 @@ fn reflow_preserves_saved_geometry(){
     let other=place(small,&[small],640.,false);
     assert!(!other.hits(small));
     assert_eq!(place(small,&[small],640.,true),small);
+    let tiny=position("session",&saved,282.,141.);
+    assert_eq!((tiny.x,tiny.y,tiny.w,tiny.h),(0.,0.,282.,141.));
+    assert_eq!(position("session",&saved,1140.,600.),b);
 }
