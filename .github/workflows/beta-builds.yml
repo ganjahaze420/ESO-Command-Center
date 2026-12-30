@@ -68,6 +68,7 @@ jobs:
             target/screen-53-*.png
             target/screen-54-*.png
             target/screen-55-*.png
+            target/screen-6[012]-*.png
           if-no-files-found: error
       - name: Release build
         if: runner.os != 'Windows'

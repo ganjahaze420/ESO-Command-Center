@@ -13,6 +13,7 @@ mod player_view;
 mod preferences;
 mod privacy_view;
 mod task_view;
+mod session_view;
 mod productivity;
 use super::*;
 use iced::{
@@ -443,9 +444,12 @@ impl App {
                 return row![rail, page].into();
             }
         }
-        let mut header = row![heading(PAGES[self.page].0)].align_y(Alignment::Center);
+        let in_session=self.page==0 && self.store.native && self.play.open;
+        let mut header = row![heading(if in_session {if self.play.draft.is_some() {"Edit session plan"} else if self.play.recap.is_some() {"Session recap"} else {"Today’s Session"}}else{PAGES[self.page].0})].align_y(Alignment::Center);
 
-        if self.page==0 && self.store.native {
+        if in_session {
+            header=header.push(horizontal_space()).push(card_action("Dashboard",Msg::Session(session::Action::Open(false))));
+        } else if self.page==0 && self.store.native {
             header=header.push(horizontal_space()).push(card_action(
                 if self.dashboard_customizing {"Done customizing"} else {"Customize"},
                 Msg::Tracker(tasks::Action::DashboardCustomize)));
@@ -478,6 +482,7 @@ impl App {
                 .style(|theme| surface(theme, PANEL, EDGE)))
         }
         main = main.push(match self.page {
+            0 if in_session => self.session_view(),
             0 => self.dashboard(),
             1 => self.checklist(),
             2..=4 if self.store.native => self.tracker_view(),
@@ -699,7 +704,7 @@ impl App {
             if server.is_empty() { "NA" } else { server })).style(appearance::paint(MUTED))]
             .align_y(Alignment::Center).spacing(12);
         if self.store.native {
-            toolbar=toolbar.push(self.dashboard_character_filter())
+            toolbar=toolbar.push(card_action(if d["playSessions"]["active"].is_object() {"Resume session"}else{"Start session"},Msg::Session(session::Action::Open(true)))).push(self.dashboard_character_filter())
                 .push(card_action(if aligned {"Custom grid"} else {"Aligned rows"},
                     Msg::Tracker(tasks::Action::DashboardRows(!aligned))));
         }

@@ -580,6 +580,23 @@ impl App {
                 }
             }
         }
+        if st.editing() {
+            use crate::session::Control;
+            let mut bar=row![sub("Encounter timer"),cap(crate::session::time(st.timer.seconds()))]
+                .align_y(Alignment::Center).spacing(12);
+            if st.timer.running(){
+                bar=bar.push(btn("Pause",Timer(Control::Pause))).push(btn("Stop",Timer(Control::Stop)));
+            }else if !st.timer.stopped{
+                bar=bar.push(btn(if st.timer.seconds()==0 {"Start timer"}else{"Resume"},Timer(Control::Start)));
+                if st.timer.seconds()>0 {bar=bar.push(btn("Stop",Timer(Control::Stop)))}
+            }
+            if let Some(t)=&st.pending_time {
+                bar=bar.push(cap(format!("Recorded {t}"))).push(btn("Use recorded time",Timer(Control::Use))).push(link("Keep existing",Timer(Control::Keep)));
+            }else if st.timer.stopped {
+                bar=bar.push(cap(format!("Encounter time   {}",value(&d["measurements"]["damageDuration"])))).push(link("New timing",Timer(Control::Reset)));
+            }
+            body=body.push(card(bar.wrap()));
+        }
         match st.step {
             1 => {
                 let mut id = column![

@@ -29,6 +29,7 @@ mod privacy;
 #[cfg(test)]
 mod render;
 mod setup;
+mod session;
 mod sounds;
 mod store;
 mod tasks;
@@ -193,6 +194,7 @@ struct App {
     achievements: achievements::State,
     crafting: crafting::State,
     economy: economy::State,
+    play: session::State,
     journal: journal::State,
     editor: Option<notes::Editor>,
     tasks: tasks::State,
@@ -251,6 +253,7 @@ enum Msg {
     ViewCompanionTest(usize),
     ArrangeWidgets,
     ActiveBuild(String),
+    Session(session::Action),
     Journal(journal::Action),
     Notes(notes::Msg),
     Close(window::Id),
@@ -357,6 +360,7 @@ impl App {
             maintenance,
             backups: Default::default(),
             editor: None,
+            play: Default::default(),
             journal: Default::default(),
             economy: Default::default(),
             crafting: Default::default(),
@@ -639,6 +643,7 @@ impl App {
             Msg::Close(id) if self.page == 11 && self.economy.form.is_some() => {
                 return self.economy_update(economy::Action::Leave(None, Some(id)))
             }
+            Msg::Session(a) => return self.session_update(a),
             Msg::Journal(a) => return self.journal_update(a),
             Msg::Page(_) | Msg::Close(_) if matches!(self.page,8|15) && self.journal.editing() => {
                 return self.journal_update(journal::Action::Leave(

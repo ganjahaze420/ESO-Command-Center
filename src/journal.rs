@@ -211,6 +211,7 @@ pub fn player_id(v: &Value) -> String {
 }
 #[derive(Debug, Clone)]
 pub enum Action {
+    Timer(crate::session::Control),
     Search(String),
     New(bool),
     Open(bool, usize),
@@ -242,6 +243,9 @@ pub enum Action {
 use Action::*;
 #[derive(Default)]
 pub struct State {
+    pub planned:Option<usize>,
+    pub timer:crate::session::Clock,
+    pub pending_time:Option<String>,
     pub compare: Option<usize>,
     pub query: String,
     pub companion_list: bool,
@@ -486,6 +490,7 @@ impl State {
             rows.insert(0, v.clone());
             0
         };
+        if let Some(i)=self.planned {crate::session::link(&mut next,i,&v,self.comp)?;}
         app.store.commit(&mut app.reference, next)?;
         self.load(v, self.comp, Some(i), 0);
         app.store.notice = "Test saved.".into();
@@ -514,6 +519,27 @@ impl State {
             app.store.notice.clear()
         }
         match a {
+            Timer(control) if self.editing()=>{
+                use crate::session::Control;
+                let mut apply=None;
+                match control {
+                    Control::Keep=>self.pending_time=None,
+                    Control::Use=>apply=self.pending_time.take(),
+                    Control::Stop if !self.timer.stopped=>{
+                        self.timer.change(control);
+                        let t=crate::session::time(self.timer.seconds());
+                        if value(&self.draft["measurements"]["damageDuration"]).trim().is_empty(){
+                            apply=Some(t);
+                        }else{self.pending_time=Some(t)}
+                    }
+                    Control::Reset=>{self.timer.change(control);self.pending_time=None}
+                    _=>self.timer.change(control)
+                }
+                if let Some(t)=apply {
+                    self.draft["measurements"]["damageDuration"]=json!({"value":t,"unit":"s"});
+                }
+            }
+            Timer(_)=>{}
             Search(x) => self.query = x,
             New(c) => {
                 let tz = crate::setup::zone(&data["settings"])
@@ -658,7 +684,10 @@ impl State {
                 self.draft["notes"] = json!(self.body.text().trim_end_matches('\n'))
             }
             Save => {
+                if self.timer.running() || self.pending_time.is_some(){return Err("Stop the timer and resolve the encounter time before saving.".into())}
+                let planned=self.planned.is_some();
                 self.commit(app, false)?;
+                if planned {return Ok(app.navigate(Msg::Page(0)))}
                 return Ok(top());
             }
             Delete | Leave(..) | Detach(_) => {
@@ -820,6 +849,21 @@ mod tests {
                 Custom(0, "value", "99".into()),
             ],
         )
+    }
+    #[test]
+    fn encounter_stopwatch_preserves_manual_entry_and_resets_between_attempts() {
+        use crate::session::Control;
+        let (mut a,dir)=fresh();
+        for comp in [false,true] {
+            send(&mut a,[New(comp),Measure("damageDuration","s","45".into()),Timer(Control::Start),Timer(Control::Stop)]);
+            assert!(a.journal.pending_time.is_some());
+            send(&mut a,[Timer(Control::Keep)]);
+            assert_eq!(value(&a.journal.draft["measurements"]["damageDuration"]),"45");
+            send(&mut a,[New(comp)]);
+            assert!(!a.journal.timer.stopped);
+            assert!(a.journal.pending_time.is_none());
+        }
+        let _=std::fs::remove_dir_all(dir);
     }
     #[test]
     fn repeat_keeps_history() {

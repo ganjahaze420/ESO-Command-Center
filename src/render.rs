@@ -32,9 +32,9 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..60 {
-            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=59) {continue;}
-            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55) {
+        for page in 0..63 {
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=62) {continue;}
+            if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62) {
                 continue;
             }
             app.achievements=Default::default();
@@ -71,6 +71,7 @@ fn screens() {
                 55 => 0,
                 56 => 11,
                 58 | 59 => 10,
+                60..=62 => 0,
                 _ => screen,
             };
             if screen == 15 {
@@ -226,6 +227,27 @@ fn screens() {
             if screen==56 {
                 app.economy.chart_income=true;
                 app.reference.data["transactions"]=serde_json::json!([{"kind":"income","category":"Loot","amount":1200}]);
+            }
+            if (60..=62).contains(&screen) {
+                use serde_json::json;
+                app.play=Default::default();
+                app.play.open=true;
+                app.reference.data["characters"]=json!([{"id":"a","name":"Dabs-the-Rosin"}]);
+                app.reference.data["companions"]=json!([{"id":"c","name":"Sharp-as-Night","builds":[{"id":"b","name":"Ice Staff Tank"}]}]);
+                let mut p:session::Plan=serde_json::from_value(json!({
+                    "name":"A morning in Blackwood","character":"a","companion":"c","build":"b","selected":1,
+                    "steps":[{"title":"Crafting writs","kind":"Daily","done":true},
+                    {"title":"Defeat Sharpfang","kind":"Companion test","instructions":"Let Sharp fight solo. Record any emergency heals."},
+                    {"title":"Complete a delve","kind":"Companion daily"}]
+                })).unwrap();
+                if screen==61 {app.play.draft=Some(p.clone())}
+                if screen==62 {
+                    p.steps[1].done=true;p.steps[1].report="sharp".into();p.steps[2].skipped=true;
+                    p.notes="Sharp held aggro the entire fight.".into();
+                    app.reference.data["companionTests"]=json!([{"id":"sharp","measurements":{"damageDuration":450,"lowestHealth":36,"deaths":0,"lostAggro":0}}]);
+                    app.reference.data["playSessions"]=json!({"history":[p]});
+                    app.play.recap=Some(0);
+                }else{app.reference.data["playSessions"]=json!({"active":p})}
             }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),
