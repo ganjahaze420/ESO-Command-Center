@@ -238,59 +238,103 @@ fn tx_line(t: &Value, date: String, i: Option<usize>) -> El<'static> {
 }
 impl App {
     pub(super) fn gold_widget(&self) -> El<'_> {
-        let b = balances(&self.reference.data);
-        card(
-            column![
-                widget_title(self.scheme(), 11, "Total gold"),
-                crate::typography::label(display(b.total()))
-                    .size(crate::typography::px(32)).font(crate::typography::HEADING)
-                .style(crate::appearance::paint(SAGE)),
-                crate::typography::label(format!("Bank   {}", gold(b.bank))),
-                crate::typography::label(format!("Net profit   {}", gold(b.net())))
-                    .style(crate::appearance::paint(tint(b.net()))),
-                self.dashboard_link(11, "Open ledger")
-            ]
-            .spacing(8),
-        )
+        let d=&self.reference.data;
+        let b=balances(d);
+        let mut lines=column![
+            widget_title(self.scheme(),11,"Total gold"),
+            crate::typography::label(display(b.total())).size(crate::typography::px(32))
+                .font(crate::typography::HEADING).style(appearance::paint(SAGE)),
+            crate::typography::label(format!("Bank   {}",gold(b.bank))),
+            crate::typography::label(format!("Net profit   {}",gold(b.net()))).style(appearance::paint(tint(b.net())))
+        ].spacing(8);
+        if let Some(t)=featured_goal(d,&self.tasks.who){
+            let pct=tasks::percent(d,t);
+            lines=lines.push(crate::typography::label(format!("{}   ·   {pct:.0}%",s(t,"title"))))
+                .push(meter(pct,GOLD));
+        }
+        card(lines.push(self.dashboard_link(11,"Open ledger")))
     }
     pub(super) fn goal_widget(&self) -> El<'_> {
-        let d = &self.reference.data;
-        let mut v = column![widget_title(self.scheme(), 4, "Gold goal")].spacing(9);
-        if let Some(t) = self.reference.rows("items").iter().find(|t| {
-            tasks::economy(t)
-                && !tasks::completed(d, t)
-                && tasks::matches_character(t, &self.tasks.who)
-        }) {
-            let m = match tasks::metric(t) {
-                "bank" => "Bank",
-                "netProfit" => "Net profit",
-                _ => "Total gold",
-            };
-            let p = tasks::percent(d, t);
-            v = v
-                .push(crate::typography::label(s(t, "title")).font(crate::typography::BUTTON))
-                .push(crate::typography::label(format!("{m}   ·   {p:.0}%")).style(crate::appearance::paint(SAGE)))
-                .push(meter(p, GOLD))
-                .push(
-                    crate::typography::label(format!(
-                        "{} / {}",
-                        display(tasks::amount(d, t).map(i128::from)),
-                        gold(tasks::total(t) as i128)
-                    ))
-                    .size(crate::typography::px(15)),
-                )
-        } else {
-            v = v
-                .push(crate::typography::label("No active gold goal").style(crate::appearance::paint(MUTED)))
-                .push(crate::typography::label("Create a long-term goal in the Economy category.").size(crate::typography::px(14)))
+        let d=&self.reference.data;
+        let mut v=column![widget_title(self.scheme(),11,"Gold goal")].spacing(9);
+        if let Some(t)=featured_goal(d,&self.tasks.who){
+            v=v.push(self.gold_progress(t,balances(d),None));
+        }else{
+            v=v.push(crate::typography::label("No active goal for this character. Create one in Economy."));
         }
-        card(
-            v.push(
-                self.dashboard_link(4, "View goals"),
-            ),
-        )
+        card(v.push(self.dashboard_link(11,"View gold goals")))
+    }
+    fn gold_progress(&self,t:&Value,b:Balance,pace:Option<(&crate::store::Result<i128>,chrono::NaiveDate)>)->El<'static>{
+        use crate::typography::label as text;
+        let current=tasks::gold_amount(b,t).map(i128::from);
+        let target=i128::from(tasks::total(t));
+        let pct=if t["completed"]==true {100.0} else {(100.0*current.unwrap_or(0) as f32/target as f32).clamp(0.0,100.0)};
+        let metric=match tasks::metric(t){"bank"=>"Bank gold","netProfit"=>"Net profit",_=>"Total gold"};
+        let mut detail=column![
+            row![text(s(t,"title").to_owned()).font(crate::typography::BUTTON).width(Fill),
+                text(format!("{pct:.0}%")).style(appearance::paint(SAGE))].spacing(10),
+            meter(pct,GOLD),
+            text(format!("{metric}   ·   {} / {}",display(current),gold(target))),
+        ].spacing(7);
+        if let Some((rate,today))=pace{
+            let info=match current{
+                _ if t["completed"]==true=>"Marked complete".into(),
+                None=>"Set starting balances to track this goal.".into(),
+                Some(n) if n>=target=>"Target reached".into(),
+                Some(n)=>{
+                    let left=target-n;
+                    let date=projection(rate,left,today);
+                    format!("{} remaining   ·   {date}",gold(left))
+                }
+            };
+            detail=detail.push(text(info).size(crate::typography::px(14)).style(appearance::paint(MUTED)));
+            if tasks::metric(t)=="bank" && current.is_some_and(|n|n<target) && rate.is_ok() {
+                detail=detail.push(text("Assumes all new savings are deposited.").size(crate::typography::px(14)))
+            }
+            if !s(t,"characterName").is_empty(){detail=detail.push(text(s(t,"characterName").to_owned()))}
+            if !s(t,"subtitle").is_empty(){detail=detail.push(text(s(t,"subtitle").to_owned()))}
+        }
+        detail.into()
+    }
+    fn gold_panel(&self)->El<'static>{
+        use tasks::Action::{Edit,GoldManage,GoldCollapse,GoldArchive,GoldFeature};
+        use Msg::Tracker as T;
+        use crate::typography::label as text;
+        let d=&self.reference.data;
+        let managing=self.tasks.managing_gold;
+        let collapsed=d["settings"]["goldGoalsCollapsed"]==true && !managing;
+        let featured=featured_goal(d,&self.tasks.who);
+        let mut header=row![title("Gold goals"),horizontal_space(),
+            card_action(if managing {"Done"}else{"Manage goals"},T(GoldManage(!managing))),
+            card_action(if collapsed {"Show"}else{"Minimize"},T(GoldCollapse))
+        ].spacing(10).align_y(Alignment::Center);
+        if managing {header=header.push(card_action("+ New goal",T(Edit(None))))}
+        let mut body=column![header.wrap()].spacing(12);
+        if collapsed{return card(body)}
+        let today=chrono::Utc::now().with_timezone(&timezone(d)).date_naive();
+        let b=balances(d);
+        let rate=savings_rate(d,today);
+        if !managing {
+            if let Some(t)=featured {body=body.push(self.gold_progress(t,b,Some((&rate,today))))}
+            else {body=body.push(row![text("Choose a savings target for this character.").width(Fill),
+                card_action("+ New goal",T(Edit(None)))].spacing(10).align_y(Alignment::Center))}
+        }else{
+            body=body.push(text("All characters   ·   Goals share the live ledger. Projections assume all net savings go toward each target.").style(appearance::paint(MUTED)));
+            for t in rows(d,"items").iter().filter(|t|tasks::economy(t)){
+                let id=s(t,"id").to_owned();
+                let archived=t["archived"]==true;
+                let mut actions=row![card_action("Edit",T(Edit(Some(id.clone())))),
+                    card_action(if archived {"Restore"}else{"Archive"},T(GoldArchive(id.clone())))].spacing(10).align_y(Alignment::Center);
+                if archived {actions=actions.push(text("Archived"))}
+                else if featured.is_some_and(|f|f["id"]==t["id"]){actions=actions.push(text("Featured").style(appearance::paint(GOLD)))}
+                else {actions=actions.push(card_action("Feature on Dashboard",T(GoldFeature(id))))}
+                body=body.push(iced::widget::horizontal_rule(1)).push(self.gold_progress(t,b,Some((&rate,today)))).push(actions.wrap());
+            }
+        }
+        card(body)
     }
     pub(super) fn economy_view(&self) -> El<'_> {
+        if self.tasks.draft.is_some() || self.tasks.leave.is_some(){return self.tracker_view()}
         let st = &self.economy;
         let scale = crate::typography::px(16) / 16.;
         let cell = (self.window_width - SIDEBAR - 64. - 24.) / 3.;
@@ -443,6 +487,7 @@ impl App {
             body=body.push(crate::typography::label("Set your starting gold to see your carried and total balances. All existing transactions will be included.").style(crate::appearance::paint(GOLD)))
         }
         
+        body=body.push(self.gold_panel());
         let mut cats = categories(d);
         cats.insert(0, "All categories".into());
         let mut filters = column![

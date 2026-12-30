@@ -201,6 +201,7 @@ fn screens() {
             }
             if screen==57 {let _=app.update(Msg::RenameTask(0));}
             if screen==51 {
+                app.reference.data["items"][3]["target"]=serde_json::json!(1500000);
                 app.economy.chart_income=false;
                 app.reference.data["startingBalances"]=serde_json::json!({"carried":0,"bank":1153000});
                 app.reference.data["transactions"]=serde_json::json!([
@@ -939,6 +940,65 @@ fn task_authoring_persistence_and_deletion() {
     }
     assert_eq!(a.reference.rows("items").len(), 7);
     std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn economy_owns_legacy_goals_and_preserves_backup_links() {
+    use crate::tasks::Action::*;
+    use serde_json::json;
+    let (mut app,dir)=isolated("gold-links");
+    app.setup=None;
+    let source=json!({"schemaVersion":1,"settings":{"timeZone":"America/New_York"},"characters":[],
+        "items":[{"type":"goal","id":"g6","title":"Bank reserve","category":"Economy","target":1500,"pinned":true,"subtitle":"Keep this"},
+                 {"type":"goal","id":"manual","title":"Gold crafting","category":"Crafting","current":1,"target":2}],
+        "startingBalances":{"carried":500,"bank":1000},
+        "transactions":[{"date":"2026-12-01","kind":"transfer","fromAccount":"carried","toAccount":"bank","amount":300},
+                        {"date":"2026-12-02","kind":"income","amount":100,"reconciliation":true}]});
+    let file=dir.join("old.json");
+    std::fs::write(&file,serde_json::to_vec(&source).unwrap()).unwrap();
+    let imported=backup::prepare(&file,false).unwrap();
+    app.store.start(&mut app.reference,imported.data).unwrap();
+    let _=app.update(Msg::Page(11));
+    let old=economy::featured_goal(&app.reference.data,"").unwrap();
+    assert_eq!(tasks::amount(&app.reference.data,old),Some(1300));
+    assert!(!tasks::pinned(old,""));
+    for action in [Edit(None),Set("title".into(),"New home".into()),Set("target".into(),"2000".into()),Save]{
+        let _=app.update(Msg::Tracker(action));
+    }
+    assert_eq!(app.reference.rows("items").len(),3,"{}",app.store.notice);
+    let id=journal::val(&app.reference.data["items"][2]["id"]);
+    let _=app.update(Msg::Tracker(GoldFeature(id.clone())));
+    let goal=economy::featured_goal(&app.reference.data,"").unwrap();
+    assert_eq!(tasks::amount(&app.reference.data,goal),Some(1600));
+    let _=app.update(Msg::Tracker(GoldArchive(id.clone())));
+    assert_eq!(economy::featured_goal(&app.reference.data,"").unwrap()["id"],"g6");
+    let _=app.update(Msg::Tracker(GoldArchive(id)));
+    let d=&app.reference.data;
+    assert_eq!(d["items"][0],source["items"][0]);
+    assert_eq!(d["items"][1],source["items"][1]);
+    assert_eq!(d["transactions"],source["transactions"]);
+    let zip=dir.join("roundtrip.zip");
+    backup::export(&dir,&zip,d.clone(),Some(&app.planner)).unwrap();
+    let restored=backup::prepare(&zip,false).unwrap();
+    assert_eq!(restored.data["items"],d["items"]);
+    assert_eq!(economy::featured_goal(&restored.data,"").unwrap()["title"],"New home");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn savings_estimates_exclude_transfers_and_follow_ledger_edits(){
+    use serde_json::json;
+    let today=chrono::NaiveDate::from_ymd_opt(2026,12,30).unwrap();
+    let mut d=json!({"transactions":[
+        {"date":"2026-12-01","kind":"income","amount":400,"reconciliation":true},
+        {"date":"2026-12-02","kind":"transfer","amount":5000},
+        {"date":"2026-12-30","kind":"expense","amount":100}],
+        "items":[{"id":"n","category":"Economy","type":"goal","economyMetric":"netProfit","target":300}]});
+    let rate=economy::savings_rate(&d,today);
+    assert_eq!(rate,Ok(300));
+    assert!(economy::projection(&rate,30,today).contains("2027-01-02"));
+    assert!(tasks::completed(&d,&d["items"][0]));
+    d["transactions"][2]["amount"]=json!(410);
+    assert!(!tasks::completed(&d,&d["items"][0]));
+    assert!(economy::savings_rate(&d,today).is_err());
 }
 #[test]
 fn live_gold() {

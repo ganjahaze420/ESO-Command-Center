@@ -562,7 +562,7 @@ impl App {
                 return nav.chain(self.journal_update(journal::Action::Open(true, i)));
             }
             Msg::Page(_) | Msg::Close(_) | Msg::Tracker(tasks::Action::Cancel)
-                if matches!(self.page, 2 | 3)
+                if matches!(self.page, 2 | 3 | 4 | 11)
                     && self.tasks.draft.is_some()
                     && self.tasks.draft != self.tasks.original =>
             {

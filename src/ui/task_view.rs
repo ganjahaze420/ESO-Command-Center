@@ -90,32 +90,32 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
     let eco = economy(t);
     let numeric = eco || t["useNumeric"] == true;
     let f = |k: &str, title: &'static str| named(title, input(s(t, k), k.into(), title));
-    let kind = if goal { "long-term goal" } else if t["type"]=="weekly" {"weekly task"} else {"daily task"};
+    let kind = if eco {"gold goal"} else if goal { "long-term goal" } else if t["type"]=="weekly" {"weekly task"} else {"daily task"};
     let heading = format!(
         "{} {}",
         if t["id"].is_null() { "New" } else { "Edit" },
         kind
     );
-    let page = if goal {4} else if t["type"]=="weekly" {3} else {2};
+    let page = if eco {11} else if goal {4} else if t["type"]=="weekly" {3} else {2};
     let mut fields = column![
         widget_heading("Details"),
         f("title", "Title *"),
         f("subtitle", "Description"),
         row![
-            named(
+            if eco {named("Tracking",crate::typography::label("Live ledger").into())} else {named(
                 "Category",
                 picker(
-                    CATEGORIES.map(|k| OptionLabel(k.into(), k.into())).to_vec(),
+                    CATEGORIES.into_iter().filter(|&k|!goal || k!="Economy").map(|k| OptionLabel(k.into(), k.into())).collect(),
                     s(t, "category"),
                     |k| Set("category".into(), k)
                 )
-            ),
+            )},
             named("Assignment", chars(v, s(t, "characterId"), true))
         ]
         .spacing(12)
     ]
     .spacing(14);
-    {
+    if !eco {
         fields = fields.push(
             crate::keys::checkbox("Pin to Dashboard", t["pinned"] == true)
                 .on_toggle(|b| T(Flag("pinned".into(), b))),
@@ -150,6 +150,12 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
                 .spacing(12),
             )
         }
+    }
+    if eco {
+        fields=fields.push(crate::keys::checkbox("Mark complete permanently",t["completed"]==true)
+            .on_toggle(|v|T(Flag("completed".into(),v))))
+            .push(crate::typography::label("Otherwise progress follows your balance. Saving a goal does not move gold.").style(appearance::paint(MUTED)));
+        return column![editor_heading(page,heading,GOLD),card(fields),editor_actions(T(Cancel),T(Save),true)].spacing(16).into()
     }
     let subs = rows(t, "subtasks");
     let mut steps = column![widget_heading(if goal { "Milestones" } else { "Subtasks" })].spacing(10);
@@ -643,7 +649,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
             }
         } else {
         for t in rows(v, "items").iter().filter(|t| {
-            t["type"] == kind
+            t["type"] == kind && !economy(t)
                 && t["pinned"] == true
                 && matches_character(t, &self.tasks.who)
                 && completed(v, t) == done

@@ -148,6 +148,42 @@ pub fn opening(data: &Value) -> (Option<i128>, i128) {
         0,
     )
 }
+// Keep live goals in their original records. Old backups and new sessions
+// resolve the same IDs without copying goals or touching transactions.
+pub fn featured_goal<'a>(data:&'a Value, who:&str)->Option<&'a Value> {
+    let chosen=&data["settings"]["featuredGoldGoal"];
+    let balances=balances(data);
+    rows(data,"items").iter()
+        .filter(|t|crate::tasks::economy(t) && t["archived"]!=true && crate::tasks::matches_character(t,who))
+        .min_by_key(|t|{
+            let reached=t["completed"]==true || crate::tasks::gold_amount(balances,t).is_some_and(|v|v>=crate::tasks::total(t));
+            (t["id"]!=*chosen,reached,t["pinned"]!=true)
+        })
+}
+
+pub fn savings_rate(data:&Value,today:NaiveDate)->Result<i128>{
+    let zone=timezone(data);
+    let mut totals=Balance::default();
+    let mut first=today;
+    for t in rows(data,"transactions"){
+        if !matches!(val(t,"kind"),"income"|"expense"){continue}
+        let stamp=local(val(t,"date"),zone);
+        let Some(day)=stamp.get(..10).and_then(|s|date(s).ok()) else{continue};
+        if day>today {continue}
+        first=first.min(day);
+        if (today-day).num_days()<30 {totals.apply(t)}
+    }
+    if (today-first).num_days()<29 {return Err("Estimate needs 30 days of ledger history.".into())}
+    if totals.net()<=0 {return Err("No projected date while 30-day savings are flat or negative.".into())}
+    Ok(totals.net())
+}
+pub fn projection(rate:&Result<i128>,left:i128,today:NaiveDate)->String{
+    let net=match rate {Ok(n) if *n>0=>*n,Err(e)=>return e.clone(),_=>return "No positive savings.".into()};
+    let days=(left*30+net-1)/net;
+    u64::try_from(days).ok().and_then(|d|today.checked_add_days(Days::new(d)))
+        .map(|day|format!("Estimated {day} at {} saved per 30 days",gold(net)))
+        .unwrap_or_else(||"Projected date is out of range.".into())
+}
 pub fn balances(data: &Value) -> Balance {
     let (start, bank) = opening(data);
     let mut b = Balance {

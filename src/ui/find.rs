@@ -20,11 +20,11 @@ const PAGE:usize=7;
 pub(crate) struct Key(usize,String,bool);
 impl Key {
  fn collection(&self)->&'static str {
-    match self.0 {2..=4=>"items",8 if self.2=>"companionTests",p=>PAGES[p].1}
+    match self.0 {11 if self.2=>"items",2..=4=>"items",8 if self.2=>"companionTests",p=>PAGES[p].1}
  }
  fn resolve<'a>(&self,app:&'a App)->Option<(usize,&'a Value)> {
     if self.1.is_empty(){return None}
-    app.reference.rows(self.collection()).iter().enumerate().find(|(_,v)|v["id"]==self.1 && (!(2..=4).contains(&self.0)||v["type"]==PAGES[self.0].1))
+    app.reference.rows(self.collection()).iter().enumerate().find(|(_,v)|v["id"]==self.1 && (self.0!=11 || !self.2 || tasks::economy(v)) && (!(2..=4).contains(&self.0)||v["type"]==PAGES[self.0].1))
  }
 }
 #[derive(Debug,Clone)]
@@ -115,7 +115,10 @@ impl App {
             let key=Key(p,String::new(),other);
             for v in self.reference.rows(key.collection()){
                 if (2..=4).contains(&p) && v["type"]!=kind {continue}
-                if matches_record(v,&q){hits.push(hit(Key(p,s(v,"id").into(),other),v))}
+                if matches_record(v,&q){
+                    let gold=p==4 && tasks::economy(v);
+                    hits.push(hit(Key(if gold{11}else{p},s(v,"id").into(),gold||other),v))
+                }
             }
         }
     }
@@ -131,7 +134,7 @@ impl App {
         Msg::Journal(journal::Action::Open(c,i))=>at(if *c {15}else{8},*c,*i),
         Msg::Notes(notes::Msg::Select(i))=>at(12,false,*i),
         Msg::Edit(Some(id))=>Key(5,id.clone(),false),
-        Msg::Tracker(tasks::Action::Edit(Some(id)))=>Key(self.page,id.clone(),false),
+        Msg::Tracker(tasks::Action::Edit(Some(id)))=>Key(self.page,id.clone(),self.page==11),
         Msg::Achievement(achievements::Action::Edit(Some(i)))=>at(10,false,*i),
         Msg::Economy(economy::Action::Edit(i))=>at(11,false,*i),
         Msg::Craft(crafting::Action::Edit(Some(i)))=>at(9,false,*i),
@@ -147,6 +150,7 @@ impl App {
     let Some((i,v))=k.resolve(self) else{return vec![]};
     let id=k.1.clone();
     match k.0 {
+        11 if k.2=>vec![("Edit gold goal",Msg::Tracker(tasks::Action::Edit(Some(id))))],
         2..=4=>vec![("Edit task",Msg::Tracker(tasks::Action::Edit(Some(id.clone())))),(if v["pinned"]==true{"Unpin"}else{"Pin"},Msg::Tracker(tasks::Action::Pin(id)))],
         5=>vec![("Edit character",Msg::Edit(Some(id)))],
         6=>{

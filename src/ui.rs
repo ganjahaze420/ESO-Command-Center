@@ -330,7 +330,7 @@ impl App {
                 .reference
                 .rows("items")
                 .iter()
-                .filter(|v| s(v, "type") == key)
+                .filter(|v| s(v, "type") == key && !tasks::economy(v))
                 .collect(),
             _ => self.reference.rows(key).iter().collect(),
         }
