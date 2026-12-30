@@ -90,12 +90,14 @@ pub fn read(data:&Value)->Result<Book>{
 }
 #[derive(Default)]
 pub struct State {
+    pub plan_expanded:bool,
     pub deleting: Option<(usize,Value)>,
     pub open:bool, pub draft:Option<Plan>, pub recap:Option<usize>,
     pub clock:Clock, pub fight:Option<Clock>, pub reset_pending:bool, pub query:String, pub confirm:bool, pub editing_template:Option<usize>,
 }
 #[derive(Debug,Clone)]
 pub enum Action {
+    ShowPlan(bool),
     AskDelete(usize), KeepSession, DeleteSession,
     Open(bool), Edit, Cancel, New(usize), Template(usize), Save(bool),
     Field(&'static str,String), Select(usize), Add(String,String,String), Move(usize,usize),
@@ -152,11 +154,15 @@ impl App {
         let top=||iced::widget::scrollable::snap_to(iced::widget::scrollable::Id::new("main"),iced::widget::scrollable::RelativeOffset::START);
         let st=&mut self.play;
         if !matches!(a,DeleteSession) { st.deleting = None; }
-        if st.fight.is_some() && !matches!(a,Encounter(_)|Timing(_)|Field("notes",_)|Open(_)|Cancel){
+        if st.fight.is_some() && !matches!(a,ShowPlan(_)|Encounter(_)|Timing(_)|Field("notes",_)|Open(_)|Cancel){
             return Err("Stop the encounter timer before switching activities.".into());
         }
         if !matches!(a,Encounter(Control::Reset)) {st.reset_pending=false}
         match a.clone() {
+            ShowPlan(expanded)=>{
+                st.plan_expanded=expanded;
+                return Ok(Task::none());
+            }
             AskDelete(i) => {
                 if !st.open || st.draft.is_some() || st.recap.is_some_and(|n| n != i) {
                     return Err("Open session history first.".into());
@@ -339,7 +345,7 @@ impl App {
         }
         self.save_book(book)?;
         let st=&mut self.play;
-        if matches!(a,Finish){st.clock=Clock::default();st.recap=Some(0);st.confirm=false;return Ok(top())}
+        if matches!(a,Finish){st.plan_expanded=false;st.clock=Clock::default();st.recap=Some(0);st.confirm=false;return Ok(top())}
         if let Save(copy)=a {
             if !copy || st.editing_template.is_some(){st.query.clear();st.draft=None;st.editing_template=None}
             else {self.store.notice="Template saved.".into()}

@@ -149,9 +149,12 @@ impl App {
             let seconds=p.seconds+if recap{0}else{self.play.clock.seconds()};
             tools=tools.push(text(format!("Session time   {}",session::time(seconds))).style(appearance::paint(SAGE)));
             body=body.push(tools.wrap()).push(banner(&p,&self.reference.data));
-            let mut list=column![widget_heading("Session plan")].spacing(10);
+            let expanded=recap || self.play.plan_expanded;
+            let mut heading=row![widget_heading("Session plan")].align_y(Alignment::Center);
+            if !recap {heading=heading.push(horizontal_space()).push(action("Minimize",ShowPlan(false)))}
+            let mut list=column![heading].spacing(10);
             let selected=p.selected;
-            for (i,a) in p.steps.iter().enumerate(){
+            for (i,a) in p.steps.iter().enumerate().filter(|_|expanded){
                 let mut line=row![].align_y(Alignment::Center).spacing(10);
                 if recap || !a.report.is_empty(){line=line.push(text(if a.done {"Done"}else if a.skipped {"Skipped"}else{"Open"}).style(appearance::paint(SAGE)))}
                 else {line=line.push(crate::keys::checkbox("",a.done).on_toggle(move |_|send(Complete(i))))}
@@ -169,7 +172,13 @@ impl App {
                 list=list.push(line);
             }
             if !recap {list=list.push(action("+ Add from checklist",Edit))}
-            let mut detail=column![widget_heading(if recap {"Session recap"}else{"Up next"})].spacing(14);
+            let mut next_header=row![widget_heading(if recap {"Session recap"}else{"Up next"})].align_y(Alignment::Center);
+            if !expanded {
+                let remaining=p.steps.iter().filter(|a|!a.done && !a.skipped).count();
+                next_header=next_header.push(horizontal_space()).push(text(format!("{remaining} remaining")).style(appearance::paint(MUTED)))
+                    .push(action("Show plan",ShowPlan(true))).spacing(12);
+            }
+            let mut detail=column![next_header.wrap()].spacing(14);
             if recap {
                 let skipped=p.steps.iter().filter(|s|s.skipped && !s.done).count();
                 let open=p.steps.iter().filter(|s|!s.done && !s.skipped).count();
@@ -206,7 +215,7 @@ impl App {
                 }else{detail=detail.push(primary("Mark complete",Complete(p.selected)))}
                 if self.play.fight.is_none() && a.recorded.is_none(){detail=detail.push(action("Skip for now",Skip))}
             }else {detail=detail.push(text("Select another activity or finish your session."))}
-            body=body.push(pair(card(list),card(detail),self.window_width>=1160.));
+            body=body.push(if expanded {pair(card(list),card(detail),self.window_width>=1160.)}else{card(detail)});
             let notes:El<'static>=if recap{text(p.notes).into()}else{field("Jot down a thought…","notes",&p.notes)};
             body=body.push(card(column![widget_heading("Session notes"),notes].spacing(10)));
         }else{

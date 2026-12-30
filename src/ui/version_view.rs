@@ -34,7 +34,15 @@ fn reports(r:&Revision<'_>,index:usize)->El<'static>{
         let mut numbers=vec![];
         for (k,l,u) in [("damageDuration","Time"," s"),("lowestHealth","Lowest","%"),("deaths","Deaths",""),("dps","DPS",""),("hps","HPS","")]{
             let x=journal::value(&t["measurements"][k]);
-            if !x.is_empty(){numbers.push(format!("{l}  {x}{}",if x.contains(':'){""}else{u}))}
+            if !x.is_empty(){
+                if k=="damageDuration" {
+                    if let Some(seconds)=journal::analysis::seconds(&x).filter(|s|s.fract()==0.) {
+                        numbers.push(format!("Time  {}",crate::session::time(seconds as u64)));
+                        continue;
+                    }
+                }
+                numbers.push(format!("{l}  {x}{}",if x.contains(':'){""}else{u}))
+            }
         }
         let target=if val(t,"target").is_empty(){journal::title(t)}else{val(t,"target").to_owned()};
         col=col.push(horizontal_rule(1)).push(text(target))
@@ -57,6 +65,13 @@ impl App {
                 row![card_action("Cancel",send(Confirm(false))),card_action("Restore revision",send(Restore))].spacing(16)
             ].spacing(12))).into()
         }
+        if list.len()==1 {
+            return body.push(card(column![
+                gold(label_for(0,a,1)),
+                text("This is the first saved version. Your next edit will preserve this setup for comparison."),
+                card_action("Duplicate selected",send(Copy))
+            ].spacing(12))).push(reports(a,0)).into()
+        }
         let mut controls=row![card_action("Duplicate selected",send(Copy))].spacing(12);
         if st.left+1!=list.len(){controls=controls.push(card_action("Restore selected",send(Confirm(true))))}
         let fields=versions::fields(a.build,b.build);
@@ -67,9 +82,8 @@ impl App {
             controls.wrap()
         ].spacing(12)));
         let mut diff=column![row![widget_heading("Setup comparison"),horizontal_space(),
-            gold(format!("{count} changed fields"))].align_y(Alignment::Center)].spacing(9);
+            gold(format!("{count} changed field{}",if count==1{""}else{"s"}))].align_y(Alignment::Center)].spacing(9);
         if count>0 {diff=diff.push(card_action(if full{"Changes only"}else{"Show all fields"},send(Full)))}
-        if list.len()==1 {diff=diff.push("This is the first saved version. Editing the build will preserve this setup.")}
         for (name,values) in fields {
             let changed=values[0]!=values[1];
             if !changed && !full{continue}
@@ -83,11 +97,11 @@ impl App {
             let summary=if i==0{"First recorded setup".to_owned()}else{
                 let names:Vec<_>=versions::fields(list[i-1].build,r.build).into_iter()
                     .filter(|(_,v)|v[0]!=v[1]).map(|(k,_)|k).collect();
-                format!("{} changes · {}",names.len(),names.into_iter().take(4).collect::<Vec<_>>().join(", "))
+                format!("{} change{} · {}",names.len(),if names.len()==1{""}else{"s"},names.into_iter().take(4).collect::<Vec<_>>().join(", "))
             };
             log=log.push(horizontal_rule(1)).push(row![
                 column![gold(label_for(i,r,list.len())),text(summary)].spacing(4).width(Fill),
-                text(if r.reports.is_empty(){"Untested".into()}else{format!("{} reports",r.reports.len())}),
+                text(if r.reports.is_empty(){"Untested".into()}else{format!("{} report{}",r.reports.len(),if r.reports.len()==1{""}else{"s"})}),
                 card_action("Select",send(Pick(true,i)))
             ].spacing(12).align_y(Alignment::Center));
         }

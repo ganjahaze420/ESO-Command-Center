@@ -250,6 +250,7 @@ fn screens() {
                 use serde_json::json;
                 app.play=Default::default();
                 app.play.open=true;
+                app.play.plan_expanded=screen==60 && w==1748;
                 app.reference.data["characters"]=json!([{"id":"a","name":"Dabs-the-Rosin"}]);
                 app.reference.data["companions"]=json!([{"id":"c","name":"Sharp-as-Night","builds":[{"id":"b","name":"Ice Staff Tank"}]}]);
                 let mut p:session::Plan=serde_json::from_value(json!({
@@ -1398,5 +1399,25 @@ fn player_history_survives_backup(){
     let list=versions::timeline(&restored.data,&versions::Key::new("","ice"));
     assert_eq!(list.len(),2);
     assert_eq!(list[1].build["skills"][0],"Frost Reach");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn session_plan_toggle_does_not_interrupt_encounter(){
+    use session::{Action::*,Control};
+    let (mut app,dir)=isolated("plan-toggle");
+    app.setup=None;
+    let data=serde_json::json!({"schemaVersion":1,"settings":{},"items":[],"characters":[],
+        "playSessions":{"active":{"name":"Test","steps":[{"kind":"Companion test","title":"Sharpfang"}]}}});
+    app.store.start(&mut app.reference,data.clone()).unwrap();
+    app.page=0;
+    for a in [Open(true),Encounter(Control::Start)] {let _=app.session_update(a);}
+    assert!(!app.play.plan_expanded);
+    for state in [true,false] {
+        let _=app.session_update(ShowPlan(state));
+        assert_eq!(app.play.plan_expanded,state);
+        assert!(app.play.fight.as_ref().unwrap().running());
+        assert_eq!(app.reference.data,data);
+    }
     std::fs::remove_dir_all(dir).unwrap();
 }
