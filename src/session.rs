@@ -40,7 +40,7 @@ pub fn time(s:u64)->String {
 #[serde(default)]
 pub struct Activity {
     pub title:String, pub kind:String, pub key:String, pub instructions:String,
-    pub done:bool, pub skipped:bool, pub report:String,
+    pub done:bool, pub skipped:bool, pub report:String, pub recorded:Option<u64>,
 }
 #[derive(Default,Clone,Serialize,Deserialize)]
 #[serde(default)]
@@ -53,7 +53,7 @@ impl Plan {
     fn template(&self)->Self {
         let mut copy=self.clone();
         copy.notes.clear(); copy.seconds=0; copy.selected=0; copy.finished.clear();
-        for a in &mut copy.steps {a.done=false;a.skipped=false;a.report.clear();}
+        for a in &mut copy.steps {a.done=false;a.skipped=false;a.report.clear();a.recorded=None;}
         copy
     }
     pub fn advance(&mut self) {
@@ -90,13 +90,13 @@ pub fn read(data:&Value)->Result<Book>{
 #[derive(Default)]
 pub struct State {
     pub open:bool, pub draft:Option<Plan>, pub recap:Option<usize>,
-    pub clock:Clock, pub query:String, pub confirm:bool, pub editing_template:Option<usize>,
+    pub clock:Clock, pub fight:Option<Clock>, pub reset_pending:bool, pub query:String, pub confirm:bool, pub editing_template:Option<usize>,
 }
 #[derive(Debug,Clone)]
 pub enum Action {
     Open(bool), Edit, Cancel, New(usize), Template(usize), Save(bool),
     Field(&'static str,String), Select(usize), Add(String,String,String), Move(usize,usize),
-    Remove(usize), Complete(usize), Skip, Test, Report(usize), Timing(Control), Finish, Recap(usize),
+    Remove(usize), Complete(usize), Skip, Test, Report(usize), Timing(Control), Encounter(Control), Finish, Recap(usize),
 }
 pub fn source(app:&App,a:&Activity)->Option<(bool,Msg)>{
     match a.kind.as_str(){
@@ -131,6 +131,7 @@ pub fn link(data:&mut Value,index:usize,report:&Value,comp:bool)->Result<()>{
     if a.kind!=if comp {"Companion test"} else {"Player test"} || !a.report.is_empty(){
         return Err("Reopen the planned test.".into())
     }
+    a.recorded=None;
     a.report=journal::val(&report["id"]);a.done=true;a.skipped=false;
     p.advance();
     data["playSessions"]=json!(book);
@@ -147,8 +148,12 @@ impl App {
         let mut book=read(&self.reference.data)?;
         let top=||iced::widget::scrollable::snap_to(iced::widget::scrollable::Id::new("main"),iced::widget::scrollable::RelativeOffset::START);
         let st=&mut self.play;
+        if st.fight.is_some() && !matches!(a,Encounter(_)|Timing(_)|Field("notes",_)|Open(_)|Cancel){
+            return Err("Stop the encounter timer before switching activities.".into());
+        }
+        if !matches!(a,Encounter(Control::Reset)) {st.reset_pending=false}
         match a.clone() {
-            Open(on)=>{st.open=on;st.recap=None;st.confirm=false;return Ok(top())}
+            Open(on)=>{st.query.clear();st.open=on;st.recap=None;st.confirm=false;return Ok(top())}
             Recap(i)=>{st.recap=Some(i);return Ok(top())}
             Cancel=>{st.draft=None;st.editing_template=None;st.confirm=false;return Ok(top())}
             Edit=>{st.draft=book.active.clone();st.editing_template=None;return Ok(top())}
@@ -170,6 +175,12 @@ impl App {
                 let p=st.draft.as_ref().ok_or("Missing draft")?;
                 if p.name.trim().is_empty() || p.steps.is_empty() || p.steps.iter().any(|a|a.title.trim().is_empty()){
                     return Err("Name the plan and each activity before saving.".into())
+                }
+                if let Some(old)=&book.active {
+                    let changed=old.character!=p.character || old.companion!=p.companion || old.build!=p.build || old.player!=p.player;
+                    if old.steps.iter().filter(|a|a.recorded.is_some()).any(|a|changed || !p.steps.iter().any(|b|b.recorded==a.recorded && b.kind==a.kind && b.title==a.title)){
+                        return Err("Save the timed encounter or reset its time before changing the test or build.".into())
+                    }
                 }
                 if let Some(i)=st.editing_template {
                     *book.templates.get_mut(i).ok_or("Template unavailable")?=p.template()
@@ -224,8 +235,36 @@ impl App {
                         let _=self.journal_update(journal::Action::Set("",key,id.clone()));
                     }
                 }
+                if let Some(seconds)=step.recorded {
+                    let _=self.journal_update(journal::Action::Measure("damageDuration","s",time(seconds)));
+                }
                 self.journal.planned=Some(p.selected);
                 return Ok(nav.chain(task))
+            }
+            Encounter(ctrl)=>{
+                let p=book.active.as_mut().ok_or("No active session")?;
+                let step=p.steps.get_mut(p.selected).ok_or("No current encounter")?;
+                if !step.kind.ends_with(" test") || step.done {return Err("Select an open test.".into())}
+                match ctrl {
+                    Control::Reset=>{
+                        if !st.reset_pending {st.reset_pending=true;return Ok(Task::none())}
+                        step.recorded=None;
+                    }
+                    Control::Stop=>{
+                        let clock=st.fight.as_mut().ok_or("Start timing first.")?;
+                        clock.change(Control::Stop);
+                        step.recorded=Some(clock.seconds());
+                    }
+                    Control::Start|Control::Pause if step.recorded.is_none()=>{
+                        st.fight.get_or_insert_with(Clock::default).change(ctrl);
+                        return Ok(Task::none())
+                    }
+                    _=>return Ok(Task::none()),
+                }
+                self.save_book(book)?;
+                self.play.fight=None;
+                self.play.reset_pending=false;
+                return Ok(Task::none())
             }
             Timing(ctrl)=>{
                 let p=book.active.as_mut().ok_or("No session")?;
@@ -239,6 +278,9 @@ impl App {
             Finish if !st.confirm=>{st.confirm=true;return Ok(Task::none())}
             Finish=>{
                 let mut p=book.active.take().ok_or("No session")?;
+                if p.steps.iter().any(|step|step.recorded.is_some()){
+                    return Err("Open the timed test and save its report, or reset the time first.".into())
+                }
                 p.seconds+=st.clock.seconds();
                 p.finished=chrono::Utc::now().to_rfc3339();
                 refresh(self,&mut p);
@@ -250,6 +292,7 @@ impl App {
                 if let Complete(i)=a {p.selected=i}
                 let selected=p.selected;
                 let step=p.steps.get_mut(p.selected).ok_or("Select an activity")?;
+                if step.recorded.is_some(){return Err("Save the report or reset its time first.".into())}
                 if matches!(a,Skip){step.skipped=true}
                 else if !step.key.is_empty(){
                     let (_,msg)=source(self,step).ok_or("Source missing or ambiguous. Relink in Edit plan.".to_owned())?;
@@ -269,7 +312,7 @@ impl App {
         let st=&mut self.play;
         if matches!(a,Finish){st.clock=Clock::default();st.recap=Some(0);st.confirm=false;return Ok(top())}
         if let Save(copy)=a {
-            if !copy || st.editing_template.is_some(){st.draft=None;st.editing_template=None}
+            if !copy || st.editing_template.is_some(){st.query.clear();st.draft=None;st.editing_template=None}
             else {self.store.notice="Template saved.".into()}
             return Ok(top())
         }

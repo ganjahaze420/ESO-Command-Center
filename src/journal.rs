@@ -851,6 +851,37 @@ mod tests {
         )
     }
     #[test]
+    fn timed_plan_returns_to_dashboard_with_a_single_saved_report(){
+        use crate::session::{self,Action as A,Control};
+        let (mut a,dir)=fresh();
+        let _=a.update(Msg::Page(0));
+        for action in [A::Open(true),A::New(0),A::Field("companion","c".into()),A::Field("build","cb".into()),
+            A::Save(false),A::Encounter(Control::Start),A::Encounter(Control::Stop)] {
+            let _=a.update(Msg::Session(action));
+        }
+        let mut b=session::read(&a.reference.data).unwrap();
+        let p=b.active.as_mut().unwrap();
+        assert!(p.steps[0].recorded.is_some());
+        assert!(!p.steps[0].done);
+        p.steps[0].recorded=Some(450);
+        let mut data=a.reference.data.clone();
+        data["playSessions"]=json!(b);
+        a.store.commit(&mut a.reference,data).unwrap();
+        let _=a.update(Msg::Session(A::Test));
+        assert_eq!(value(&a.journal.draft["measurements"]["damageDuration"]),"7:30");
+        assert_eq!(a.journal.draft["companionBuildSnapshot"]["name"],"Frost tank");
+        send(&mut a,[Save]);
+        assert_eq!(a.page,0,"{}",a.journal.error);
+        let tests=a.reference.rows("companionTests");
+        assert_eq!(tests.len(),1);
+        assert_eq!(tests[0]["duration"],450.0);
+        let plan=session::read(&a.reference.data).unwrap().active.unwrap();
+        assert_eq!(plan.steps[0].report,val(&tests[0]["id"]));
+        assert!(plan.steps[0].done && plan.steps[0].recorded.is_none());
+        assert_eq!(plan.selected,1);
+        let _=std::fs::remove_dir_all(dir);
+    }
+    #[test]
     fn encounter_stopwatch_preserves_manual_entry_and_resets_between_attempts() {
         use crate::session::Control;
         let (mut a,dir)=fresh();

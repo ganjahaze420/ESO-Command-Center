@@ -5,6 +5,16 @@ use crate::journal::{arr,val};
 use iced::widget::{column,progress_bar};
 use Msg::Session as send;
 
+fn selection(theme:&Theme,status:button::Status,current:bool)->button::Style{
+    let palette=appearance::palette(theme);
+    let mut style=button::text(theme,status);
+    if current {
+        style.text_color=palette.ink;
+        style.background=Some(Color{a:0.19,..palette.accent}.into());
+        style.border=Border{width:1.,color:palette.gold,radius:7.into()};
+    }
+    style
+}
 fn action(name:&'static str,a:Action)->El<'static>{card_action(name,send(a))}
 fn primary(name:&'static str,a:Action)->El<'static>{
     crate::keys::button(crate::typography::button_text(name)).padding([10,18]).on_press(send(a)).into()
@@ -39,11 +49,11 @@ fn banner(p:&Plan,data:&Value)->El<'static>{
         text(format!("{count} of {} complete",p.steps.len())).color(INK),
         progress_bar(0.0..=p.steps.len().max(1) as f32,count as f32).height(11)
     ].spacing(10).max_width(490);
-    let panel=container(content).padding(24).style(|_|container::Style{
+    let panel=container(content).padding(24).height(Fill).center_y(Fill).style(|_|container::Style{
         background:Some(Color::from_rgba(0.02,0.04,0.02,0.65).into()),..Default::default()
     });
     let art=image(handle.clone()).width(Fill).height(Fill).content_fit(iced::ContentFit::Cover);
-    iced::widget::stack![container(art).height(204).width(Fill),container(panel).center_y(Fill)].width(Fill).into()
+    iced::widget::stack![container(art).height(204).width(Fill),panel].width(Fill).into()
 }
 fn pair(a:El<'static>,b:El<'static>,wide:bool)->El<'static>{
     if wide {row![container(a).width(iced::Length::FillPortion(3)),container(b).width(iced::Length::FillPortion(2))].spacing(16).into()}
@@ -65,11 +75,12 @@ impl App {
         ].spacing(10))].spacing(16);
         let mut list=column![widget_heading("Session plan")].spacing(10);
         for (i,a) in p.steps.iter().enumerate(){
+            let current=p.selected==i;
             let mut line=row![crate::keys::button(text(if a.title.is_empty(){a.kind.clone()}else{a.title.clone()}))
-                .width(Fill).padding(8).on_press(send(Select(i)))].spacing(6);
+                .width(Fill).padding(8).style(move|theme,status|selection(theme,status,current)).on_press(send(Select(i)))].align_y(Alignment::Center).spacing(6);
             if i>0 {line=line.push(action("Up",Move(i,i-1)))}
             if i+1<p.steps.len(){line=line.push(action("Down",Move(i,i+1)))}
-            list=list.push(line.push(action("Remove",Remove(i))).wrap());
+            list=list.push(line.push(action("Remove",Remove(i))));
         }
         let mut detail=column![widget_heading("Activity details")].spacing(10);
         if let Some(a)=p.steps.get(p.selected){
@@ -131,10 +142,17 @@ impl App {
                 let mut line=row![].align_y(Alignment::Center).spacing(10);
                 if recap || !a.report.is_empty(){line=line.push(text(if a.done {"Done"}else if a.skipped {"Skipped"}else{"Open"}).style(appearance::paint(SAGE)))}
                 else {line=line.push(crate::keys::checkbox("",a.done).on_toggle(move |_|send(Complete(i))))}
-                let title=column![text(a.title.clone()).size(px(18)),text(if a.skipped{format!("Skipped   ·   {}",a.kind)}else{a.kind.clone()}).size(px(14)).style(appearance::paint(MUTED))].spacing(4);
+                let mut subtitle=if a.skipped{format!("Skipped   ·   {}",a.kind)}else{a.kind.clone()};
+                if a.kind=="Companion test"{
+                    if let Some(build)=self.reference.rows("companions").iter().find(|c|c["id"]==p.companion)
+                        .and_then(|c|arr(c,"builds").iter().find(|b|b["id"]==p.build)){
+                        subtitle.push_str(&format!("   ·   {}",val(&build["name"])))
+                    }
+                }
+                let title=column![text(a.title.clone()).size(px(18)).style(appearance::paint(if a.done {MUTED}else{INK})),text(subtitle).size(px(14)).style(appearance::paint(MUTED))].spacing(4);
                 if recap {line=line.push(title.width(Fill))}
-                else {line=line.push(crate::keys::button(title).width(Fill).padding(9).on_press(send(Select(i))).style(move|theme,status|if selected==i {button::primary(theme,status)}else{button::text(theme,status)}))}
-                if !a.report.is_empty(){line=line.push(action("View report",Report(i)))}
+                else {line=line.push(crate::keys::button(title).width(Fill).padding(9).on_press(send(Select(i))).style(move|theme,status|selection(theme,status,selected==i)))}
+                if !recap && !a.report.is_empty(){line=line.push(action("View report",Report(i)))}
                 list=list.push(line);
             }
             if !recap {list=list.push(action("+ Add from checklist",Edit))}
@@ -151,7 +169,7 @@ impl App {
                             let v=journal::value(&t["measurements"][k]);
                             if !v.is_empty(){
                                 let display=if k=="damageDuration"{journal::analysis::seconds(&v).map(|x|session::time(x as u64)).unwrap_or(v)}else if k=="lowestHealth"{format!("{v}%")}else{v};
-                                detail=detail.push(text(format!("{name}   {display}")))
+                                detail=detail.push(row![text(name).width(Fill),text(display).size(px(22)).font(crate::typography::HEADING).style(appearance::paint(SAGE))].align_y(Alignment::Center))
                             }
                         }
                         detail=detail.push(action("View report",Report(i)));
@@ -159,8 +177,21 @@ impl App {
                 }
             }else if let Some(a)=p.steps.get(p.selected).filter(|a|!a.done && !a.skipped){
                 detail=detail.push(editor_heading(if a.kind=="Companion test"{15}else{8},a.title.clone(),GOLD)).push(text(a.instructions.clone()))
-                    .push(if a.kind.ends_with(" test"){primary("Start test",Test)}else{primary("Mark complete",Complete(p.selected))})
-                    .push(action("Skip for now",Skip));
+                    ;
+                if a.kind.ends_with(" test"){
+                    if let Some(clock)=&self.play.fight{
+                        detail=detail.push(text(format!("Encounter   {}",session::time(clock.seconds()))).size(px(25)).style(appearance::paint(SAGE)))
+                            .push(row![if clock.running(){action("Pause",Encounter(Control::Pause))}else{action("Resume",Encounter(Control::Start))},
+                                primary("Stop",Encounter(Control::Stop))].spacing(12));
+                    }else if let Some(seconds)=a.recorded{
+                        detail=detail.push(text(format!("Recorded   {}",session::time(seconds))).size(px(24)).style(appearance::paint(SAGE)))
+                            .push(primary("Record results",Test))
+                            .push(action(if self.play.reset_pending {"Confirm reset"}else{"Reset time"},Encounter(Control::Reset)));
+                    }else{
+                        detail=detail.push(row![primary("Start test",Test),action("Start timer",Encounter(Control::Start))].spacing(10).wrap());
+                    }
+                }else{detail=detail.push(primary("Mark complete",Complete(p.selected)))}
+                if self.play.fight.is_none() && a.recorded.is_none(){detail=detail.push(action("Skip for now",Skip))}
             }else {detail=detail.push(text("Select another activity or finish your session."))}
             body=body.push(pair(card(list),card(detail),self.window_width>=1160.));
             let notes:El<'static>=if recap{text(p.notes).into()}else{field("Jot down a thought…","notes",&p.notes)};
