@@ -297,18 +297,22 @@ impl App {
         detail.into()
     }
     fn gold_panel(&self)->El<'static>{
-        use tasks::Action::{Edit,GoldManage,GoldCollapse,GoldFeature};
+        use tasks::Action::{Edit,GoldManage,GoldCollapse,GoldTab,GoldArchive,GoldFeature};
         use Msg::Tracker as T;
         use crate::typography::label as text;
         let d=&self.reference.data;
         let managing=self.tasks.managing_gold;
+        let archived=self.tasks.archived_gold;
+        let goals=rows(d,"items").iter().filter(|t|tasks::economy(t));
+        let archived_count=goals.clone().filter(|t|t["archived"]==true).count();
+        let active_count=goals.clone().count()-archived_count;
         let collapsed=d["settings"]["goldGoalsCollapsed"]==true && !managing;
         let featured=featured_goal(d,&self.tasks.who);
         let mut header=row![title("Gold goals"),horizontal_space(),
             card_action(if managing {"Done"}else{"Manage goals"},T(GoldManage(!managing))),
             card_action(if collapsed {"Show"}else{"Minimize"},T(GoldCollapse))
         ].spacing(10).align_y(Alignment::Center);
-        if managing {header=header.push(card_action("+ New goal",T(Edit(None))))}
+        if managing && !archived {header=header.push(card_action("+ New goal",T(Edit(None))))}
         let mut body=column![header.wrap()].spacing(12);
         if collapsed{return card(body)}
         let today=chrono::Utc::now().with_timezone(&timezone(d)).date_naive();
@@ -316,15 +320,44 @@ impl App {
         let rate=savings_rate(d,today);
         if !managing {
             if let Some(t)=featured {body=body.push(self.gold_progress(t,b,Some((&rate,today))))}
+            else if active_count==0 && archived_count>0 {
+                body=body.push(text(format!("No active goals. Find {archived_count} archived under Manage goals.")));
+            }
             else {body=body.push(row![text("Choose a savings target for this character.").width(Fill),
                 card_action("+ New goal",T(Edit(None)))].spacing(10).align_y(Alignment::Center))}
         }else{
-            body=body.push(text("All characters   ·   Goals share the live ledger. Projections assume all net savings go toward each target.").style(appearance::paint(MUTED)));
-            for t in rows(d,"items").iter().filter(|t|tasks::economy(t)){
+            let tab=|name:String,show_archived:bool| -> El<'static> {
+                let caption=text(name).font(crate::typography::BUTTON);
+                if archived==show_archived {
+                    container(caption.style(appearance::paint(SAGE))).padding([7,14])
+                        .style(|theme| {
+                            let palette=appearance::palette(theme);
+                            surface(theme,palette.active,palette.accent)
+                        }).into()
+                } else {
+                    crate::keys::button(caption).padding([7,14]).style(button::text)
+                        .on_press(T(GoldTab(show_archived))).into()
+                }
+            };
+            body=body.push(row![tab(format!("Active  ·  {active_count}"),false),
+                tab(format!("Archived  ·  {archived_count}"),true)].spacing(8).align_y(Alignment::Center));
+            let hint=match (archived,active_count,archived_count) {
+                (true,_,0)=>"No archived goals. Use Archive on an active goal to move it here.",
+                (true,_,_)=>"Hidden from the Dashboard. Progress follows your current ledger. Restore a goal to make it active again.",
+                (false,0,0)=>"Create a gold goal to start tracking your savings.",
+                (false,0,_)=>"No active goals. Restore a goal from Archived or create a new one.",
+                _=>"All characters   ·   Goals share the live ledger. Projections assume all net savings go toward each target."
+            };
+            body=body.push(text(hint).style(appearance::paint(MUTED)));
+            for t in goals.filter(|t|(t["archived"]==true)==archived) {
                 let id=s(t,"id").to_owned();
-                let mut actions=row![card_action("Edit",T(Edit(Some(id.clone()))))].spacing(10).align_y(Alignment::Center);
-                if featured.is_some_and(|f|f["id"]==t["id"]){actions=actions.push(text("Featured").style(appearance::paint(GOLD)))}
-                else {actions=actions.push(card_action("Feature on Dashboard",T(GoldFeature(id.clone()))))}
+                let mut actions=row![card_action(if archived {"Restore"} else {"Archive"},
+                    T(GoldArchive(id.clone(),!archived)))].spacing(10).align_y(Alignment::Center);
+                if !archived {
+                    actions=actions.push(card_action("Edit",T(Edit(Some(id.clone())))));
+                    if featured.is_some_and(|f|f["id"]==t["id"]){actions=actions.push(text("Featured").style(appearance::paint(GOLD)))}
+                    else {actions=actions.push(card_action("Feature on Dashboard",T(GoldFeature(id.clone()))))}
+                }
                 actions=actions.push(crate::keys::button(crate::typography::button_text("Delete goal"))
                     .style(button::danger).padding([7,12]).on_press(T(tasks::Action::Ask(id))));
                 body=body.push(iced::widget::horizontal_rule(1)).push(self.gold_progress(t,b,Some((&rate,today)))).push(actions.wrap());

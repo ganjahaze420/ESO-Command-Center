@@ -204,7 +204,9 @@ fn screens() {
             }
             if screen==57 {let _=app.update(Msg::RenameTask(0));}
             if screen==51 {
-                app.tasks.managing_gold=w==996;
+                app.tasks.managing_gold=matches!(w,996|1440);
+                app.tasks.archived_gold=w==1440;
+                app.reference.data["items"][3]["archived"]=serde_json::json!(w==1440);
                 app.reference.data["items"][3]["target"]=serde_json::json!(1500000);
                 app.economy.chart_income=false;
                 app.reference.data["startingBalances"]=serde_json::json!({"carried":0,"bank":1153000});
@@ -1012,9 +1014,19 @@ fn economy_owns_legacy_goals_and_preserves_backup_links() {
     assert_eq!(d["startingBalances"],source["startingBalances"]);
     assert!(d["settings"].get("featuredGoldGoal").is_none());
     assert_eq!(economy::featured_goal(d,"").unwrap()["id"],"g6");
-    let mut older=d.clone();
-    older["items"][0]["archived"]=json!(true);
-    assert_eq!(economy::featured_goal(&older,"").unwrap()["id"],"g6");
+    for a in [GoldManage(true),GoldArchive("g6".into(),true),GoldTab(true)] {
+        let _=app.update(Msg::Tracker(a));
+    }
+    assert!(app.tasks.archived_gold);
+    assert!(economy::featured_goal(&app.reference.data,"").is_none());
+    assert_eq!(app.reference.data["items"][0]["archived"],true);
+    assert_eq!(app.reference.data["transactions"],source["transactions"]);
+    for a in [GoldArchive("g6".into(),false),GoldTab(false)] {
+        let _=app.update(Msg::Tracker(a));
+    }
+    assert!(!app.tasks.archived_gold);
+    assert_eq!(economy::featured_goal(&app.reference.data,"").unwrap()["id"],"g6");
+    let _=app.update(Msg::Tracker(GoldArchive("g6".into(),true)));
     for action in [Ask("g6".into()),Delete("g6".into())] {
         let _=app.update(Msg::Tracker(action));
     }

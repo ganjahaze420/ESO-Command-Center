@@ -27,6 +27,8 @@ pub const CATEGORIES: [&str; 14] = [
 #[derive(Debug, Clone)]
 pub enum Action {
     GoldManage(bool),
+    GoldTab(bool),
+    GoldArchive(String,bool),
     GoldCollapse,
     GoldFeature(String),
     Search(String),
@@ -64,6 +66,7 @@ pub enum Action {
 #[derive(Default)]
 pub struct State {
     pub managing_gold: bool,
+    pub archived_gold: bool,
     pub q: String,
     pub collapsed: std::collections::HashSet<String>,
     pub hide_checklist: bool,
@@ -469,7 +472,22 @@ impl App {
             }
             GoldManage(on) => {
                 st.managing_gold=on;
+                st.archived_gold=false;
                 return Ok(())
+            }
+            GoldTab(archived) => {
+                st.archived_gold=archived;
+                return Ok(());
+            }
+            GoldArchive(key,archived) => {
+                let i=find(data,&key)?;
+                let goal=&data["items"][i];
+                if self.page!=11 || !economy(goal) {return Err("Choose a gold goal in Economy.".into())}
+                let mut next=data.clone();
+                next["items"][i]["archived"]=json!(archived);
+                self.store.commit(&mut self.reference,next)?;
+                self.store.notice=if archived {"Goal moved to Archived."} else {"Goal restored to Active."}.into();
+                return Ok(());
             }
             GoldCollapse | GoldFeature(_) => {
                 let mut next=data.clone();
@@ -481,7 +499,7 @@ impl App {
                     GoldFeature(ref key)=>{
                         let i=find(data,key)?;
                         let t=&data["items"][i];
-                        if !economy(t){return Err("Choose a gold goal.".into())}
+                        if !economy(t) || t["archived"]==true {return Err("Choose an active gold goal.".into())}
                         next["settings"]["featuredGoldGoal"]=json!(key);
                         next["settings"]["goldGoalsCollapsed"]=json!(false);
                     }
@@ -547,6 +565,7 @@ impl App {
                 if economy(&t) {
                     next["settings"]["goldGoalsCollapsed"]=json!(false);
                     st.managing_gold=true;
+                    st.archived_gold=t["archived"]==true;
                 }
                 let index = if t["id"].is_null() {
                     t["id"] = json!(id());
