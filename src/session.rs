@@ -15,6 +15,7 @@ pub struct Clock {
     pub stopped:bool,
 }
 impl Clock {
+    pub fn paused(&self)->bool { !self.running() && !self.stopped && !self.elapsed.is_zero() }
     pub fn running(&self)->bool { self.start.is_some() }
     pub fn seconds(&self)->u64 {
         (self.elapsed + self.start.map(|t|t.elapsed()).unwrap_or_default()).as_secs()

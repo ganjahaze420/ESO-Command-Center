@@ -522,6 +522,11 @@ impl App {
         .id(scrollable::Id::new("main"))
         .width(Fill)
         .height(Fill);
+        // Keep the stopwatch outside the scrolling form, even on Review.
+        let page: El<'_> = if self.store.native && self.page==15 && self.journal.comp
+            && self.journal.editing() && self.journal.ask.is_none() {
+            column![self.encounter_timer(),page].width(Fill).height(Fill).into()
+        } else { page.into() };
         if !floating {
             return row![rail, page].into();
         }

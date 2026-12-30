@@ -180,8 +180,14 @@ fn screens() {
                 app.journal=Default::default();
                 if screen==54 {
                     app.journal.comp=true;
-                    app.journal.step=3;
+                    app.journal.step=match w { 900=>1, 1440=>2, 1748=>4, _=>3 };
                     app.journal.draft=data["companionTests"][0].clone();
+                    app.journal.draft["testTypes"]=json!(["Companion tactics","Support / Utility"]);
+                    app.journal.draft["measurements"]=json!({
+                        "selfBuffs":"Sleetmail · 20% damage reduction",
+                        "playerBuffs":"Sleetmail · Major Resolve"
+                    });
+                    app.journal.timer.change(session::Control::Start);
                 }
             }
             if screen==49 {

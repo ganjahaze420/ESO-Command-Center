@@ -11,7 +11,7 @@ fn prompts_match_the_subject(){
     let keys=|comp|groups(comp).iter().flat_map(|g|g.1).map(|f|f.0).collect::<Vec<_>>();
     let p=keys(false);
     let c=keys(true);
-    for k in ["lostAggro","emergencyHeals","commandResponse","positioning","hazardResponse"] {
+    for k in ["selfBuffs","playerBuffs","lostAggro","emergencyHeals","commandResponse","positioning","hazardResponse"] {
         assert!(!p.contains(&k) && c.contains(&k));
     }
     for k in ["barSwaps","resourcePressure","blocksMissed","rotationBreaks","criticalRate"] {
@@ -94,7 +94,9 @@ const COMPANION_GROUPS:Groups=&[
     (
         "Support / Utility",
         &[
-            ("buffsApplied", "Buffs the companion maintained", ""),
+            ("selfBuffs", "Buffs the companion applied to themselves", ""),
+            ("playerBuffs", "Buffs the companion applied to you", ""),
+            ("buffsApplied", "Earlier buffs · recipient unspecified", ""),
             ("debuffsApplied", "Debuffs the companion applied", ""),
             ("resourcesRestored", "Resources restored by the companion", "resource"),
             ("supportNotes", "Which support skills made a difference?", ""),
@@ -697,7 +699,7 @@ impl State {
                 self.draft["notes"] = json!(self.body.text().trim_end_matches('\n'))
             }
             Save => {
-                if self.timer.running() || self.pending_time.is_some(){return Err("Stop the timer and resolve the encounter time before saving.".into())}
+                if self.timer.running() || self.timer.paused() || self.pending_time.is_some(){return Err("Stop the timer and resolve the encounter time before saving.".into())}
                 let planned=self.planned.is_some();
                 self.commit(app, false)?;
                 if planned {return Ok(app.navigate(Msg::Page(0)))}
@@ -893,6 +895,36 @@ mod tests {
         assert!(plan.steps[0].done && plan.steps[0].recorded.is_none());
         assert_eq!(plan.selected,1);
         let _=std::fs::remove_dir_all(dir);
+    }
+    #[test]
+    fn companion_clock_follows_steps_and_buffs_keep_their_recipients() {
+        use crate::session::Control;
+        let (mut a,dir)=fresh();
+        let _=a.update(Msg::Page(15));
+        send(&mut a,[New(true),Timer(Control::Start),set("companionId","c"),
+            set("target","Sharpfang"),Toggle("Support / Utility",true),Step(2),
+            Measure("selfBuffs","","Sleetmail · 20% damage reduction".into()),
+            Measure("playerBuffs","","Sleetmail · Major Resolve".into()),Step(3)]);
+        assert!(a.journal.timer.running());
+        send(&mut a,[Timer(Control::Pause),Step(2),Step(3),Timer(Control::Start),Step(4)]);
+        assert_eq!(a.journal.step,4);
+        assert!(a.journal.timer.running());
+        send(&mut a,[Timer(Control::Stop)]);
+        let recorded=a.journal.timer.seconds();
+        send(&mut a,[Save]);
+        let m=&a.reference.data["companionTests"][0]["measurements"];
+        assert_eq!(value(&m["damageDuration"]),recorded.to_string());
+        assert_eq!(value(&m["selfBuffs"]),"Sleetmail · 20% damage reduction");
+        assert_eq!(value(&m["playerBuffs"]),"Sleetmail · Major Resolve");
+        assert!(m.get("buffsApplied").is_none());
+        let mut legacy=a.reference.data.clone();
+        legacy["companionTests"][0]["measurements"]["buffsApplied"]=json!("Legacy effect");
+        a.store.commit(&mut a.reference,legacy).unwrap();
+        send(&mut a,[Open(true,0),Edit,Step(2),Measure("playerBuffs","","Major Resolve".into()),Step(3),Step(4),Save]);
+        let m=&a.reference.data["companionTests"][0]["measurements"];
+        assert_eq!(value(&m["buffsApplied"]),"Legacy effect");
+        assert_eq!(value(&m["playerBuffs"]),"Major Resolve");
+        let _=fs::remove_dir_all(dir);
     }
     #[test]
     fn encounter_stopwatch_preserves_manual_entry_and_resets_between_attempts() {

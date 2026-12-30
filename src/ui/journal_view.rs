@@ -93,7 +93,7 @@ fn companion_group(name:&'static str)->&'static str {
         "Damage / DPS"=>"Damage",
         "Healing"=>"Companion healing",
         "Tank / Survivability"=>"Survival and aggro",
-        "Support / Utility"=>"Group buffs and enemy debuffs",
+        "Support / Utility"=>"Companion buffs and enemy debuffs",
         "Behavior / AI"=>"Positioning, targeting and skill use",
         "Companion tactics"=>"Companion tactics",
         _=>name
@@ -379,6 +379,31 @@ fn snapshot(v: &Value, depth: u8) -> El<'static> {
     body.into()
 }
 impl App {
+    pub(super) fn encounter_timer(&self) -> El<'static> {
+        use crate::session::Control;
+        let st=&self.journal;
+        let time=crate::session::time(st.timer.seconds());
+        let mut bar=row![cap("Encounter timer"),sub(time).style(appearance::paint(SAGE))]
+            .align_y(Alignment::Center).spacing(12);
+        if st.timer.running() {
+            bar=bar.push(btn("Pause",Timer(Control::Pause))).push(btn("Stop",Timer(Control::Stop)));
+        } else if !st.timer.stopped {
+            let paused=st.timer.paused();
+            bar=bar.push(btn(if paused {"Resume"} else {"Start timer"},Timer(Control::Start)));
+            if paused { bar=bar.push(btn("Stop",Timer(Control::Stop))); }
+        } else if st.pending_time.is_some() {
+            let existing=value(&st.draft["measurements"]["damageDuration"]);
+            bar=bar.push(cap(format!("Existing time  {existing}")))
+                .push(btn("Use recorded time",Timer(Control::Use)))
+                .push(link("Keep existing",Timer(Control::Keep)));
+        } else {
+            bar=bar.push(cap(format!("Encounter time   {}",value(&st.draft["measurements"]["damageDuration"]))))
+                .push(link("New timing",Timer(Control::Reset)));
+        }
+        container(bar.wrap()).width(Fill).padding([8,14])
+            .style(|theme|surface(theme,PANEL,EDGE)).into()
+    }
+
     pub(super) fn journal_view(&self) -> El<'_> {
         let st = &self.journal;
         let d = &st.draft;
@@ -590,22 +615,8 @@ impl App {
                 }
             }
         }
-        if st.editing() {
-            use crate::session::Control;
-            let mut bar=row![sub("Encounter timer"),cap(crate::session::time(st.timer.seconds()))]
-                .align_y(Alignment::Center).spacing(12);
-            if st.timer.running(){
-                bar=bar.push(btn("Pause",Timer(Control::Pause))).push(btn("Stop",Timer(Control::Stop)));
-            }else if !st.timer.stopped{
-                bar=bar.push(btn(if st.timer.seconds()==0 {"Start timer"}else{"Resume"},Timer(Control::Start)));
-                if st.timer.seconds()>0 {bar=bar.push(btn("Stop",Timer(Control::Stop)))}
-            }
-            if let Some(t)=&st.pending_time {
-                bar=bar.push(cap(format!("Recorded {t}"))).push(btn("Use recorded time",Timer(Control::Use))).push(link("Keep existing",Timer(Control::Keep)));
-            }else if st.timer.stopped {
-                bar=bar.push(cap(format!("Encounter time   {}",value(&d["measurements"]["damageDuration"])))).push(link("New timing",Timer(Control::Reset)));
-            }
-            body=body.push(card(bar.wrap()));
+        if st.editing() && !st.comp {
+            body=body.push(self.encounter_timer());
         }
         match st.step {
             1 => {
@@ -678,6 +689,9 @@ impl App {
                     }
                     let mut inputs = vec![];
                     for &(k, l, u) in fields {
+                        if st.comp && k=="buffsApplied" && value(&st.original["measurements"][k]).is_empty() {
+                            continue;
+                        }
                         let label = if u.is_empty() {
                             l.into()
                         } else {
