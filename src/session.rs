@@ -55,6 +55,14 @@ pub struct Plan {
     pub checkpoint:Option<u64>,pub elapsed:u64,pub timer_stopped:bool,
     pub notes:String, pub selected:usize, pub seconds:u64, pub finished:String,
 }
+impl Activity {
+    // Tasks and achievements retain their IDs through title edits. Companion
+    // dailies share a roster key, so their titles still distinguish activities.
+    fn same_source(&self,kind:&str,key:&str,title:&str)->bool {
+        self.kind==kind && self.key==key &&
+            ((!key.is_empty() && kind!="Companion daily") || self.title==title)
+    }
+}
 impl Plan {
     fn template(&self)->Self {
         let mut copy=self.clone();
@@ -177,6 +185,10 @@ pub fn refresh(app:&App,p:&mut Plan){
     for a in &mut p.steps {
         if let Some((done,_))=source(app,a){a.done=done;if done {a.skipped=false}}
     }
+    if p.checkpoint.is_none() && app.play.fight.is_none()
+        && p.steps.get(p.selected).is_none_or(|a|a.done || a.skipped){
+        p.advance();
+    }
 }
 pub fn party(d:&Value,p:&Plan)->[String;4]{
     let find=|rows:&[Value],id:&str|rows.iter().find(|c|!id.is_empty() && c["id"]==id).map(|c|journal::val(&c["name"])).unwrap_or_default();
@@ -235,6 +247,18 @@ impl App {
             }
             if !self.play.clock.running(){p.seconds=p.seconds.saturating_add(p.elapsed);p.elapsed=0;}
         }
+        // Resolve external checklist and counter changes exactly as the two views do.
+        // Journal linking reads the saved index, so persist a changed selection
+        // before handing off to the wizard.
+        if matches!(a,Test|Encounter(_)|Edit|Picker(true)|Carry(_)){
+            if let Some(p)=book.active.as_mut(){
+                let selected=p.selected;
+                refresh(self,p);
+                if selected!=p.selected && matches!(a,Test){
+                    self.save_book(book.clone())?;
+                }
+            }
+        }
         let starting=book.active.is_none() && matches!(a,Save(false)) && self.play.editing_template.is_none();
         let st=&mut self.play;
         if matches!(a,Edit|New(_)|Template(_)|Duplicate(_)|Cancel|Open(_)|Carry(_)|Expand(_)|Add(..)|Remove(_)|Insert|Select(_)|Field("instructions",_)){
@@ -270,13 +294,20 @@ impl App {
                 let p=st.draft.as_mut().ok_or("Missing plan")?;
                 if let Some(i)=st.replacing{
                     let (kind,title,key)=st.chosen.pop().ok_or("Select a replacement first.")?;
+                    if p.steps.iter().enumerate().any(|(j,b)|j!=i && b.same_source(&kind,&key,&title)){
+                        return Err("Already in this plan.".into())
+                    }
                     let step=p.steps.get_mut(i).ok_or("Activity no longer available.")?;
                     let instructions=std::mem::take(&mut step.instructions);
                     *step=Activity{kind,title,key,instructions,..Default::default()};
                     st.expanded=Some(i);st.replacing=None;
                 }else{
                     if st.chosen.is_empty(){return Err("Select at least one activity.".into())}
-                    for (kind,title,key) in st.chosen.drain(..){p.steps.push(Activity{kind,title,key,..Default::default()})}
+                    for (kind,title,key) in st.chosen.drain(..){
+                        if key.is_empty() || !p.steps.iter().any(|b|b.same_source(&kind,&key,&title)){
+                            p.steps.push(Activity{kind,title,key,..Default::default()})
+                        }
+                    }
                     st.expanded=None;
                 }
                 st.picking=false;st.query.clear();return Ok(top())
@@ -304,7 +335,7 @@ impl App {
                 if let Some(active)=&book.active{
                     let mut base=active.clone();
                     for a in p.template().steps{
-                        if !base.steps.iter().any(|b|b.kind==a.kind && b.key==a.key && b.title==a.title){base.steps.push(a)}
+                        if !base.steps.iter().any(|b|b.same_source(&a.kind,&a.key,&a.title)){base.steps.push(a)}
                     }
                     st.draft=Some(base)
                 }else{st.draft=Some(p.template())}
@@ -395,13 +426,11 @@ impl App {
                     let mut saved=p.clone();
                     if starting {saved.opening=Some(ledger(&self.reference.data));saved.selected=0;
                         refresh(self,&mut saved);
-                        if saved.steps.first().is_some_and(|x|x.done){saved.advance()}
                     }
                     if let Some(current)=&book.active{
                         saved.elapsed=current.elapsed;
                         saved.seconds=current.seconds;
                         refresh(self,&mut saved);
-                        if saved.steps.get(saved.selected).is_some_and(|a|a.done || a.skipped){saved.advance()}
                     }
                     book.active=Some(saved)
                 }
@@ -451,7 +480,7 @@ impl App {
                         }
                     },
                     Add(kind,title,key)=>{
-                        if !key.is_empty() && p.steps.iter().any(|a|a.kind==kind && a.key==key && a.title==title){return Err("Already in this plan.".into())}
+                        if !key.is_empty() && p.steps.iter().any(|a|a.same_source(&kind,&key,&title)){return Err("Already in this plan.".into())}
                         st.picking=false;st.expanded=Some(p.steps.len());p.steps.push(Activity{kind,title,key,..Default::default()});
                     }
                     Remove(i) if i<p.steps.len()=>{st.expanded=None;p.steps.remove(i);if i<p.selected{p.selected-=1}p.selected=p.selected.min(p.steps.len().saturating_sub(1))}
@@ -506,8 +535,11 @@ impl App {
                         step.recorded=Some(clock.seconds());
                     }
                     Control::Start|Control::Pause if step.recorded.is_none()=>{
-                        st.fight.get_or_insert_with(Clock::default).change(ctrl);
-                        if matches!(ctrl,Control::Pause){self.checkpoint_session()}
+                        let mut next=st.fight.clone().unwrap_or_default();
+                        next.change(ctrl);
+                        p.checkpoint=Some(next.seconds());
+                        self.save_book(book)?;
+                        self.play.fight=Some(next);
                         return Ok(Task::none())
                     }
                     _=>return Ok(Task::none()),
@@ -547,16 +579,18 @@ impl App {
                 let selected=p.selected;
                 let step=p.steps.get_mut(p.selected).ok_or("Select an activity")?;
                 if step.recorded.is_some(){return Err("Save the report or reset its time first.".into())}
-                if matches!(a,Skip){step.skipped=true}
+                if matches!(a,Skip){
+                    if step.done || step.skipped{return Ok(Task::none())}
+                    step.skipped=true
+                }
                 else if !step.report.is_empty(){return Err("This activity has a saved report.".into())}
                 else if !step.key.is_empty(){
                     let (_,msg)=source(self,step).ok_or("Source missing or ambiguous. Relink in Edit plan.".to_owned())?;
                     let t=self.update(msg);
-                    if !self.store.notice.is_empty(){return Ok(t)}
+                    if source(self,step).is_none_or(|(done,_)|done==step.done){return Ok(t)}
                     book=read(&self.reference.data)?;
                     let active=book.active.as_mut().ok_or("No session")?;
                     active.selected=selected; refresh(self,active);
-                    if active.steps.get(active.selected).is_some_and(|s|s.done){active.advance()}
                     self.save_book(book)?;
                     return Ok(t)
                 }else{step.done=!step.done;step.skipped=false}
@@ -565,10 +599,16 @@ impl App {
         }
         self.save_book(book)?;
         use crate::sounds::{notify,Cue};
-        if starting || matches!(a,Finish){self.play.notes=Default::default();}
+        if starting || matches!(a,Finish){
+            self.play.notes=Default::default();
+            self.play.plan_expanded=false;
+        }
         if starting{notify(&self.reference.data,Cue::Step)}
         if matches!(a,Finish){notify(&self.reference.data,Cue::Goal);self.play.focus=false;}
-        if let Complete(i)=a{if self.reference.data["playSessions"]["active"]["steps"][i]["done"]==true {notify(&self.reference.data,Cue::Task)}}
+        if let Complete(i)=a{
+            let done=self.reference.data["playSessions"]["active"]["steps"][i]["done"]==true;
+            notify(&self.reference.data,if done{Cue::Task}else{Cue::Undo});
+        }
         let st=&mut self.play;
         if matches!(a,Finish){st.plan_expanded=false;st.clock=Clock::default();st.recap=Some(0);st.confirm=false;return Ok(top())}
         if let Save(copy)=a {

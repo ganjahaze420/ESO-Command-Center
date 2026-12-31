@@ -729,7 +729,10 @@ impl State {
                 if self.timer.running() || self.timer.paused() || self.pending_time.is_some(){return Err("Stop the timer and resolve the encounter time before saving.".into())}
                 let planned=self.planned.is_some();
                 self.commit(app, false)?;
-                if planned {return Ok(app.navigate(Msg::Page(0)))}
+                if planned {
+                    crate::sounds::notify(&app.reference.data,crate::sounds::Cue::Task);
+                    return Ok(app.navigate(Msg::Page(0)))
+                }
                 return Ok(top());
             }
             Delete | Leave(..) | Detach(_) => {
@@ -930,12 +933,17 @@ mod tests {
             let (mut app,dir)=fresh();
             let _=app.update(Msg::Page(0));
             let kind=if comp{"Companion test"}else{"Player test"};
+            let mut data=app.reference.data.clone();
+            let mut board=crate::routines::board(&data).unwrap();
+            board[4].activities[1].title="Complete a delve".into();
+            data["companionDailies"]=json!(board);
+            app.store.commit(&mut app.reference,data).unwrap();
             for action in [A::Open(true),A::New(usize::MAX),A::Field("name","Morning".into()),
                 A::Field("character","char1".into()),A::Field("companion","c".into()),
                 A::Field("build","cb".into()),A::Field("player","p".into()),
                 A::Add("Custom".into(),"Writs".into(),String::new()),
                 A::Add(kind.into(),"Sharpfang".into(),String::new()),
-                A::Add("Custom".into(),"Delve".into(),String::new()),A::Save(false),A::Complete(0)]{
+                A::Add("Companion daily".into(),"Complete a delve".into(),"4".into()),A::Save(false),A::Complete(0)]{
                 let _=app.update(Msg::Session(action));
             }
             let _=app.update(Msg::Pocket(P::Enter(None,false)));
@@ -957,6 +965,7 @@ mod tests {
             let recap=&book.history[0];
             assert_eq!(recap.steps.iter().filter(|s|s.done).count(),2);
             assert!(recap.steps[2].skipped && !recap.steps[2].done);
+            assert!(matches!(session::source(&app,&recap.steps[2]),Some((false,_))));
             let report=&app.reference.rows(key(comp))[0];
             assert_eq!(recap.steps[1].report,val(&report["id"]));
             assert_eq!(value(&report["measurements"]["damageDuration"]),"450");

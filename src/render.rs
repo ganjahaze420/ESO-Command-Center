@@ -1495,6 +1495,8 @@ fn session_plan_toggle_does_not_interrupt_encounter(){
     app.page=0;
     for a in [Open(true),Encounter(Control::Start)] {let _=app.session_update(a);}
     assert!(!app.play.plan_expanded);
+    let data=app.reference.data.clone();
+    assert!(data["playSessions"]["active"]["checkpoint"].is_number());
     for state in [true,false] {
         let _=app.session_update(ShowPlan(state));
         assert_eq!(app.play.plan_expanded,state);
@@ -1575,6 +1577,43 @@ fn compact_and_full_share_encounter_notes_and_plan(){
     assert_eq!(app.journal.planned,Some(1));
     assert!(app.pocket.full.is_none());
     assert_eq!(app.journal.draft["measurements"]["damageDuration"]["value"],session::time(duration));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn session_tracks_external_progress_skip_revisit_and_timer_recovery(){
+    use session::{Action as A,Control};
+    let (mut app,dir)=isolated("session-external-progress");
+    app.setup=None;
+    app.page=0;
+    let mut d=setup::fresh();
+    d["items"]=serde_json::json!([{"id":"w","type":"daily","title":"Writs","pinned":true,
+        "useNumeric":true,"current":0,"target":2,"completed":false}]);
+    app.store.start(&mut app.reference,d).unwrap();
+    for a in [A::Open(true),A::New(usize::MAX),A::Field("name","Morning".into()),
+        A::Add("Task".into(),"Writs".into(),"w".into()),
+        A::Add("Player test".into(),"Boss".into(),String::new()),A::Save(false)]{
+        let _=app.update(Msg::Session(a));
+    }
+    let _=app.update(Msg::Pocket(pocket::Action::Enter(None,false)));
+    for _ in 0..2{let _=app.update(Msg::Tracker(tasks::Action::Adjust("w".into(),1)));}
+    let mut view=session::read(&app.reference.data).unwrap().active.unwrap();
+    session::refresh(&app,&mut view);
+    assert_eq!(view.selected,1,"{}",app.store.notice);
+    let _=app.update(Msg::Session(A::Encounter(Control::Start)));
+    let saved=store::checked(&std::fs::read(&app.store.path).unwrap()).unwrap();
+    let plan=session::read(&saved).unwrap().active.unwrap();
+    assert!(plan.steps[0].done && plan.selected==1 && plan.checkpoint.is_some());
+    app.play=Default::default();
+    for a in [A::Open(true),A::Recover(false),A::Skip,A::Complete(0),A::Skip]{
+        let _=app.update(Msg::Session(a));
+    }
+    let plan=session::read(&app.reference.data).unwrap().active.unwrap();
+    assert!(plan.steps.iter().all(|a|a.skipped && !a.done),"{}",app.store.notice);
+    for a in [A::Select(0),A::Complete(0),A::Select(1)]{let _=app.update(Msg::Session(a));}
+    let plan=session::read(&app.reference.data).unwrap().active.unwrap();
+    assert!(plan.steps[0].done && !plan.steps[1].skipped && plan.selected==1);
+    assert_eq!(app.reference.data["items"][0]["current"],2);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -1731,6 +1770,13 @@ fn compact_layouts_work_without_sessions_and_restore_window(){
     assert_eq!(app.reference.data["settings"]["compactWindow"]["size"],serde_json::json!([465.,720.]));
     let _=app.update(Msg::Pocket(P::Full));
     assert_eq!(app.pocket.restoring,Some((original,true)));
+    let zip=dir.join("compact.zip");
+    backup::export(&dir,&zip,app.reference.data.clone(),Some(&app.planner)).unwrap();
+    let restored=backup::prepare(&zip,false).unwrap().data;
+    assert_eq!(pocket::selected(&restored),2);
+    for key in ["compactNotes","compactWindow","compactLayouts"]{
+        assert_eq!(restored["settings"][key],app.reference.data["settings"][key]);
+    }
     std::fs::remove_dir_all(dir).unwrap();
 }
 

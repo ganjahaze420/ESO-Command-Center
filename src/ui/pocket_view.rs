@@ -14,6 +14,18 @@ pub(super) fn filters(n:usize,done:bool,open:usize,completed:usize)->El<'static>
     };
     row![tab("Open",false,open),tab("Completed",true,completed)].spacing(6).into()
 }
+pub(super) fn counter(d:&serde_json::Value,t:&serde_json::Value)->El<'static>{
+    let id=s(t,"id").to_owned();
+    let current=tasks::amount(d,t).unwrap_or_default();
+    let delta=tasks::increment(t);
+    let adjust=move|sign:i64|{
+        let label=if sign<0{format!("−{delta}")}else{format!("+{delta}")};
+        crate::keys::button(text(label).size(15)).padding([5,10]).style(button::secondary)
+            .on_press_maybe((sign>0 || current>0).then(||Msg::Tracker(tasks::Action::Adjust(id.clone(),sign))))
+    };
+    row![adjust(-1),text(format!("{current} / {}",tasks::total(t))).size(15),adjust(1)]
+        .spacing(10).align_y(Alignment::Center).wrap().into()
+}
 fn grip_bar()->El<'static>{
     container(iced::widget::Space::new(15,2)).style(|_|container::Style{background:Some(GOLD.into()),..Default::default()}).into()
 }
@@ -100,6 +112,11 @@ impl App {
                         controls=controls.push(card_action("Start timer",Session(Act::Encounter(Control::Start))))
                             .push(card_action("Test",Pocket(Record)));
                     }else{
+                        if a.kind=="Task"{
+                            if let Some(t)=self.reference.rows("items").iter().find(|t|t["id"]==a.key && t["useNumeric"]==true && !tasks::economy(t)){
+                                body=body.push(counter(d,t));
+                            }
+                        }
                         controls=controls.push(card_action("Complete",Session(Act::Complete(p.selected))));
                     }
                     controls=controls.push(card_action("Skip",Session(Act::Skip)));
@@ -110,6 +127,9 @@ impl App {
                     next.advance();
                     if next.selected!=p.selected{body=body.push(text(format!("Next   ·   {}",next.steps[next.selected].title)).size(15).style(appearance::paint(MUTED)))}
                 }
+            }else if let Some((i,a))=p.steps.iter().enumerate().find(|(_,a)|a.skipped && !a.done){
+                body=body.push(hint("Skipped earlier")).push(text(a.title.clone()).size(18))
+                    .push(row![card_action("Revisit",Session(Act::Select(i))),card_action("Review session",Pocket(Plan))].spacing(8).wrap());
             }else{body=body.push(card_action("Review session",Pocket(Plan)))}
             if !st.folded {
                 let notes=self.play.notes.get_or_init(||iced::widget::text_editor::Content::with_text(&p.notes));
@@ -138,6 +158,9 @@ impl App {
                     if id.is_empty() || !include(tasks::completed(d,t)){continue}
                     body=body.push(crate::keys::checkbox(s(t,"title").to_owned(),tasks::completed(d,t)).width(Fill)
                         .on_toggle(move |_|Msg::Tracker(tasks::Action::Done(id.clone()))));
+                    if t["useNumeric"]==true && !tasks::economy(t) && !tasks::completed(d,t){
+                        body=body.push(counter(d,t));
+                    }
                     if n==4 || t["useNumeric"]==true{
                         body=body.push(meter(tasks::percent(d,t),SAGE));
                     }

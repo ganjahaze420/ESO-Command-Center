@@ -307,7 +307,7 @@ impl App {
                     tools=tools.push(action("Continue timing",Timing(Control::Start)));
                 }else if p.seconds>0 || p.elapsed>0{
                     tools=tools.push(action("Resume timer",Timing(Control::Start))).push(action("Stop timer",Timing(Control::Stop)));
-                }else{tools=tools.push(action("Start session timer",Timing(Control::Start)))} 
+                }else{tools=tools.push(action("Start session timer",Timing(Control::Start)))}
                 if self.play.confirm {tools=tools.push(action("Cancel",Cancel)).push(primary("Confirm finish",Finish))}
                 else {tools=tools.push(action("Finish session",Finish))}
             }
@@ -422,8 +422,10 @@ impl App {
                                 card_action("+1 progress",Msg::Achievement(crate::achievements::Action::Adjust(i,1)))].align_y(Alignment::Center))
                         }
                     }
-                    if a.kind=="Task" && arr(&self.reference.data,"items").iter().any(|t|t["id"]==a.key && t["target"].as_i64().unwrap_or_default()>1){
-                        detail=detail.push(card_action("+1 progress",Msg::Tracker(tasks::Action::Adjust(a.key.clone(),1))))
+                    if a.kind=="Task"{
+                        if let Some(t)=arr(&self.reference.data,"items").iter().find(|t|t["id"]==a.key && t["useNumeric"]==true && !tasks::economy(t)){
+                            detail=detail.push(super::pocket_view::counter(&self.reference.data,t))
+                        }
                     }
                     detail=detail.push(main_action("Mark complete",Complete(p.selected)))
                 }
