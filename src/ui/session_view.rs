@@ -135,21 +135,23 @@ fn strip(p:&Plan,app:&App,title:String,sub:String)->El<'static>{
 }
 fn banner(p:&Plan,app:&App)->El<'static>{
     let handle=landscape(p,app);
+    let short=app.window_height<760. && px(16)<=18. && p.name.chars().count()<=24;
     let data=&app.reference.data;
     let count=p.steps.iter().filter(|s|s.done).count();
     let identity=session::party(data,p).into_iter().take(2)
         .chain(std::iter::once(p.zone.clone())).filter(|x|!x.is_empty()).collect::<Vec<_>>().join("   ·   ");
+    let short=short && identity.chars().count()<=48;
     let content=column![
-        text(p.name.clone()).size(px(32)).font(crate::typography::HEADING).color(INK),
+        text(p.name.clone()).size(px(if short{26}else{32})).font(crate::typography::HEADING).color(INK),
         text(identity).color(INK),
         text(format!("{count} of {} complete",p.steps.len())).color(INK),
         progress_bar(0.0..=p.steps.len().max(1) as f32,count as f32).height(11)
-    ].spacing(10).max_width(490);
-    let panel=container(content).padding(24).height(Fill).center_y(Fill).style(|_|container::Style{
+    ].spacing(if short{5}else{10}).max_width(490);
+    let panel=container(content).padding(if short{12}else{24}).height(Fill).center_y(Fill).style(|_|container::Style{
         background:Some(Color::from_rgba(0.02,0.04,0.02,0.65).into()),..Default::default()
     });
     let art=image(handle.clone()).width(Fill).height(Fill).content_fit(iced::ContentFit::Cover);
-    iced::widget::stack![container(art).height(204).width(Fill),panel].width(Fill).into()
+    iced::widget::stack![container(art).height(if short{144}else{204}).width(Fill),panel].width(Fill).into()
 }
 fn pair(a:El<'static>,b:El<'static>,wide:bool)->El<'static>{
     if wide {row![container(a).width(iced::Length::FillPortion(3)),container(b).width(iced::Length::FillPortion(2))].spacing(16).into()}

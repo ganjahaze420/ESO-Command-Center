@@ -532,10 +532,10 @@ impl App {
             && self.backups.prompt.is_none()
             && !self.backups.busy
             && self.backups.pending.is_none();
-        if floating {
+        if floating && !in_session {
             main = main.push(iced::widget::Space::with_height(58))
         }
-        let narrow=self.window_width < 940.;
+        let narrow=self.window_width < if in_session { 860. } else { 940. };
         let page = scrollable(
             container(main)
                 .padding([if self.compact() { 12 } else { 16 }, if self.compact() { 16 } else { CONTENT_PADDING }])
@@ -562,13 +562,16 @@ impl App {
         )
         .padding(7)
         .style(|theme| surface(theme, PANEL, EDGE));
-        let overlay = container(navigation)
-            .padding(12)
-            .width(Fill)
-            .height(Fill)
-            .align_x(Alignment::Center)
-            .align_y(Alignment::End);
-        let page:El<'_>=if floating{iced::widget::stack![page,overlay].width(Fill).height(Fill).into()}else{page};
+        // Keep navigation reachable without covering session actions or the notes caret.
+        let page:El<'_>=if floating {
+            let bar=container(navigation).padding([6,12]).width(Fill).align_x(Alignment::Center);
+            if in_session {
+                column![page,bar].width(Fill).height(Fill).into()
+            } else {
+                let overlay=bar.padding(12).height(Fill).align_y(Alignment::End);
+                iced::widget::stack![page,overlay].width(Fill).height(Fill).into()
+            }
+        }else{page};
         if in_session && self.play.focus{return page}
         if let Some(h)=wallpaper{
             let background=iced::widget::stack![
