@@ -776,11 +776,14 @@ impl App {
         let data=&self.reference.data;
         let mut entries=entries(data,Utc::now(),&self.tasks.who).into_iter()
             .filter_map(|(_,v,t)|t.filter(|x|x.stage==0 || x.stage==2).map(|t|(v,t))).collect::<Vec<_>>();
-        if entries.is_empty(){return None}
         entries.sort_by_key(|(_,t)|(t.stage!=2,t.remaining));
         let ready=entries.iter().filter(|(_,t)|t.stage==2).count();
-        let mut col=column![crate::typography::label(format!("{ready} complete   ·   {} active",entries.len()-ready)).style(appearance::paint(GOLD))].spacing(6);
-        for (v,t) in entries.iter(){
+        let done=self.pocket.completed[8];
+        let mut col=column![super::pocket_view::filters(8,done,entries.len()-ready,ready)].spacing(6);
+        if (done && ready==0) || (!done && entries.len()==ready){
+            col=col.push(crate::typography::label(if done{"No completed research."}else{"No active research."}).size(14));
+        }
+        for (v,t) in entries.iter().filter(|(_,t)|(t.stage==2)==done){
             col=col.push(crate::typography::label(format!("{}   ·   {}",line(v),show_time(t))).size(14));
         }
         Some(col.into())

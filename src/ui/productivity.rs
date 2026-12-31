@@ -47,7 +47,7 @@ impl App {
             text_input("Task title",&t.title).padding(10).on_input(Msg::TaskTitle),
             label("Notes")].spacing(10);
         if let Some((_,editor))=&self.task_note {
-            info=info.push(text_editor(editor).height(120).padding(12).on_action(move |x|send(Notes(x))));
+            info=info.push(text_editor(editor).height(120).padding(12).wrapping(iced::advanced::text::Wrapping::WordOrGlyph).on_action(move |x|send(Notes(x))));
         }
         let mut body=column![editor_heading(1,if i==self.planner.tasks.len() {"New task"} else {"Edit task"},self.scheme().gold),card(info)].spacing(16);
         let mut steps=column![row![widget_heading("Subtasks"),horizontal_space(),
@@ -58,6 +58,17 @@ impl App {
                         .style(button::text).width(68)
                         .on_press_maybe(target.map(|to|send(Move(j,to))))
                 };
+                if self.pocket.full.is_some(){
+                    steps=steps.push(row![
+                        crate::keys::checkbox("",s.done).on_toggle(move |b|send(Check(j,b))),
+                        text_input("Subtask",&s.title).on_input(move |x|send(Title(j,x))).padding(8)
+                    ].spacing(8).align_y(Alignment::Center)).push(row![
+                        move_button("Up",j.checked_sub(1)),
+                        move_button("Down",(j+1<t.steps.len()).then_some(j+1)),
+                        card_action("Delete",send(Delete(j)))
+                    ].spacing(8).wrap());
+                    continue
+                }
                 steps=steps.push(row![
                     crate::keys::checkbox("",s.done).on_toggle(move |b|send(Check(j,b))),
                     text_input("Subtask",&s.title).on_input(move |x|send(Title(j,x))).padding(9),

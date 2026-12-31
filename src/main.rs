@@ -536,6 +536,26 @@ impl App {
                 return Task::none();
             }
         }
+        if self.pocket.full.is_some() && self.checklist_title.is_some(){
+            match m{
+                Msg::Page(_)|Msg::Find(_)|Msg::RestoreWindow(_)|Msg::Close(_)=>{
+                    self.error="Save or cancel the task before leaving.".into();
+                    return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)
+                }
+                Msg::Pocket(ref a) if !matches!(a,pocket::Action::Moved(_)|pocket::Action::Settle)=>return Task::none(),
+                _=>{}
+            }
+        }
+        if self.pocket.full.is_some() && self.economy.form.is_some(){
+            use economy::Action as EntryAction;
+            match m{
+                Msg::Close(id)=>return self.economy_update(EntryAction::Leave(None,Some(id))),
+                Msg::Page(page)=>return self.economy_update(EntryAction::Leave(Some(page),None)),
+                Msg::Find(_)|Msg::RestoreWindow(_)=>return Task::none(),
+                Msg::Pocket(ref a) if !matches!(a,pocket::Action::Moved(_)|pocket::Action::Settle)=>return Task::none(),
+                _=>{}
+            }
+        }
         if let Msg::Find(a)=m {return self.find_action(a)}
         if self.finder.open {
             match m {
@@ -1133,6 +1153,7 @@ impl App {
             }
             Msg::Remove(i) => {
                 self.remove = i;
+                if self.pocket.full.is_some(){return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)}
                 return Task::none();
             }
             Msg::Add if !self.draft.trim().is_empty() => next.tasks.push(Entry {
@@ -1169,6 +1190,7 @@ impl App {
             match next.save_checked(p, &self.planner) {
                 Ok(()) => {
                     if next.tasks.len() > self.planner.tasks.len() {
+                        if self.pocket.full.is_some(){self.pocket.completed[5]=false;}
                         self.draft.clear()
                     }
                     if let Msg::Check(i, done) = m {

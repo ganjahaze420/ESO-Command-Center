@@ -6,6 +6,14 @@ use Msg::{Pocket,Session};
 fn hint(msg:&'static str)->El<'static>{
     text(msg).size(14).style(appearance::paint(MUTED)).into()
 }
+pub(super) fn filters(n:usize,done:bool,open:usize,completed:usize)->El<'static>{
+    let tab=move|title:&str,on:bool,count:usize|{
+        crate::keys::button(text(format!("{title}  {count}")).size(14))
+            .width(Fill).padding([5,7]).style(if done==on{button::primary}else{button::secondary})
+            .on_press(Pocket(ShowCompleted(n,on)))
+    };
+    row![tab("Open",false,open),tab("Completed",true,completed)].spacing(6).into()
+}
 fn grip_bar()->El<'static>{
     container(iced::widget::Space::new(15,2)).style(|_|container::Style{background:Some(GOLD.into()),..Default::default()}).into()
 }
@@ -115,57 +123,73 @@ impl App {
     fn compact_widget(&self,n:usize)->El<'_>{
         let d=&self.reference.data;
         let mut body=Column::new().spacing(9);
-        let mut count=0;
+        let done=self.pocket.completed[n];
+        let mut counts=[0usize;2];
+        let mut include=|complete:bool|{
+            counts[complete as usize]+=1;
+            complete==done
+        };
+        let mut empty="No activities yet.";
         match n{
             0=>return self.compact_session(),
             1|3|4=>{
                 for t in self.records(WIDGETS[n].1).into_iter().filter(|v|v["pinned"]==true && v["archived"]!=true && tasks::matches_character(v,&self.tasks.who)){
                     let id=s(t,"id").to_owned();
-                    if id.is_empty(){continue}
+                    if id.is_empty() || !include(tasks::completed(d,t)){continue}
                     body=body.push(crate::keys::checkbox(s(t,"title").to_owned(),tasks::completed(d,t)).width(Fill)
                         .on_toggle(move |_|Msg::Tracker(tasks::Action::Done(id.clone()))));
                     if n==4 || t["useNumeric"]==true{
                         body=body.push(meter(tasks::percent(d,t),SAGE));
                     }
-                    count+=1;
                 }
-                if count==0{return hint("Pin tasks in Full view to show them here.")}
+                empty="Pin tasks in Full view to show them here.";
             }
             2=>{
                 let board=match routines::board(d){Ok(b)=>b,Err(e)=>return text(e).into()};
                 for (i,c) in board.iter().enumerate(){
                     if !routines::included(d,i) || c.pins.is_empty(){continue}
-                    body=body.push(text(routines::ROSTER[i].1).style(appearance::paint(GOLD)));
+                    let mut first=true;
                     for &j in &c.pins{
                         let Some(a)=c.activities.get(j) else{continue};
+                        if !include(a.done){continue}
+                        if first{
+                            body=body.push(text(routines::ROSTER[i].1).style(appearance::paint(GOLD)));
+                            first=false;
+                        }
                         body=body.push(crate::keys::checkbox(a.title.clone(),a.done).width(Fill)
                             .on_toggle(move|v|Msg::Routine(routines::Action::Edit(i,routines::Edit::Done(j,v)))));
-                        count+=1;
                     }
                 }
-                if count==0{return hint("Pin activities in Companion Dailies to see them here.")}
+                empty="Pin activities in Companion Dailies to see them here.";
             }
             5=>{
+                if self.path.is_none(){return hint("Check the local planner file before restarting.")}
                 for (i,t) in self.planner.tasks.iter().enumerate(){
-                    body=body.push(crate::keys::checkbox(t.title.clone(),t.done).on_toggle(move|v|Msg::Check(i,v)).width(Fill));
+                    if !include(t.done){continue}
+                    let line=row![crate::keys::checkbox(t.title.clone(),t.done).on_toggle(move|v|Msg::Check(i,v)).width(Fill),
+                        card_action("Edit",Msg::RenameTask(i))].align_y(Alignment::Center).spacing(8);
+                    body=body.push(iced::widget::horizontal_rule(1)).push(self.personal_details(i,t,line.into()));
                 }
-                if self.planner.tasks.is_empty(){return hint("Your checklist is empty.")}
+                empty="Your checklist is empty.";
             }
             6=>{
                 let b=economy::balances(d);
-                body=body.push(row![text("Total gold").width(Fill),text(economy::display(b.total())).style(appearance::paint(GOLD)).size(21)]);
+                body=body.push(economy_view::pocket_balances(b));
                 if let Some([inc,out])=session::read(d).ok().and_then(|b|b.active).and_then(|p|p.opening){
                     let net=b.net()-i128::from(inc)+i128::from(out);
                     body=body.push(row![text("Session net").width(Fill),text(economy::gold(net)).style(appearance::paint(if net<0{iced::color!(0xed948d)}else{SAGE}))]);
-                }else{body=body.push(row![text("Carried").width(Fill),text(economy::display(b.carried))])}
+                }
+                if !self.pocket.folded{
+                    body=body.push(economy_view::compact_actions(economy::opening(d).0.is_some()));
+                }
             }
             7=>{
                 for t in self.reference.rows("items").iter().filter(|v|tasks::economy(v) && v["archived"]!=true && tasks::matches_character(v,&self.tasks.who)){
+                    if !include(tasks::completed(d,t)){continue}
                     body=body.push(text(s(t,"title").to_owned())).push(meter(tasks::percent(d,t),GOLD))
                         .push(text(format!("{} / {}",economy::display(tasks::amount(d,t).map(i128::from)),economy::gold(tasks::total(t).into()))).size(14));
-                    count+=1;
                 }
-                if count==0{return hint("Create a gold goal in Economy to track it here.")}
+                empty="Create a gold goal in Economy to track it here.";
             }
             8=>return self.pocket_research().unwrap_or_else(||hint("No active research.")),
             9=>{
@@ -197,11 +221,40 @@ impl App {
             }
             _=>{}
         }
+        if matches!(n,1..=5|7){
+            let mut list=column![filters(n,done,counts[0],counts[1])].spacing(9);
+            if n==5{
+                let quick=text_input("Add a task…",&self.draft).padding(8).on_input(Msg::Draft).on_submit(Msg::Add);
+                list=list.push(row![quick,crate::keys::button(text("Add")).padding([7,10])
+                    .on_press_maybe((!self.draft.trim().is_empty()).then_some(Msg::Add))].spacing(8).align_y(Alignment::Center))
+            }
+            if counts[done as usize]==0{
+                list=list.push(hint(if counts==[0,0]{empty}else if done{"Nothing completed yet."}else{"All complete."}))
+            }
+            return list.push(body).into()
+        }
         body.into()
     }
     pub(super) fn pocket_view(&self)->El<'_>{
         let st=&self.pocket;
         let d=&self.reference.data;
+        if self.economy.form.is_some() || self.checklist_title.is_some(){
+            let editor=if let Some((i,task))=&self.checklist_title{
+                let mut view=Column::new().spacing(10);
+                if !self.error.is_empty(){view=view.push(text(self.error.clone()).style(appearance::paint(GOLD)))}
+                if self.remove==Some(*i){
+                    view=view.push(widget_heading("Delete task?")).push(text(task.title.clone()))
+                        .push(hint("This removes the task, its subtasks, notes and reminder."))
+                        .push(row![card_action("Cancel",Msg::Remove(None)),crate::keys::button(text("Delete task")).style(button::danger).on_press(Msg::Delete)].spacing(16));
+                }else{
+                    view=view.push(self.personal_editor(*i,task));
+                    if *i<self.planner.tasks.len(){view=view.push(card_action("Delete",Msg::Remove(Some(*i))))}
+                }
+                view.into()
+            }else{self.economy_view()};
+            return scrollable(container(editor).width(Fill).padding(iced::Padding{left:12.,right:22.,top:12.,bottom:16.}))
+                .width(Fill).height(Fill).id(scrollable::Id::new("main")).into()
+        }
         let idx=pocket::selected(d);
         let layout=Layout::read(d,idx);
         let mut tools=row![].spacing(7).align_y(Alignment::Center);
@@ -214,11 +267,12 @@ impl App {
         }
         let mut head=column![tools.wrap()].spacing(9);
         if !st.folded && st.draft.is_none(){
-            let select=crate::keys::picker(PRESETS.to_vec(),Some(PRESETS[idx]),|v|Pocket(Choose(PRESETS.iter().position(|&p|p==v).unwrap_or(0)))).width(Fill).padding(8);
+            let select=crate::keys::picker(vec![PRESETS[4],PRESETS[0],PRESETS[1],PRESETS[2],PRESETS[3]],Some(PRESETS[idx]),|v|Pocket(Choose(PRESETS.iter().position(|&p|p==v).unwrap_or(0)))).width(Fill).padding(8);
             head=head.push(row![select,card_action("Customize",Pocket(Customize))].spacing(9).align_y(Alignment::Center));
         }
         let mut body=Column::new().spacing(10);
         if !self.store.notice.is_empty(){body=body.push(text(self.store.notice.clone()).style(appearance::paint(GOLD)))}
+        if !self.economy.error.is_empty(){body=body.push(text(self.economy.error.clone()).style(appearance::paint(GOLD)))}
         if !self.error.is_empty(){body=body.push(text(self.error.clone()).style(appearance::paint(GOLD)))}
         let glass=layout.glass && !st.folded && st.draft.is_none();
         let mut background=None;

@@ -644,6 +644,7 @@ impl State {
                 self.form = None;
                 if let Some(Leave(page, id)) = self.leave.take() {
                     if let Some(id) = id {
+                        if app.pocket.full.is_some(){return Ok(Task::done(Msg::Close(id)))}
                         return Ok(window::close(id));
                     }
                     if let Some(i) = page {
@@ -721,8 +722,19 @@ impl State {
 }
 impl App {
     pub fn economy_update(&mut self, a: Action) -> Task<Msg> {
-        if self.page != 11 || !self.store.native {
-            return Task::none();
+        if !self.store.native{return Task::none()}
+        if self.page!=11 {
+            if self.page!=0 || self.pocket.full.is_none() || self.pocket.draft.is_some() || self.section_hidden(11){
+                return Task::none()
+            }
+            // Compact mode shares the ledger's transaction form, never its reset or deletion actions.
+            let allowed=match &a{
+                Start("income"|"expense"|"transfer"|"reconcile")=>self.economy.form.is_none(),
+                Start("opening")=>self.economy.form.is_none() && opening(&self.reference.data).0.is_none(),
+                Field(..)|Review|Back|Confirm|Cancel|Leave(..)|Discard=>self.economy.form.is_some(),
+                _=>false,
+            };
+            if !allowed{return Task::none()}
         }
         let mut st = std::mem::take(&mut self.economy);
         let task = st.act(self, a).unwrap_or_else(|err| {
@@ -801,6 +813,38 @@ mod tests {
             assert_eq!(rows(&a.reference.data, "items").len(), 1);
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+    #[test]
+    fn compact_transactions_share_the_ledger_and_goals(){
+        use crate::pocket::Action as P;
+        let (mut a,dir)=fresh();
+        let _=a.update(Msg::Page(0));
+        let _=a.update(Msg::Pocket(P::Enter(None,false)));
+        let _=a.update(Msg::Pocket(P::Choose(2)));
+        let initial=balances(&a.reference.data);
+        send(&mut a,[Start("expense"),amount("0"),Review]);
+        assert!(!a.economy.error.is_empty());
+        send(&mut a,[Cancel,Start("income"),amount("1000"),Review,Cancel]);
+        assert_eq!(balances(&a.reference.data),initial);
+        for (kind,value) in [("income","1000"),("expense","100"),("transfer","20000"),("reconcile","35000")]{
+            let before=balances(&a.reference.data);
+            send(&mut a,[Start(kind),amount(value),Review]);
+            assert!(a.economy.form.as_ref().is_some_and(|f|f.review),"{}",a.economy.error);
+            assert_eq!(balances(&a.reference.data),before);
+            send(&mut a,[Confirm]);
+            assert!(a.economy.form.is_none() && a.pocket.full.is_some(),"{}",a.economy.error);
+        }
+        let d=&a.reference.data;
+        let b=balances(d);
+        assert_eq!((b.carried,b.bank,b.net()),(Some(35000),304000,initial.net()+1000));
+        assert_eq!(rows(d,"transactions").len(),7);
+        assert_eq!(d["transactions"][0]["reconciliation"],true);
+        assert!(crate::tasks::completed(d,&d["items"][0]));
+        let saved:Value=serde_json::from_slice(&fs::read(&a.store.path).unwrap()).unwrap();
+        assert_eq!(saved["transactions"],d["transactions"]);
+        send(&mut a,[Start("reset"),Confirm]);
+        assert_eq!(balances(&a.reference.data),b);
+        fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     fn balances_goals_and_transfers() {

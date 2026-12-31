@@ -32,15 +32,15 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..85 {
+        for page in 0..90 {
             if w==1586 && page!=60{continue}
-            if (w<900)!=matches!(page,77|78|82..=84) || (matches!(page,77|82..=84) && w!=410) || (page==78 && w!=360){continue}
+            if (w<900)!=matches!(page,77|78|82..=89) || (matches!(page,77|82..=89) && w!=410) || (page==78 && w!=360){continue}
             app.pocket=Default::default();
             app.scenery=Default::default();app.dashboard_customizing=false;
             app.window_height=h as f32;
             if (66..=73).contains(&page) && w!=996 {continue}
             if (64..=76).contains(&page) && !matches!(w,996|1440){continue}
-            app.economy.history=false;
+            app.economy.history=false;app.economy.form=None;app.economy.error.clear();
             app.versions=None;
             if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76 | 79..=81) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62 | 79..=81) {
@@ -84,7 +84,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
-                64=>6,65=>11,66..=73=>17,74..=84=>0,
+                64=>6,65=>11,66..=73=>17,74..=89=>0,
                 _ => screen,
             };
             if screen == 15 {
@@ -338,7 +338,7 @@ fn screens() {
                 app.companions.featured=journal::val(&data["companions"][j]["id"]);
                 app.reference.data=data;
             }
-            if matches!(screen,74..=78|82..=84){
+            if matches!(screen,74..=78|82..=89){
                 use serde_json::json;
                 app.play=Default::default();
                 app.store.native=true;
@@ -354,6 +354,7 @@ fn screens() {
                     app.pocket.full=Some(Size::new(1440.,900.));
                     app.pocket.folded=screen==78;
                     app.pocket.draft=None;
+                    d["settings"]["compactLayout"]=json!(0);
                     let p=&mut d["playSessions"]["active"];
                     p["selected"]=json!(1);p["companion"]=json!("comp_sharp");p["build"]=json!("b4");
                     p["steps"].as_array_mut().unwrap().push(json!({"title":"Finish a delve","kind":"Custom"}));
@@ -363,7 +364,13 @@ fn screens() {
                 if screen>=82{
                     d["playSessions"]=json!({});
                     app.play=Default::default();
+                    app.path=Some("render-only".into());
+                    app.planner.tasks=vec![Entry{title:"Telvanni dailies".into(),steps:vec![data::Step{title:"Complete a delve".into(),..Default::default()}],..Default::default()},
+                        Entry{title:"Collect daily rewards".into(),done:true,..Default::default()}];
+                    if screen==82 || screen>=88{d["settings"]["compactLayout"]=json!(4)}
                     if screen==83{app.pocket.draft=Some(pocket::Layout::preset(0))}
+                    if (85..=87).contains(&screen){d["settings"]["compactLayout"]=json!(2)}
+                    if screen==89{app.pocket.completed[5]=true}
                     if screen==84{
                         d["settings"]["compactLayout"]=json!(1);
                         let mut l=pocket::Layout::preset(1);l.glass=true;
@@ -376,6 +383,13 @@ fn screens() {
                     app.scenery.widget="daily_reset".into();
                 }
             }
+            if screen==86 || screen==87{
+                use economy::Action::*;
+                let _=app.update(Msg::Economy(Start("transfer")));
+                let _=app.update(Msg::Economy(Field("amount","1500".into())));
+                if screen==87{let _=app.update(Msg::Economy(Review));}
+            }
+            if screen==88{let _=app.update(Msg::RenameTask(0));}
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),
                 size,
@@ -419,7 +433,7 @@ fn screens() {
                     // Keep the companion report comparison in the session/report preview bundle.
                     let preview=match screen {
                         63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
-                        79..=81=>format!("60-session-{screen}"),74..=78|82..=84=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
+                        79..=81=>format!("60-session-{screen}"),74..=78|82..=89=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
                     };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
                         .unwrap()
@@ -1685,7 +1699,7 @@ fn compact_layouts_work_without_sessions_and_restore_window(){
     app.store.start(&mut app.reference,setup::fresh()).unwrap();
     let original=Size::new(1254.,783.);
     let pos=Some(iced::Point::new(30.,47.));
-    for action in [P::Measured(original,pos,false),P::Customize,P::Drag(1),P::Hover(0),P::DropWidget(true),
+    for action in [P::Measured(original,pos,false),P::Choose(0),P::Customize,P::Drag(1),P::Hover(0),P::DropWidget(true),
         P::Toggle(10),P::Glass(true),P::Opacity(63),P::Save,P::Collapse(1),
         P::Watch(session::Control::Start),P::Quick(Edit::Edit(Change::Insert('A'))),P::Choose(2)]{
         let _=app.update(Msg::Pocket(action));
@@ -1749,5 +1763,37 @@ fn numeric_daily_plays_one_cue_per_change(){
     app.store.commit(&mut app.reference,muted).unwrap();
     assert!(adjust(&mut app,-1).is_empty());
     assert_eq!(app.reference.data["items"][0]["current"],0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn compact_checklist_edits_the_same_planner_and_filters_independently(){
+    use pocket::Action as P;
+    use checklist::Action as C;
+    let (mut app,dir)=isolated("compact-todo");
+    app.setup=None;app.page=0;
+    app.path=Some(dir.join("planner.json"));
+    app.planner=Planner::default();
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    assert_eq!(pocket::selected(&app.reference.data),4);
+    for m in [
+        Msg::Pocket(P::Enter(None,false)),Msg::Pocket(P::ShowCompleted(1,true)),
+        Msg::Pocket(P::ShowCompleted(5,true)),Msg::Draft("Writs".into()),Msg::Add,
+        Msg::RenameTask(0),Msg::TaskTitle("Daily writs".into()),Msg::Personal(0,C::Add),
+        Msg::Personal(0,C::Title(0,"Alchemy".into())),Msg::Personal(0,C::Due("2035-01-03 08:00".into())),
+        Msg::SaveTaskTitle,Msg::Personal(0,C::Check(0,true))
+    ]{let _=app.update(m);}
+    assert!(app.pocket.completed[1] && !app.pocket.completed[5]);
+    let saved=Planner::load(app.path.as_ref().unwrap()).unwrap();
+    assert_eq!(saved.tasks[0].title,"Daily writs");
+    assert_eq!(saved.tasks[0].due,"2035-01-03 08:00");
+    assert!(saved.tasks[0].done && saved.tasks[0].steps[0].done);
+    for m in [Msg::Pocket(P::ShowCompleted(5,true)),Msg::Check(0,false),Msg::RenameTask(0),
+        Msg::TaskTitle("Discard".into()),Msg::CancelTaskTitle]{let _=app.update(m);}
+    assert!(!app.planner.tasks[0].done);
+    assert_eq!(app.planner.tasks[0].title,"Daily writs");
+    for m in [Msg::RenameTask(0),Msg::Remove(Some(0)),Msg::Delete]{let _=app.update(m);}
+    assert!(Planner::load(app.path.as_ref().unwrap()).unwrap().tasks.is_empty());
+    assert!(app.pocket.full.is_some());
     std::fs::remove_dir_all(dir).unwrap();
 }

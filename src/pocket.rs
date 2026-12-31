@@ -4,7 +4,7 @@ use iced::{Point,Size,Task,window,widget::text_editor};
 use serde::{Serialize,Deserialize};
 use serde_json::{Value,json};
 
-pub const PRESETS:[&str;4]=["Daily Routine","Companion Testing","Gold Farming","Exploration"];
+pub const PRESETS:[&str;5]=["Daily Routine","Companion Testing","Gold Farming","Exploration","To-do List"];
 // Append only. Saved layouts reference these stable indices.
 pub const WIDGETS:[(&str,usize);13]=[
     ("Today’s Session",0),("Dailies",2),("Companion Dailies",14),("Weeklies",3),
@@ -21,6 +21,7 @@ impl Layout {
             1=>vec![0,9,10,2,11],
             2=>vec![6,7,10,5,11,0],
             3=>vec![4,5,9,11,10,0],
+            4=>vec![5,1,2,3,4],
             _=>vec![0,1,2,5,8,12,3],
         };
         Self{shown,closed:vec![],glass:false,opacity:76}
@@ -41,7 +42,9 @@ impl Layout {
     }
 }
 pub fn selected(data:&Value)->usize{
-    data["settings"]["compactLayout"].as_u64().unwrap_or(0).min(3) as usize
+    let settings=&data["settings"];
+    let fallback=if settings["compactLayouts"]["0"].is_object(){0}else{4};
+    settings["compactLayout"].as_u64().filter(|&n|n<PRESETS.len() as u64).map(|n|n as usize).unwrap_or(fallback)
 }
 #[derive(Default)]
 pub struct State{
@@ -49,6 +52,7 @@ pub struct State{
     pub folded:bool,pub pinned:bool,pub expanded:Option<Size>,pub location:Option<Point>,
     pub draft:Option<Layout>,pub dragging:Option<usize>,pub over:Option<usize>,
     pub watch:session::Clock,pub quick:std::cell::OnceCell<text_editor::Content>,
+    pub completed:[bool;WIDGETS.len()],
     pub entering:bool,pub restoring:Option<(Size,bool)>,
 }
 #[derive(Clone,Debug)]
@@ -56,7 +60,7 @@ pub enum Action{
     Open,Unmaximize,Capture,Measured(Size,Option<Point>,bool),Enter(Option<Point>,bool),Full,Fold,Pin(bool),Record,Plan,
     Moved(Point),Settle,Choose(usize),Customize,Save,Cancel,Defaults,Toggle(usize),Collapse(usize),
     Drag(usize),Hover(usize),DropWidget(bool),Shift(usize,usize),Glass(bool),Opacity(u16),
-    Watch(session::Control),Quick(text_editor::Action)
+    Ledger,ShowCompleted(usize,bool),Watch(session::Control),Quick(text_editor::Action)
 }
 fn measure(max:bool)->Task<Msg>{
     window::get_latest().and_then(move|id|window::get_size(id).then(move|size|
@@ -108,7 +112,11 @@ impl App {
             }
         }
         match a{
-            Full|Record|Plan=>{
+            ShowCompleted(n,on)=>{
+                if let Some(selected)=st.completed.get_mut(n){*selected=on}
+                Task::none()
+            }
+            Full|Record|Plan|Ledger=>{
                 let size=st.full.take().unwrap();
                 let max=st.maximized;
                 let pos=st.position;
@@ -133,6 +141,10 @@ impl App {
                     t
                 });
                 match a{
+                    Ledger=>{
+                        self.economy.history=false;
+                        restore.chain(Task::done(Msg::Page(11)))
+                    }
                     Record=>restore.chain(self.session_update(session::Action::Test)),
                     Plan=>restore.chain(self.session_update(session::Action::Open(true))),
                     _=>restore,
