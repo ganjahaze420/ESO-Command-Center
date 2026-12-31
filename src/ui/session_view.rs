@@ -34,7 +34,7 @@ fn pick(name:&'static str,k:&'static str,id:&str,rows:&[Value])->El<'static>{
     let mut choices=vec![("".to_owned(),"None".to_owned())];
     choices.extend(rows.iter().map(|r|(val(&r["id"]),val(&r["name"]))));
     let names=choices.iter().enumerate().map(|(i,(_,x))|if i==0{x.clone()}else{format!("{i}. {x}")}).collect::<Vec<_>>();
-    let current=choices.iter().position(|c|c.0==id).map(|i|names[i].clone());
+    let current=choices.iter().position(|c|c.0==id).map(|i|names[i].clone()).or_else(||Some("Unavailable · choose again".to_owned()));
     let opts=names.clone();
     column![label(name),crate::keys::picker(opts,current,move |x|{
         let i=names.iter().position(|n|n==&x).unwrap_or(0);
@@ -207,7 +207,7 @@ impl App {
             let line=row![grip,crate::keys::button(summary).width(Fill).padding(10)
                 .style(move|theme,status|selection(theme,status,current)).on_press(send(Expand(i)))].spacing(6).align_y(Alignment::Center);
             list=list.push(iced::widget::horizontal_rule(1)).push(iced::widget::mouse_area(line).on_enter(send(Hover(i))));
-            if !a.key.is_empty() && session::source(self,a).is_none(){list=list.push(text("Source unavailable. Remove this row and choose its replacement.").style(appearance::paint(GOLD)))}
+            if !a.key.is_empty() && session::source(self,a).is_none(){list=list.push(row![text("Linked activity unavailable").width(Fill).style(appearance::paint(GOLD)),action("Replace link",ReplaceSource(i))].align_y(Alignment::Center))}
             if open {
                 let mut detail=column![].spacing(9);
                 if a.key.is_empty() && a.report.is_empty() && a.recorded.is_none(){
@@ -221,6 +221,7 @@ impl App {
                 let mut tools=row![].spacing(10).align_y(Alignment::Center);
                 if i>0{tools=tools.push(action("Move up",Move(i,i-1)))}
                 if i+1<p.steps.len(){tools=tools.push(action("Move down",Move(i,i+1)))}
+                if !a.key.is_empty() && session::source(self,a).is_some(){tools=tools.push(action("Replace link",ReplaceSource(i)))}
                 if a.recorded.is_none() && a.report.is_empty(){tools=tools.push(action("Remove from plan",Remove(i)))}
                 list=list.push(container(detail.push(tools.wrap())).padding([6,14]).width(Fill));
             }
@@ -230,10 +231,13 @@ impl App {
     fn picker_panel(&self,p:&Plan)->El<'static>{
         let data=&self.reference.data;
         let st=&self.play;
-        let mut sources=column![row![widget_heading("Add activities"),horizontal_space(),action("Cancel",Picker(false)),primary("Add selected",Insert)].spacing(12).align_y(Alignment::Center),
-            text(format!("{} selected   ·   Added in selection order",st.chosen.len())).style(appearance::paint(SAGE)),
+        let replace=st.replacing.is_some();
+        let mut toolbar=row![widget_heading(if replace{"Replace link"}else{"Add activities"}),horizontal_space(),action("Cancel",Picker(false))].spacing(12).align_y(Alignment::Center);
+        if !st.chosen.is_empty(){toolbar=toolbar.push(primary(if replace{"Replace selected"}else{"Add selected"},Insert))}
+        let mut sources=column![toolbar,
+            text(if replace{"Choose one task. Its position and instructions will stay the same.".to_owned()}else{format!("{} selected   ·   Added in selection order",st.chosen.len())}).style(appearance::paint(SAGE)),
             field("Search tasks, goals, achievements and companions","search",&st.query)].spacing(12);
-        if st.chosen.is_empty(){
+        if !replace && st.chosen.is_empty(){
             let mut add=row![label("Create")].align_y(Alignment::Center).spacing(10);
             for k in ["Custom","Companion test","Player test"]{add=add.push(action(k,Add(k.into(),String::new(),String::new())))}
             sources=sources.push(add.wrap());
@@ -295,12 +299,18 @@ impl App {
                 if let Some(i)=self.play.recap { tools=tools.push(delete_button("Delete session",AskDelete(i))); }
             }else{
                 tools=tools.push(action(if self.play.focus{"Show sidebar"}else{"Focus view"},Focus));
-                tools=tools.push(if self.play.clock.running(){action("Pause session",Timing(Control::Pause))}else{action(if p.seconds==0 && p.elapsed==0 {"Start session timer"}else{"Resume session"},Timing(Control::Start))});
+                if self.play.clock.running(){
+                    tools=tools.push(action("Pause timer",Timing(Control::Pause))).push(action("Stop timer",Timing(Control::Stop)));
+                }else if p.timer_stopped{
+                    tools=tools.push(action("Continue timing",Timing(Control::Start)));
+                }else if p.seconds>0 || p.elapsed>0{
+                    tools=tools.push(action("Resume timer",Timing(Control::Start))).push(action("Stop timer",Timing(Control::Stop)));
+                }else{tools=tools.push(action("Start session timer",Timing(Control::Start)))} 
                 if self.play.confirm {tools=tools.push(action("Cancel",Cancel)).push(primary("Confirm finish",Finish))}
                 else {tools=tools.push(action("Finish session",Finish))}
             }
-            let seconds=p.seconds+if recap || !self.play.clock.running(){p.elapsed}else{self.play.clock.seconds()};
-            if !recap || seconds>0{tools=tools.push(text(format!("Session time   {}",session::time(seconds))).style(appearance::paint(SAGE)));}
+            let seconds=p.seconds.saturating_add(if recap || !self.play.clock.running(){p.elapsed}else{self.play.clock.seconds()});
+            if !recap || seconds>0{tools=tools.push(text(format!("Session time   {}{}",session::time(seconds),if recap || self.play.clock.running(){""}else if p.timer_stopped{"   ·   Stopped"}else if seconds>0{"   ·   Paused"}else{""})).style(appearance::paint(SAGE)));}
             body=body.push(tools.wrap()).push(banner(&p,self));
             if !recap && self.play.fight.is_none(){
                 if let Some(t)=p.checkpoint{
@@ -393,7 +403,7 @@ impl App {
                 if !a.instructions.is_empty(){detail=detail.push(text(a.instructions.clone()))}
                 if a.kind.ends_with(" test"){
                     if let Some(clock)=&self.play.fight{
-                        detail=detail.push(text(format!("Encounter   {}",session::time(clock.seconds()))).size(px(25)).style(appearance::paint(SAGE)))
+                        detail=detail.push(text(format!("Encounter time   {}{}",session::time(clock.seconds()),if clock.running(){""}else{"   ·   Paused"})).size(px(25)).style(appearance::paint(SAGE)))
                             .push(row![if clock.running(){action("Pause",Encounter(Control::Pause))}else{action("Resume",Encounter(Control::Start))},
                                 primary("Stop",Encounter(Control::Stop)),action("Open test",Test)].spacing(12).wrap());
                     }else if let Some(seconds)=a.recorded{
@@ -431,7 +441,11 @@ impl App {
                     .wrapping(iced::advanced::text::Wrapping::WordOrGlyph)
                     .on_action(|edit|send(NoteEdit(edit))).into()
             };
-            if !recap || !notes_empty{body=body.push(card(column![editor_heading(12,"Session notes",GOLD),notes].spacing(10)))}
+            if !recap || !notes_empty{
+                let mut heading=row![image(navigation::ledger(navigation::Ledger::Quill,GOLD)).width(26).height(26),widget_heading("Session notes")].spacing(10).align_y(Alignment::Center);
+                if !recap && notes_empty{heading=heading.push(text("Jot down a thought…").style(appearance::paint(MUTED)))}
+                body=body.push(card(column![heading,notes].spacing(10)))
+            }
         }else{
             let intro=Plan::default();
             body=body.push(strip(&intro,self,"Where to next?".into(),"Start a blank plan or choose a routine below.".into()));

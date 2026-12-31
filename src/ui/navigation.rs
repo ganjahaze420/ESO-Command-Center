@@ -8,7 +8,7 @@ enum Command { M(i8,i8), L(i8,i8), Q(i8,i8,i8,i8), C(i8,i8,i8,i8,i8,i8), O(i8,i8
 use Command::*;
 
 // Destination indices follow PAGES. Larger illustrations have a lighter pen.
-const ART: [&[Command]; super::PAGES.len()+15] = [
+const ART: [&[Command]; super::PAGES.len()+16] = [
     &[M(2,11), L(12,2), L(22,11), M(5,9), L(5,21), L(10,21), L(10,14), L(14,14), L(14,21), L(19,21), L(19,9)], // Home
     &[M(9,4), L(6,4), Q(4,4,4,6), L(4,20), Q(4,22,6,22), L(18,22), Q(20,22,20,20), L(20,6), Q(20,4,18,4), L(15,4), M(9,6), L(9,2), L(15,2), L(15,6), Z, M(8,13), L(11,16), L(16,10)], // Checklist
     &[M(5,5), L(19,5), Q(22,5,22,8), L(22,18), Q(22,21,19,21), L(5,21), Q(2,21,2,18), L(2,8), Q(2,5,5,5), Z, M(7,2), L(7,7), M(17,2), L(17,7), M(2,10), L(22,10)], // Daily
@@ -42,6 +42,7 @@ const ART: [&[Command]; super::PAGES.len()+15] = [
     &[M(2,10), Q(2,5,7,5), L(17,5), Q(22,5,22,10), L(22,20), L(2,20), Z, M(2,12), L(22,12), M(10,12), L(10,15), L(14,15), L(14,12), M(6,5), L(6,20), M(18,5), L(18,20)], // Loot
     &[M(2,3), L(12,3), L(22,13), L(13,22), L(2,11), Z, O(7,8,2,2)], // Tag
     &[M(3,21), L(4,16), L(17,3), Q(18,2,19,3), L(21,5), Q(22,6,21,7), L(8,20), Z, M(15,5), L(19,9), M(4,16), L(8,20)], // Pencil
+    &[M(3,22), L(16,8), M(6,18), Q(4,6,22,2), Q(21,9,18,13), L(13,14), L(16,15), Q(12,19,6,18)], // Quill
 ];
 
 pub(super) fn group(page: usize, native: bool) -> &'static str {
@@ -57,7 +58,7 @@ pub(super) fn group(page: usize, native: bool) -> &'static str {
 
 
 #[derive(Clone, Copy)]
-pub(super) enum Ledger { Purse, Bank, Coins, Income, Expense, Net, Compass, Beast, Leaf, Outfit, Wayshrine, Repair, Loot, Tag, Pencil }
+pub(super) enum Ledger { Purse, Bank, Coins, Income, Expense, Net, Compass, Beast, Leaf, Outfit, Wayshrine, Repair, Loot, Tag, Pencil, Quill }
 
 pub(super) fn ledger(symbol: Ledger, tint: Color) -> Handle {
     icon(super::PAGES.len() + symbol as usize, tint)

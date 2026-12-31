@@ -1587,6 +1587,33 @@ fn plan_picker_history_and_interrupted_encounter(){
 }
 
 #[test]
+fn editing_preserves_current_activity_and_replaces_only_the_link(){
+    use session::{Action::*,Control};
+    let (mut app,dir)=isolated("session-relink");
+    app.setup=None;app.page=0;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    app.planner.tasks=vec![Entry{title:"New task".into(),..Default::default()}];
+    for a in [Open(true),New(usize::MAX),Field("name","Route".into()),
+        Add("Custom".into(),"Current".into(),String::new()),
+        Add("Checklist".into(),"Missing".into(),"Missing".into()),
+        Field("instructions","Remember the map".into()),Save(false),
+        Timing(Control::Start),Timing(Control::Stop),Edit,Expand(1),
+        ReplaceSource(1),Mark(("Checklist".into(),"New task".into(),"New task".into()),true),Insert,
+        Move(1,0),Save(false)]{
+        let _=app.session_update(a);
+        assert!(app.store.notice.is_empty(),"{}",app.store.notice);
+    }
+    let p=session::read(&app.reference.data).unwrap().active.unwrap();
+    assert_eq!(p.steps[p.selected].title,"Current");
+    assert_eq!(p.steps[0].instructions,"Remember the map");
+    assert_eq!(p.steps[0].key,"New task");
+    assert!(p.timer_stopped);
+    let _=app.session_update(Timing(Control::Start));
+    assert!(app.play.clock.running());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn session_editor_and_multiline_notes(){
     use session::Action::*;
     use iced::widget::text_editor::{Action as Editor,Edit as Change};

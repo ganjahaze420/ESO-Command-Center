@@ -52,15 +52,25 @@ pub struct Plan {
     pub name:String, pub character:String, pub companion:String, pub build:String,
     pub player:String, pub zone:String, pub steps:Vec<Activity>,
     pub photo:String,pub party:[String;4],pub opening:Option<[i64;2]>,pub result:Option<[i64;2]>,
-    pub checkpoint:Option<u64>,pub elapsed:u64,
+    pub checkpoint:Option<u64>,pub elapsed:u64,pub timer_stopped:bool,
     pub notes:String, pub selected:usize, pub seconds:u64, pub finished:String,
 }
 impl Plan {
     fn template(&self)->Self {
         let mut copy=self.clone();
-        copy.notes.clear();copy.party=Default::default();copy.result=None;copy.opening=None;copy.elapsed=0;copy.checkpoint=None; copy.seconds=0; copy.selected=0; copy.finished.clear();
+        copy.notes.clear();copy.party=Default::default();copy.result=None;copy.opening=None;copy.elapsed=0;copy.timer_stopped=false;copy.checkpoint=None; copy.seconds=0; copy.selected=0; copy.finished.clear();
         for a in &mut copy.steps {a.done=false;a.skipped=false;a.report.clear();a.recorded=None;}
         copy
+    }
+    // The row being edited and the activity being played are independent.
+    fn reorder(&mut self,from:usize,to:usize){
+        let step=self.steps.remove(from);
+        self.steps.insert(to,step);
+        let current=self.selected;
+        self.selected=if current==from {to}
+            else if from<current && current<=to {current-1}
+            else if to<=current && current<from {current+1}
+            else {current};
     }
     pub fn advance(&mut self) {
         let n=self.steps.len();
@@ -121,7 +131,7 @@ pub fn read(data:&Value)->Result<Book>{
 pub struct State {
     pub instructions:std::cell::OnceCell<iced::widget::text_editor::Content>,
     pub notes:std::cell::OnceCell<iced::widget::text_editor::Content>,
-    pub expanded:Option<usize>,pub custom_zone:Option<bool>,
+    pub replacing:Option<usize>,pub expanded:Option<usize>,pub custom_zone:Option<bool>,
     pub plan_expanded:bool,pub focus:bool,pub picking:bool,pub group:String,pub chosen:Vec<(String,String,String)>,
     pub filters:[String;6],pub dragging:Option<usize>,pub over:Option<usize>,pub cache:crate::scenery::Cache,
     pub deleting: Option<(usize,Value)>,
@@ -130,7 +140,7 @@ pub struct State {
 }
 #[derive(Debug,Clone)]
 pub enum Action {
-    InstructionEdit(usize,iced::widget::text_editor::Action),NoteEdit(iced::widget::text_editor::Action),Expand(usize),CustomZone(bool),ShowPlan(bool),Focus,Picker(bool),Group(String),Mark((String,String,String),bool),Insert,
+    InstructionEdit(usize,iced::widget::text_editor::Action),NoteEdit(iced::widget::text_editor::Action),Expand(usize),CustomZone(bool),ShowPlan(bool),Focus,ReplaceSource(usize),Picker(bool),Group(String),Mark((String,String,String),bool),Insert,
     Filter(usize,String),Clear,HistoryFor(String,usize),Carry(usize),Photo(bool),Recover(bool),
     Drag(usize),Hover(usize),DropStep(bool),
     AskDelete(usize), KeepSession, DeleteSession,
@@ -183,9 +193,10 @@ pub fn link(data:&mut Value,index:usize,report:&Value,comp:bool)->Result<()>{
     let mut book=read(data)?;
     let p=book.active.as_mut().ok_or("Session ended")?;
     let a=p.steps.get_mut(index).ok_or("Activity removed")?;
-    if a.kind!=if comp {"Companion test"} else {"Player test"} || !a.report.is_empty(){
+    if p.selected!=index || a.done || a.skipped || a.kind!=if comp {"Companion test"} else {"Player test"} || !a.report.is_empty(){
         return Err("Reopen the planned test.".into())
     }
+    p.checkpoint=None;
     a.recorded=None;
     a.report=journal::val(&report["id"]);a.done=true;a.skipped=false;
     p.advance();
@@ -230,7 +241,7 @@ impl App {
             st.instructions=Default::default();
         }
         if matches!(a,Edit|New(_)|Template(_)|Duplicate(_)|Cancel|Open(_)|Carry(_)){
-            st.expanded=None;st.custom_zone=None;st.picking=false;st.chosen.clear();st.group.clear();st.query.clear();st.dragging=None;st.over=None;
+            st.replacing=None;st.expanded=None;st.custom_zone=None;st.picking=false;st.chosen.clear();st.group.clear();st.query.clear();st.dragging=None;st.over=None;
         }
         if !matches!(a,DeleteSession) { st.deleting = None; }
         if st.fight.is_some() && !matches!(a,Focus|ShowPlan(_)|Test|Encounter(_)|Timing(_)|NoteEdit(_)|Field("notes",_)|Open(_)|Cancel){
@@ -242,23 +253,39 @@ impl App {
             Focus=>{st.focus=!st.focus;return Ok(top())}
             Filter(i,v)=>{if let Some(f)=st.filters.get_mut(i){*f=v}return Ok(Task::none())}
             Clear=>{st.filters=Default::default();st.query.clear();return Ok(Task::none())}
+            ReplaceSource(i)=>{
+                let step=st.draft.as_ref().and_then(|p|p.steps.get(i)).ok_or("Choose an activity first.")?;
+                if step.key.is_empty() || step.recorded.is_some() || !step.report.is_empty(){return Err("Choose a linked task.".into())}
+                st.replacing=Some(i);st.picking=true;st.chosen.clear();st.query.clear();st.group.clear();
+                return Ok(top())
+            }
             Picker(open)=>{
+                st.replacing=None;
                 if open && st.draft.is_none(){st.draft=book.active.clone();st.editing_template=None}
                 st.picking=open;st.chosen.clear();st.query.clear();st.group.clear();return Ok(top())
             }
             Group(v)=>{st.group=v;return Ok(Task::none())}
-            Mark(item,on)=>{st.chosen.retain(|x|x!=&item);if on{st.chosen.push(item)}return Ok(Task::none())}
+            Mark(item,on)=>{if st.replacing.is_some(){st.chosen.clear()}st.chosen.retain(|x|x!=&item);if on{st.chosen.push(item)}return Ok(Task::none())}
             Insert=>{
                 let p=st.draft.as_mut().ok_or("Missing plan")?;
-                if !st.chosen.is_empty(){p.selected=p.steps.len()}
-                for (kind,title,key) in st.chosen.drain(..){p.steps.push(Activity{kind,title,key,..Default::default()})}
-                st.picking=false;st.expanded=None;st.query.clear();return Ok(top())
+                if let Some(i)=st.replacing{
+                    let (kind,title,key)=st.chosen.pop().ok_or("Select a replacement first.")?;
+                    let step=p.steps.get_mut(i).ok_or("Activity no longer available.")?;
+                    let instructions=std::mem::take(&mut step.instructions);
+                    *step=Activity{kind,title,key,instructions,..Default::default()};
+                    st.expanded=Some(i);st.replacing=None;
+                }else{
+                    if st.chosen.is_empty(){return Err("Select at least one activity.".into())}
+                    for (kind,title,key) in st.chosen.drain(..){p.steps.push(Activity{kind,title,key,..Default::default()})}
+                    st.expanded=None;
+                }
+                st.picking=false;st.query.clear();return Ok(top())
             }
             Drag(i)=>{st.dragging=Some(i);st.over=None;return Ok(Task::none())}
             Hover(i)=>{if st.dragging.is_some(){st.over=Some(i)}return Ok(Task::none())}
             DropStep(ok)=>{
                 if let (Some(i),Some(j),Some(p))=(st.dragging.take(),st.over.take(),st.draft.as_mut()){
-                    if ok && i<p.steps.len() && j<p.steps.len(){let v=p.steps.remove(i);p.steps.insert(j,v);p.selected=j;st.expanded=None}
+                    if ok && i<p.steps.len() && j<p.steps.len(){p.reorder(i,j);st.expanded=None}
                 }
                 return Ok(Task::none())
             }
@@ -370,6 +397,12 @@ impl App {
                         refresh(self,&mut saved);
                         if saved.steps.first().is_some_and(|x|x.done){saved.advance()}
                     }
+                    if let Some(current)=&book.active{
+                        saved.elapsed=current.elapsed;
+                        saved.seconds=current.seconds;
+                        refresh(self,&mut saved);
+                        if saved.steps.get(saved.selected).is_some_and(|a|a.done || a.skipped){saved.advance()}
+                    }
                     book.active=Some(saved)
                 }
             }
@@ -399,7 +432,6 @@ impl App {
             CustomZone(on)=>{st.custom_zone=Some(on);return Ok(Task::none())}
             Expand(i)=>{
                 if let Some(p)=st.draft.as_mut().filter(|p|i<p.steps.len()){
-                    p.selected=i;
                     st.expanded=if st.expanded==Some(i){None}else{Some(i)};
                 }
                 return Ok(Task::none())
@@ -414,16 +446,16 @@ impl App {
                         "character"=>{p.character=x;p.player.clear()},
                         "companion"=>{p.companion=x;p.build.clear()},
                         "build"=>p.build=x,"player"=>p.player=x,
-                        _=>if let Some(step)=p.steps.get_mut(p.selected){
+                        _=>if let Some(step)=p.steps.get_mut(st.expanded.unwrap_or(p.selected)){
                             if k=="title"{step.title=x}else{step.instructions=x}
                         }
                     },
                     Add(kind,title,key)=>{
                         if !key.is_empty() && p.steps.iter().any(|a|a.kind==kind && a.key==key && a.title==title){return Err("Already in this plan.".into())}
-                        st.picking=false;p.selected=p.steps.len();st.expanded=Some(p.selected);p.steps.push(Activity{kind,title,key,..Default::default()});
+                        st.picking=false;st.expanded=Some(p.steps.len());p.steps.push(Activity{kind,title,key,..Default::default()});
                     }
-                    Remove(i) if i<p.steps.len()=>{st.expanded=None;p.steps.remove(i);p.selected=i.min(p.steps.len().saturating_sub(1))}
-                    Move(i,j) if i<p.steps.len() && j<p.steps.len()=>{p.steps.swap(i,j);p.selected=j;st.expanded=Some(j)}
+                    Remove(i) if i<p.steps.len()=>{st.expanded=None;p.steps.remove(i);if i<p.selected{p.selected-=1}p.selected=p.selected.min(p.steps.len().saturating_sub(1))}
+                    Move(i,j) if i<p.steps.len() && j<p.steps.len()=>{p.reorder(i,j);st.expanded=Some(j)}
                     Select(i) if i<p.steps.len()=>p.selected=i,
                     _=>{}
                 }
@@ -461,7 +493,7 @@ impl App {
             Encounter(ctrl)=>{
                 let p=book.active.as_mut().ok_or("No active session")?;
                 let step=p.steps.get_mut(p.selected).ok_or("No current encounter")?;
-                if !step.kind.ends_with(" test") || step.done {return Err("Select an open test.".into())}
+                if !step.kind.ends_with(" test") || step.done || step.skipped {return Err("Select an open test.".into())}
                 p.checkpoint=None;
                 match ctrl {
                     Control::Reset=>{
@@ -487,9 +519,10 @@ impl App {
             }
             Timing(ctrl)=>{
                 let p=book.active.as_mut().ok_or("No session")?;
+                p.timer_stopped=matches!(ctrl,Control::Stop);
                 let mut next=st.clock.clone();
                 next.change(ctrl);
-                if !next.running(){p.elapsed=0;p.seconds+=next.seconds();next=Clock::default()}
+                if !next.running(){p.elapsed=0;p.seconds=p.seconds.saturating_add(next.seconds());next=Clock::default()}
                 self.save_book(book)?;
                 self.play.clock=next;
                 return Ok(Task::none())
@@ -500,7 +533,7 @@ impl App {
                 if p.steps.iter().any(|step|step.recorded.is_some()){
                     return Err("Open the timed test and save its report, or reset the time first.".into())
                 }
-                p.seconds+=st.clock.seconds();p.elapsed=0;
+                p.seconds=p.seconds.saturating_add(st.clock.seconds());p.elapsed=0;
                 p.finished=chrono::Utc::now().to_rfc3339();
                 p.party=party(&self.reference.data,&p);
                 if let Some(before)=p.opening{let now=ledger(&self.reference.data);p.result=Some([now[0]-before[0],now[1]-before[1]])}

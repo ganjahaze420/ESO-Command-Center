@@ -924,6 +924,46 @@ mod tests {
         }
     }
     #[test]
+    fn stopped_compact_attempt_survives_reopen_and_reaches_recap(){
+        use crate::{session::{self,Action as A,Control},pocket::Action as P};
+        for comp in [true,false]{
+            let (mut app,dir)=fresh();
+            let _=app.update(Msg::Page(0));
+            let kind=if comp{"Companion test"}else{"Player test"};
+            for action in [A::Open(true),A::New(usize::MAX),A::Field("name","Morning".into()),
+                A::Field("character","char1".into()),A::Field("companion","c".into()),
+                A::Field("build","cb".into()),A::Field("player","p".into()),
+                A::Add("Custom".into(),"Writs".into(),String::new()),
+                A::Add(kind.into(),"Sharpfang".into(),String::new()),
+                A::Add("Custom".into(),"Delve".into(),String::new()),A::Save(false),A::Complete(0)]{
+                let _=app.update(Msg::Session(action));
+            }
+            let _=app.update(Msg::Pocket(P::Enter(None,false)));
+            let _=app.update(Msg::Session(A::Encounter(Control::Start)));
+            assert!(app.play.fight.as_ref().unwrap().running());
+            let _=app.update(Msg::Pocket(P::Full));
+            let _=app.update(Msg::Session(A::Encounter(Control::Pause)));
+            let mut paused=session::Clock::recorded(450);
+            paused.stopped=false;
+            app.play.fight=Some(paused);
+            let _=app.update(Msg::Session(A::Encounter(Control::Stop)));
+            app.play=Default::default();
+            for action in [A::Open(true),A::Test]{let _=app.update(Msg::Session(action));}
+            assert_eq!(value(&app.journal.draft["measurements"]["damageDuration"]),"7:30");
+            send(&mut app,[Save]);
+            assert_eq!(app.page,0,"{}",app.journal.error);
+            for action in [A::Skip,A::Finish,A::Finish]{let _=app.update(Msg::Session(action));}
+            let book=session::read(&app.reference.data).unwrap();
+            let recap=&book.history[0];
+            assert_eq!(recap.steps.iter().filter(|s|s.done).count(),2);
+            assert!(recap.steps[2].skipped && !recap.steps[2].done);
+            let report=&app.reference.rows(key(comp))[0];
+            assert_eq!(recap.steps[1].report,val(&report["id"]));
+            assert_eq!(value(&report["measurements"]["damageDuration"]),"450");
+            let _=fs::remove_dir_all(dir);
+        }
+    }
+    #[test]
     fn timed_plan_returns_to_dashboard_with_a_single_saved_report(){
         use crate::session::{self,Action as A,Control};
         let (mut a,dir)=fresh();
