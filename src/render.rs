@@ -1719,3 +1719,35 @@ fn compact_layouts_work_without_sessions_and_restore_window(){
     assert_eq!(app.pocket.restoring,Some((original,true)));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn numeric_daily_plays_one_cue_per_change(){
+    use crate::sounds::Cue::{Step,Task,Undo};
+    let (mut app,dir)=isolated("daily-counter-sound");
+    app.setup=None;
+    app.page=2;
+    let mut d=setup::fresh();
+    d["items"]=serde_json::json!([{"id":"counter","title":"Delves","type":"daily",
+        "useNumeric":true,"current":0,"target":2,"completed":false}]);
+    d["soundEnabled"]=serde_json::json!(true);
+    d["settings"]["nativeTaskSounds"]=serde_json::json!(true);
+    app.store.start(&mut app.reference,d).unwrap();
+    let _=sounds::take();
+    let adjust=|app:&mut App,delta|{
+        let _=app.task_update(tasks::Action::Adjust("counter".into(),delta));
+        assert!(app.store.notice.is_empty(),"{}",app.store.notice);
+        sounds::take()
+    };
+    assert!(adjust(&mut app,-1).is_empty());
+    assert_eq!(adjust(&mut app,1),vec![Step]);
+    assert_eq!(adjust(&mut app,-1),vec![Undo]);
+    assert_eq!(adjust(&mut app,1),vec![Step]);
+    assert_eq!(adjust(&mut app,1),vec![Task]);
+    assert_eq!(adjust(&mut app,-1),vec![Undo]);
+    let mut muted=app.reference.data.clone();
+    muted["settings"]["nativeTaskSounds"]=serde_json::json!(false);
+    app.store.commit(&mut app.reference,muted).unwrap();
+    assert!(adjust(&mut app,-1).is_empty());
+    assert_eq!(app.reference.data["items"][0]["current"],0);
+    std::fs::remove_dir_all(dir).unwrap();
+}

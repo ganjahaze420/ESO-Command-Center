@@ -562,6 +562,7 @@ impl App {
         }
         let mut next = data.clone();
         let mut changed = None;
+        let adjusting = matches!(a, Adjust(..));
         match a {
             Save => {
                 let mut t = finish(data, st.draft.clone().ok_or("Editor closed.")?)?;
@@ -656,7 +657,19 @@ impl App {
             }
             _ => return Err("No pending action.".into()),
         }
-        let sound = changed.and_then(|i| completion_sound(data, &next, i));
+        // A completion or reopen cue takes precedence over an ordinary counter step.
+        let sound = changed.and_then(|i| completion_sound(data, &next, i).or_else(|| {
+            use crate::sounds::Cue;
+            let item = &next["items"][i];
+            if !adjusting || item["type"] != "daily" || item["useNumeric"] != true {
+                return None;
+            }
+            match num(&item["current"]).cmp(&num(&data["items"][i]["current"])) {
+                std::cmp::Ordering::Greater => Some(Cue::Step),
+                std::cmp::Ordering::Less => Some(Cue::Undo),
+                std::cmp::Ordering::Equal => None,
+            }
+        }));
         let goal = changed
             .filter(|i| {
                 next["items"][*i]["type"] == "goal"
