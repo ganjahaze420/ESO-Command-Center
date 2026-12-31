@@ -1705,6 +1705,10 @@ fn compact_layouts_work_without_sessions_and_restore_window(){
     let _=app.update(Msg::Viewport(Size::new(360.,164.)));
     let _=app.update(Msg::Pocket(P::Full));
     assert_eq!(app.pocket.restoring,Some((original,false)));
+    assert_eq!(Size::new(app.window_width,app.window_height),original);
+    // A late folded resize event must not replace the saved bounds with the full-view minimum.
+    let _=app.update(Msg::Viewport(Size::new(360.,164.)));
+    assert_eq!(Size::new(app.window_width,app.window_height),original);
     assert_eq!(app.pocket.position,pos);
     let _=app.update(Msg::Pocket(P::Settle));
     app.pocket=Default::default();

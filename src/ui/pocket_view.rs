@@ -6,6 +6,9 @@ use Msg::{Pocket,Session};
 fn hint(msg:&'static str)->El<'static>{
     text(msg).size(14).style(appearance::paint(MUTED)).into()
 }
+fn grip_bar()->El<'static>{
+    container(iced::widget::Space::new(15,2)).style(|_|container::Style{background:Some(GOLD.into()),..Default::default()}).into()
+}
 fn compact_button(name:&'static str,action:pocket::Action)->El<'static>{
     crate::keys::button(text(name).size(15)).padding([5,8]).style(button::secondary).on_press(Pocket(action)).into()
 }
@@ -23,9 +26,9 @@ impl App {
             list=list.push(row![text(format!("Opacity  {}%",l.opacity)).size(15),
                 slider(40..=96,l.opacity,|v|Pocket(Opacity(v)))].align_y(Alignment::Center).spacing(10))
         }
-        list=list.push(hint("Drag the grips or use the arrows to reorder. Uncheck a widget to hide it."));
+        list=list.push(hint("Drag or use the arrows to reorder. Uncheck to hide. Scroll down to add widgets."));
         for (i,&n) in l.shown.iter().enumerate(){
-            let grip=mouse_area(container(text("≡").size(22).style(appearance::paint(GOLD))).padding(5))
+            let grip=mouse_area(container(column![grip_bar(),grip_bar(),grip_bar()].spacing(4)).padding(5))
                 .interaction(iced::mouse::Interaction::Grab).on_press(Pocket(Drag(n)));
             let mut line=row![grip,crate::keys::checkbox(WIDGETS[n].0,true).on_toggle(move |_|Pocket(Toggle(n))).width(Fill)].spacing(5).align_y(Alignment::Center);
             if i>0{line=line.push(compact_button("↑",Shift(n,l.shown[i-1])))}
@@ -203,7 +206,7 @@ impl App {
         let layout=Layout::read(d,idx);
         let mut tools=row![].spacing(7).align_y(Alignment::Center);
         if st.draft.is_some(){
-            tools=tools.push(widget_heading("Customize").width(Fill)).push(compact_button("Cancel",Cancel)).push(card_action("Save",Pocket(Save)));
+            tools=tools.push(widget_heading("Customize").size(21)).push(compact_button("Cancel",Cancel)).push(card_action("Save",Pocket(Save)));
         }else{
             tools=tools.push(compact_button("Full view",Full))
                 .push(compact_button(if st.folded{"Expand"}else{"Collapse"},Fold))
@@ -223,7 +226,7 @@ impl App {
         else if st.folded{
             if d["playSessions"]["active"].is_object() && (self.play.fight.is_some() || layout.shown.contains(&0) && !st.watch.running()){
                 body=body.push(self.compact_session());
-            }else if layout.shown.contains(&10) || st.watch.running(){
+            }else if st.watch.running() || layout.shown.contains(&10) && !layout.closed.contains(&10){
                 body=body.push(self.compact_watch());
             }else if let Some(&n)=layout.shown.iter().find(|&&n|self.compact_allowed(n) && n!=0 && !layout.closed.contains(&n)){
                 body=body.push(self.compact_widget(n));
@@ -258,7 +261,7 @@ impl App {
             }
             if !visible{body=body.push(hint("Choose Customize to show widgets."))}
         }
-        let page=scrollable(container(body).width(Fill).padding([0,6])).width(Fill).height(Fill).id(scrollable::Id::new("main"));
+        let page=scrollable(container(body).width(Fill).padding(iced::Padding{left:4.,right:16.,top:0.,bottom:6.})).width(Fill).height(Fill).id(scrollable::Id::new("main"));
         let content:El<'_>=if let Some(pic)=background{
             iced::widget::stack![image(pic).width(Fill).height(Fill).content_fit(iced::ContentFit::Cover),scenery_view::shade(35),page].width(Fill).height(Fill).into()
         }else{page.into()};

@@ -112,10 +112,13 @@ impl App {
                 let size=st.full.take().unwrap();
                 let max=st.maximized;
                 let pos=st.position;
-                if !st.folded && (self.window_width<900. || self.window_height<660. || self.window_width!=size.width){
+                if !st.folded && !self.scenery.maximized && (self.window_width!=size.width || self.window_height!=size.height){
                     st.expanded=Some(Size::new(self.window_width,self.window_height))
                 }
                 st.folded=false;st.pinned=false;st.draft=None;st.dragging=None;st.over=None;
+                // Lay out the full screen against its saved size during the native resize.
+                self.window_width=size.width;
+                self.window_height=size.height;
                 st.restoring=Some((size,max));
                 if let Some(saved)=st.expanded{
                     let mut data=d.clone();
