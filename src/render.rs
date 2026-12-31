@@ -32,9 +32,9 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..82 {
+        for page in 0..85 {
             if w==1586 && page!=60{continue}
-            if (w<900)!=(77..=78).contains(&page) || (page==77 && w!=410) || (page==78 && w!=360){continue}
+            if (w<900)!=matches!(page,77|78|82..=84) || (matches!(page,77|82..=84) && w!=410) || (page==78 && w!=360){continue}
             app.pocket=Default::default();
             app.scenery=Default::default();app.dashboard_customizing=false;
             app.window_height=h as f32;
@@ -84,7 +84,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
-                64=>6,65=>11,66..=73=>17,74..=81=>0,
+                64=>6,65=>11,66..=73=>17,74..=84=>0,
                 _ => screen,
             };
             if screen == 15 {
@@ -338,7 +338,7 @@ fn screens() {
                 app.companions.featured=journal::val(&data["companions"][j]["id"]);
                 app.reference.data=data;
             }
-            if (74..=78).contains(&screen){
+            if matches!(screen,74..=78|82..=84){
                 use serde_json::json;
                 app.play=Default::default();
                 app.store.native=true;
@@ -353,12 +353,22 @@ fn screens() {
                 if screen>=77{
                     app.pocket.full=Some(Size::new(1440.,900.));
                     app.pocket.folded=screen==78;
-                    app.pocket.checklist=true;
+                    app.pocket.draft=None;
                     let p=&mut d["playSessions"]["active"];
                     p["selected"]=json!(1);p["companion"]=json!("comp_sharp");p["build"]=json!("b4");
                     p["steps"].as_array_mut().unwrap().push(json!({"title":"Finish a delve","kind":"Custom"}));
                     app.play.fight=Some(Default::default());
                     app.play.fight.as_mut().unwrap().change(session::Control::Start);
+                }
+                if screen>=82{
+                    d["playSessions"]=json!({});
+                    app.play=Default::default();
+                    if screen==83{app.pocket.draft=Some(pocket::Layout::preset(0))}
+                    if screen==84{
+                        d["settings"]["compactLayout"]=json!(1);
+                        let mut l=pocket::Layout::preset(1);l.glass=true;
+                        d["settings"]["compactLayouts"]=json!({"1":l});
+                    }
                 }
                 if screen==76{
                     app.scenery.editor=Some(d["settings"]["dashboardArt"].clone());
@@ -409,7 +419,7 @@ fn screens() {
                     // Keep the companion report comparison in the session/report preview bundle.
                     let preview=match screen {
                         63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
-                        79..=81=>format!("60-session-{screen}"),74..=78=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
+                        79..=81=>format!("60-session-{screen}"),74..=78|82..=84=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
                     };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
                         .unwrap()
@@ -1663,5 +1673,45 @@ fn duplicate_session_template_is_independent(){
     assert_eq!(book.templates.len(),2);
     assert_eq!(book.templates[1].name,"Second run");
     assert_eq!(book.templates[0].steps.len(),book.templates[1].steps.len()+1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn compact_layouts_work_without_sessions_and_restore_window(){
+    use pocket::{Action as P,Layout};
+    use iced::widget::text_editor::{Action as Edit,Edit as Change};
+    let (mut app,dir)=isolated("compact-presets");
+    app.setup=None;app.page=0;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    let original=Size::new(1254.,783.);
+    let pos=Some(iced::Point::new(30.,47.));
+    for action in [P::Measured(original,pos,false),P::Customize,P::Drag(1),P::Hover(0),P::DropWidget(true),
+        P::Toggle(10),P::Glass(true),P::Opacity(63),P::Save,P::Collapse(1),
+        P::Watch(session::Control::Start),P::Quick(Edit::Edit(Change::Insert('A'))),P::Choose(2)]{
+        let _=app.update(Msg::Pocket(action));
+    }
+    let d=&app.reference.data;
+    assert_eq!(pocket::selected(d),2,"{}",app.store.notice);
+    let l=Layout::read(d,0);
+    assert_eq!(l.shown[0],1);
+    assert!(l.shown.contains(&10) && l.closed.contains(&1) && l.glass && l.opacity==63);
+    assert_eq!(Layout::read(d,2).shown,Layout::preset(2).shown);
+    assert_eq!(d["settings"]["compactNotes"],"A");
+    assert!(!d["playSessions"]["active"].is_object());
+    assert!(app.pocket.watch.running() && app.play.fight.is_none());
+    let _=app.update(Msg::Viewport(Size::new(465.,720.)));
+    let _=app.update(Msg::Pocket(P::Moved(iced::Point::new(72.,54.))));
+    let _=app.update(Msg::Pocket(P::Fold));
+    let _=app.update(Msg::Viewport(Size::new(360.,164.)));
+    let _=app.update(Msg::Pocket(P::Full));
+    assert_eq!(app.pocket.restoring,Some((original,false)));
+    assert_eq!(app.pocket.position,pos);
+    let _=app.update(Msg::Pocket(P::Settle));
+    app.pocket=Default::default();
+    let _=app.update(Msg::Pocket(P::Measured(original,pos,true)));
+    assert_eq!(app.pocket.location,Some(iced::Point::new(72.,54.)));
+    assert_eq!(app.reference.data["settings"]["compactWindow"]["size"],serde_json::json!([465.,720.]));
+    let _=app.update(Msg::Pocket(P::Full));
+    assert_eq!(app.pocket.restoring,Some((original,true)));
     std::fs::remove_dir_all(dir).unwrap();
 }

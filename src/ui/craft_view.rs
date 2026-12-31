@@ -779,10 +779,10 @@ impl App {
         if entries.is_empty(){return None}
         entries.sort_by_key(|(_,t)|(t.stage!=2,t.remaining));
         let ready=entries.iter().filter(|(_,t)|t.stage==2).count();
-        let mut col=column![crate::typography::label(format!("Research   ·   {ready} complete")).style(appearance::paint(GOLD))].spacing(6);
-        for (v,t) in entries.iter().take(2){
+        let mut col=column![crate::typography::label(format!("{ready} complete   ·   {} active",entries.len()-ready)).style(appearance::paint(GOLD))].spacing(6);
+        for (v,t) in entries.iter(){
             col=col.push(crate::typography::label(format!("{}   ·   {}",line(v),show_time(t))).size(14));
         }
-        Some(card(col))
+        Some(col.into())
     }
 }

@@ -77,6 +77,10 @@ fn main() -> iced::Result {
                     iced::Subscription::none()
                 },
                 window::close_requests().map(Msg::Close),
+                if app.pocket.entering || app.pocket.restoring.is_some(){
+                    if app.pocket.entering{iced::time::every(std::time::Duration::from_millis(180)).map(|_|Msg::Pocket(pocket::Action::Capture))}
+                    else{iced::time::every(std::time::Duration::from_millis(190)).map(|_|Msg::Pocket(pocket::Action::Settle))}
+                }else{iced::Subscription::none()},
                 iced::time::every(std::time::Duration::from_secs(1))
                     .map(|_| Msg::Notes(notes::Msg::Tick)),
                 iced::time::every(std::time::Duration::from_secs(30)).map(|_| Msg::Tick),
@@ -95,6 +99,7 @@ fn main() -> iced::Result {
                     iced::Event::Window(
                         window::Event::Opened { size, .. } | window::Event::Resized(size),
                     ) => Some(Msg::Viewport(size)),
+                    iced::Event::Window(window::Event::Moved(p))=>Some(Msg::Pocket(pocket::Action::Moved(p))),
                     iced::Event::Window(window::Event::FileDropped(path)) => Some(Msg::Notes(
                         notes::Msg::Extra(notes::extra::Action::Drop(path)),
                     )),
@@ -124,6 +129,12 @@ fn main() -> iced::Result {
                             notes::extra::Action::ExitFocus,
                         ))),
                         _ => None,
+                    })
+                } else if app.pocket.dragging.is_some(){
+                    iced::event::listen_with(|ev,_,_|match ev{
+                        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left))=>Some(Msg::Pocket(pocket::Action::DropWidget(true))),
+                        iced::Event::Mouse(iced::mouse::Event::CursorLeft)|iced::Event::Window(window::Event::Unfocused)|
+                        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed{key:iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),..})=>Some(Msg::Pocket(pocket::Action::DropWidget(false))),_=>None
                     })
                 } else if app.play.dragging.is_some(){
                     iced::event::listen_with(|ev,_,_|match ev{
@@ -456,7 +467,7 @@ impl App {
         if let Msg::Viewport(size)=m {
             if size.width > 0. && size.height > 0. {
                 if self.pocket.full.is_none() && (size.width<900. || size.height<660.) {
-                    let normal=Size::new(size.width.max(900.),size.height.max(660.));
+                    let normal=self.pocket.restoring.map(|(s,_)|s).unwrap_or(Size::new(size.width.max(900.),size.height.max(660.)));
                     return window::get_latest().and_then(move|id|window::resize(id,normal));
                 }
                 self.scenery.drag=None;

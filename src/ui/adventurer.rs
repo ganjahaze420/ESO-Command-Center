@@ -2,7 +2,7 @@ use super::*;
 use crate::typography::{label as text, px};
 use iced::widget::column;
 
-fn featured<'a>(data: &'a Value, companion: bool, who: &str) -> Option<&'a Value> {
+pub(super) fn featured<'a>(data: &'a Value, companion: bool, who: &str) -> Option<&'a Value> {
     let rows = companions::rows(data, if companion { "companions" } else { "characters" });
     if companion && !who.is_empty() {
         if let Some(c) = rows.iter().find(|v| v["id"] == who) { return Some(c); }
@@ -33,7 +33,7 @@ pub(super) fn companion_picker(data: &Value, selected: &str) -> El<'static> {
     picker.into()
 }
 
-fn stat(c: &Value, key: &str) -> String {
+pub(super) fn stat(c: &Value, key: &str) -> String {
     match &c[key] {
         Value::Number(n) => n.to_string(),
         Value::String(v) if !v.trim().is_empty() => v.clone(),
@@ -41,7 +41,7 @@ fn stat(c: &Value, key: &str) -> String {
     }
 }
 
-fn rapport_meter(c: &Value) -> Option<El<'static>> {
+pub(super) fn rapport_meter(c: &Value) -> Option<El<'static>> {
     let tier=stat(c,"rapport");
     ["Disdainful","Irritated","Wary","Cordial","Friendly","Close","Allied","Companion"]
         .iter().position(|name| *name == tier)
