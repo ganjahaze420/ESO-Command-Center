@@ -8,6 +8,7 @@ mod journal_view;
 mod maintenance_view;
 mod navigation;
 mod adventurer;
+mod player_banner;
 mod reset_gauge;
 mod player_view;
 mod version_view;
@@ -475,6 +476,9 @@ impl App {
             self.play.draft.is_none() && self.play.recap.is_none() && !self.play.confirm && self.play.deleting.is_none(){
             header=header.push(iced::widget::Space::with_width(8)).push(card_action("Compact",Msg::Pocket(pocket::Action::Open)));
         }
+        if self.page==16 && self.store.native && self.player_art.draft.is_none() && !self.reference.rows("characters").is_empty(){
+            header=header.push(horizontal_space()).push(self.player_picker());
+        }
         if self.page==17 && self.store.native && !self.section_hidden(6) {
             header=header.push(horizontal_space()).push(adventurer::companion_picker(&self.reference.data,&self.companions.featured));
         }
@@ -686,6 +690,12 @@ impl App {
         let (primary,second,tests)=if companion {(6,14,15)}else{(7,5,8)};
         if let Some(profile) = self.featured_profile(companion) {
             body = body.push(profile);
+        }
+        if !companion {
+            if let Some(settings)=self.banner_controls(){
+                body=body.push(settings);
+                if self.player_art.draft.is_some(){return body.into()}
+            }
         }
         let mut pair=Vec::new();
         if !self.section_hidden(primary) {

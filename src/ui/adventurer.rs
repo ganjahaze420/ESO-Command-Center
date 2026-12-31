@@ -91,8 +91,7 @@ impl App {
     pub(super) fn featured_profile(&self, companion: bool) -> Option<El<'static>> {
         if self.section_hidden(if companion { 6 } else { 5 }) { return None; }
         let data = &self.reference.data;
-        let who = if companion { &self.companions.featured } else { &self.tasks.who };
-        let c = featured(data, companion, who)?;
+        let c = if companion {featured(data,true,&self.companions.featured)?}else{self.banner_character()?};
         let build = if companion {
             companions::active(c)
         } else if !self.section_hidden(7) {
@@ -120,7 +119,9 @@ impl App {
                 info = info.push(text(badges.join("   ·   ")).style(appearance::paint(MUTED)));
             }
         }
-        let weapon = if companion { companions::current_weapon(c) } else { String::new() };
+        let weapon = if companion { companions::current_weapon(c) } else {
+            player_art::weapon(build).map(|i|player_art::WEAPONS[i].to_owned()).unwrap_or_default()
+        };
         let summary = details(&[s(build, "name"), &weapon]);
         if !summary.is_empty() {
             info = info.push(text(summary).font(crate::typography::BUTTON).style(appearance::paint(SAGE)));
@@ -138,6 +139,12 @@ impl App {
         if companion {
             if let Some(handle) = self.companions.banners.get(c) {
                 profile = self.illustrated_profile(c, handle, profile);
+            }
+        }
+        if !companion {
+            let settings=self.banner_settings(c);
+            if let Some(handle)=self.player_art.get(&settings,build){
+                return Some(self.player_illustration(c,build,&settings,handle,profile));
             }
         }
         Some(profile)

@@ -32,7 +32,8 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..90 {
+        for page in 0..92 {
+            if page>=90 && !matches!(w,996|1440){continue}
             if w==1586 && page!=60{continue}
             if (w<900)!=matches!(page,77|78|82..=89) || (matches!(page,77|82..=89) && w!=410) || (page==78 && w!=360){continue}
             app.pocket=Default::default();
@@ -42,7 +43,7 @@ fn screens() {
             if (64..=76).contains(&page) && !matches!(w,996|1440){continue}
             app.economy.history=false;app.economy.form=None;app.economy.error.clear();
             app.versions=None;
-            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76 | 79..=81) {continue;}
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76 | 79..=81 | 90..=91) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62 | 79..=81) {
                 continue;
             }
@@ -84,7 +85,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
-                64=>6,65=>11,66..=73=>17,74..=89=>0,
+                64=>6,65=>11,66..=73=>17,74..=89=>0,90|91=>16,
                 _ => screen,
             };
             if screen == 15 {
@@ -274,7 +275,7 @@ fn screens() {
                     app.play.recap=Some(0);
                 }else{app.reference.data["playSessions"]=json!({"active":p})}
             }
-            if screen>=79{
+            if (79..=81).contains(&screen){
                 use serde_json::json;
                 app.play=Default::default();
                 app.play.open=true;
@@ -390,6 +391,19 @@ fn screens() {
                 if screen==87{let _=app.update(Msg::Economy(Review));}
             }
             if screen==88{let _=app.update(Msg::RenameTask(0));}
+            if screen==90 || screen==91 {
+                use serde_json::json;
+                app.reference.data["characters"]=json!([{"id":"hero","name":"Dabs-the-Rosin","className":"Warden","server":"NA",
+                    "playerBanner":{"bannerMode":"Illustration","race":"Argonian","look":"Female"}}]);
+                app.reference.data["playerBuilds"]=json!([{"id":"mage","characterId":"hero","name":"Frost Mage",
+                    "weapons":[{"type":"Frost Staff"}],"armor":[{"weight":"Light"}]}]);
+                if screen==91{
+                    use player_art::Action::*;
+                    for a in [Edit("hero".into()),Set("weapon","Bow".into()),Set("armor","Medium".into())]{
+                        app.player_art_update(a).unwrap();
+                    }
+                }
+            }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),
                 size,
@@ -432,7 +446,7 @@ fn screens() {
                     }
                     // Keep the companion report comparison in the session/report preview bundle.
                     let preview=match screen {
-                        63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
+                        90|91=>format!("55-player-{screen}"),63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
                         79..=81=>format!("60-session-{screen}"),74..=78|82..=89=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
                     };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
@@ -1841,5 +1855,34 @@ fn compact_checklist_edits_the_same_planner_and_filters_independently(){
     for m in [Msg::RenameTask(0),Msg::Remove(Some(0)),Msg::Delete]{let _=app.update(m);}
     assert!(Planner::load(app.path.as_ref().unwrap()).unwrap().tasks.is_empty());
     assert!(app.pocket.full.is_some());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn player_art_saves_per_character_and_survives_backup(){
+    use player_art::Action::*;
+    use serde_json::json;
+    let (mut app,dir)=isolated("player-art");
+    app.setup=None;
+    app.page=16;
+    let mut data=setup::fresh();
+    data["characters"]=json!([{"id":"a","name":"Dabs"},{"id":"b","name":"Other"}]);
+    data["playerBuilds"]=json!([{"id":"one","characterId":"a","name":"Test","weapons":[{"type":"Frost Staff"}]}]);
+    let before=data["playerBuilds"].clone();
+    app.store.start(&mut app.reference,data).unwrap();
+    for a in [Edit("a".into()),Set("race","Argonian".into()),Set("look","Female".into()),Save,
+        Edit("a".into()),Set("weapon","Bow".into()),Cancel]{
+        app.player_art_update(a).unwrap();
+    }
+    let d=&app.reference.data;
+    assert_eq!(d["playerBuilds"],before);
+    let v=&d["characters"][0]["playerBanner"];
+    assert!(d["characters"][1]["playerBanner"].is_null());
+    assert_eq!(player_art::selection(v,&d["playerBuilds"][0]),Some((0,1,0,0)));
+    assert!(app.player_art.get(v,&d["playerBuilds"][0]).is_some());
+    let zip=dir.join("hero.zip");
+    backup::export(&dir,&zip,d.clone(),Some(&app.planner)).unwrap();
+    let restored=backup::prepare(&zip,false).unwrap().data;
+    assert_eq!(&restored["characters"][0]["playerBanner"],v);
     std::fs::remove_dir_all(dir).unwrap();
 }

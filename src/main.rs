@@ -5,6 +5,7 @@ mod appearance;
 mod placement;
 mod backup;
 mod characters;
+mod player_art;
 mod companions;
 mod checklist;
 mod routines;
@@ -229,6 +230,7 @@ struct App {
     tasks: tasks::State,
     versions: Option<versions::State>,
     player: player::State,
+    player_art: player_art::State,
     window_width: f32,
     window_height: f32,
     checklist_title: Option<(usize,Entry)>,
@@ -296,6 +298,7 @@ enum Msg {
     Tick,
     Version(versions::Action),
     Player(player::Action),
+    PlayerArt(player_art::Action),
     WindowWidth(f32),
     Viewport(Size),
     ManageTasks, RenameTask(usize), TaskTitle(String), SaveTaskTitle, CancelTaskTitle,
@@ -411,6 +414,7 @@ impl App {
             },
             versions: None,
             player: Default::default(),
+            player_art: Default::default(),
             window_width: 1440.,
             window_height: 900.,
             checklist_title: None,
@@ -925,6 +929,10 @@ impl App {
             self.window_width = width;
             return Task::none();
         }
+        if let Msg::PlayerArt(a) = m {
+            if let Err(e)=self.player_art_update(a){self.store.notice=e}
+            return Task::none()
+        }
         if let Msg::Player(a) = m {
             return self.player_update(a);
         }
@@ -1026,6 +1034,7 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
+                self.player_art.draft=None;
                 self.scenery.drag=None;
                 self.scenery.editor=None;self.play.dragging=None;self.play.focus=false;
                 self.scenery.reset=false;
