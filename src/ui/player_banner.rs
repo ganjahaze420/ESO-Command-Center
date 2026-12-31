@@ -1,4 +1,5 @@
 use super::*;
+use iced::widget::column;
 use crate::player_art::{self as art, Action as A};
 use crate::typography::{label as text,px};
 use std::borrow::Cow;
