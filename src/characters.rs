@@ -116,7 +116,7 @@ pub fn removal(data: &Value, id: &str) -> Result<Removal> {
         .iter()
         .enumerate()
     {
-        if let Some(rows) = next[*key].as_array_mut() {
+        if let Some(rows) = next.get_mut(*key).and_then(Value::as_array_mut) {
             rows.retain(|v| {
                 let remove = match i {
                     0 => v["characterId"] == id,
@@ -142,7 +142,7 @@ pub fn removal(data: &Value, id: &str) -> Result<Removal> {
         }
     }
     let mut links = 0;
-    if let Some(rows) = next["companionTests"].as_array_mut() {
+    if let Some(rows) = next.get_mut("companionTests").and_then(Value::as_array_mut) {
         for v in rows {
             if ids.contains(ref_id(v, &["/playerBuildId", "/playerBuildSnapshot/id"])) {
                 v["playerBuildId"] = json!("");

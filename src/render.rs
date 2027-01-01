@@ -2054,13 +2054,20 @@ fn rc_character_recovery_preserves_links_and_edits(){
     let (mut a,dir)=isolated("rc-character");
     a.setup=None;
     let mut d=demo_builds();
-    d["playerTests"][0]["attachments"]=json!([]);
+    let files = dir.join("journal-v1/files");
+    std::fs::create_dir_all(&files).unwrap();
+    for (index, id) in [(0usize, "att_1"), (2, "att_2")] {
+        std::fs::write(files.join(format!("{id}.log")), b"combat").unwrap();
+        d["playerTests"][index]["attachments"] = json!([{"id":id,"nativeFile":true,"name":"Combat.log"}]);
+    }
     d["items"]=json!([{"id":"daily","characterId":"a","title":"Writs"}]);
     d["nativeBuildRevisions"]=json!([{"owner":"","build":{"id":"ice","name":"Original"}}]);
     a.store.start(&mut a.reference,d.clone()).unwrap();
     let _=a.update(Msg::RemoveCharacter("a".into()));
     let _=a.update(Msg::ConfirmRemoval);
     let mut live=a.reference.data.clone();
+    assert!(live.get("research").is_none(), "Deletion must preserve absent optional lists");
+    assert_eq!(live[recovery::BIN][0]["kind"], "characters", "{}", a.store.notice);
     let key=live[recovery::BIN][0]["deleted"].as_str().unwrap().to_owned();
     live["companionTests"][0]["playerBuildId"]=json!("bow");
     live["characters"][0]["name"]=json!("Later name");
