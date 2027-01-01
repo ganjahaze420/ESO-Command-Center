@@ -49,6 +49,7 @@ fn screens() {
             }
             // Each render starts a new scenario. A preceding editor preview
             // must not trigger the unsaved-changes prompt during navigation.
+            app.adventures=Default::default();
             app.tasks=Default::default();
             app.achievements=Default::default();
             app.checklist_title=None;
@@ -93,7 +94,7 @@ fn screens() {
             }
             app.journal = Default::default();
             let _ = app.update(Msg::Page(page));
-            if matches!(screen,49|51|53..=55) {assert_eq!(app.page,page);}
+            if matches!(screen,49|51|53..=55|92..=97) {assert_eq!(app.page,page);}
             if (17..=20).contains(&screen) || screen == 22 {
                 if screen == 22 {
                     app.store.native = false;
@@ -406,7 +407,6 @@ fn screens() {
             }
             if (92..=97).contains(&screen){
                 use serde_json::json;
-                app.adventures=Default::default();
                 app.reference.data["adventures"]=json!([
                     {"id":"first","title":"A morning with Sharp","date":"2026-12-31","location":"Blackwood",
                         "characterName":"Dabs-the-Rosin","companionName":"Sharp-as-Night","category":"Adventures with Sharp",

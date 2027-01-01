@@ -194,7 +194,7 @@ impl App{
             Day(day)=>{st.day=day;st.offset=0;}
             Collection(name)=>{st.collection=name;st.offset=0;}
             Query(q)=>{st.q=q;st.offset=0;return Ok(Task::none())}
-            Favorites=>{st.favorites=!st.favorites;st.offset=0;}
+            Favorites=>{st.favorites = !st.favorites;st.offset=0;}
             Page(i)=>st.offset=i,
             _=>{}
         }
