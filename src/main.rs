@@ -1011,7 +1011,7 @@ impl App {
                     self.tasks.who.clear();
                 }
                 self.query.clear();
-                self.store.notice = "Character removed. Restore the previous copy in Settings before making another save to undo.".into();
+                self.store.notice = recovery::HELP.into();
             }),
             Msg::Restore(b) => {
                 self.tasks.reset=None;self.confirm_restore = *b;

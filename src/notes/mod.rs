@@ -1106,7 +1106,7 @@ impl Editor {
                 .into();
         }
         if self.ask != 0 {
-            let question=match self.ask{7=>format!("Could not include {} embedded image(s). Export the HTML file without them?", self.pending_html.as_ref().map_or(0, |v| v.2)),6=>"Remove this attachment from the note? The file will stay on disk for recovery.".into(),1=>format!("Delete “{}” from this notebook?",n.title),2=>"Restore the previous saved set of notes? Unsaved edits will be backed up separately. Other Command Center sections stay unchanged.".into(),3=>"Discard the Markdown draft and return to the original visual note?".into(),4=>"Apply Markdown to this note? Unsupported styles, blank lines and custom layouts may change. Duplicate first to keep both versions.".into(),_=>"Reload all notes from disk and discard unsaved edits?".into()};
+            let question=match self.ask{7=>format!("Could not include {} embedded image(s). Export the HTML file without them?", self.pending_html.as_ref().map_or(0, |v| v.2)),6=>"Remove this attachment? Restore it from Settings → Recently Deleted for 30 days.".into(),1=>format!("Delete “{}”? Restore it from Settings → Recently Deleted for 30 days.",n.title),2=>"Restore the previous saved set of notes? Unsaved edits will be backed up separately. Other Command Center sections stay unchanged.".into(),3=>"Discard the Markdown draft and return to the original visual note?".into(),4=>"Apply Markdown to this note? Unsupported styles, blank lines and custom layouts may change. Duplicate first to keep both versions.".into(),_=>"Reload all notes from disk and discard unsaved edits?".into()};
             return container(
                 column![
                     tag("ESO NOTES"),

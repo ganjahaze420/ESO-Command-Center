@@ -676,7 +676,7 @@ impl App {
                 let files: usize = tests.iter().map(|t| rows(t, "attachments").len()).sum();
                 card(column![crate::typography::label(format!("Delete {}?",val(b.unwrap_or(c),"name"))).size(crate::typography::px(23)).style(crate::appearance::paint(GOLD)),
 crate::typography::label(format!("This removes {} build(s), {} linked test(s) and {files} attachment reference(s) from the native workspace.",if b.is_some(){1}else{rows(c,"builds").len()},tests.len())),
-crate::typography::label("The original files stay untouched. This replaces your previous recovery copy.").style(crate::appearance::paint(MUTED)),
+crate::typography::label("Restore these records together from Settings → Recently Deleted for 30 days.").style(crate::appearance::paint(MUTED)),
 row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete companion"},Confirm)].spacing(16)].spacing(16))
             }
         }

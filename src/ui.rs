@@ -1319,7 +1319,7 @@ impl App {
                         .style(crate::appearance::paint(GOLD)),
                     crate::typography::label("The following records will be removed from the native workspace."),
                     crate::typography::label(&r.summary).style(crate::appearance::paint(INK)),
-                    crate::typography::label("Original files are untouched. This replaces the previous recovery copy.")
+                    crate::typography::label("Restore these records together from Settings → Recently Deleted for 30 days.")
                         .style(crate::appearance::paint(MUTED)),
                     row![
                         crate::keys::button(crate::typography::button_text("Cancel"))
@@ -1527,7 +1527,7 @@ impl App {
         use crate::{companions::val,recovery::{self as bin,Action::*},typography::label as txt};
         let mut body=column![widget_heading("Recently Deleted"),
             txt("Restore a record within 30 days without undoing later edits. Deleted records stay local and may remain in backups."),
-            txt("Covers My Checklist, dailies, weeklies, goals, achievements, transactions, session history and adventures.").size(15).color(MUTED)
+            txt("Characters and builds include linked deletions. Restore a note or test before restoring a separately removed attachment.").size(15).color(MUTED)
         ].spacing(14);
         let mut entries=Vec::new();
         for item in self.reference.rows(bin::BIN){
@@ -1535,6 +1535,8 @@ impl App {
             let title=["title","name","description","item","category","kind"].iter()
                 .map(|k|val(row,k)).find(|s|!s.is_empty()).unwrap_or("Untitled");
             let mut title=title.chars().take(100).collect::<String>();
+            let linked=crate::companions::rows(item,"related").len();
+            if linked>0{title.push_str(&format!("  ·  {linked} linked records"));}
             if item["kind"]=="transactions"{
                 title.push_str(&format!("  ·  {}g  ·  {}",row["amount"],val(row,"date")));
             }

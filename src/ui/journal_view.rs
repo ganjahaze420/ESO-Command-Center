@@ -415,8 +415,8 @@ impl App {
         }
         if let Some(a) = &st.ask {
             let (prompt,desc,confirm)=match a{
- Delete=>("Delete this test?",format!("“{}” and its {} attachment reference(s) will be removed from the native journal. Stored files stay on disk for recovery. Builds are unaffected.",title(d),arr(d,"attachments").len()),"Delete test"),
- Detach(_)=>("Remove this attachment?","The file stays on disk. Save the test to commit the removal.".into(),"Remove"),
+ Delete=>("Delete this test?",format!("“{}” and its {} attachment reference(s) will be removed from the native journal. Restore from Settings → Recently Deleted for 30 days. Builds are unaffected.",title(d),arr(d,"attachments").len()),"Delete test"),
+ Detach(_)=>("Remove this attachment?","Save the test to remove the attachment. Restore from Recently Deleted for 30 days.".into(),"Remove"),
  _=>("Discard this draft?","You’ll lose unsaved changes to this test. Any copied files will remain on disk.".into(),"Discard")};
             return body
                 .push(card(

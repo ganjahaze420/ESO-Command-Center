@@ -59,6 +59,46 @@ fn limit(n: &str) -> usize {
 mod validation;
 pub(crate) use validation::{capacity, validate};
 
+// Share path validation, deduplication and portable IDs between active rows
+// and retained media. The group metadata never supplies a filesystem path.
+fn media_rows<'a>(d:&'a mut Value,key:&str)->Vec<&'a mut Value>{
+    let mut out=Vec::new();
+    let Some(map)=d.as_object_mut() else{return out};
+    for (group,list) in map{
+        let Some(records)=list.as_array_mut() else{continue};
+        if group==key{out.extend(records.iter_mut())}
+        else if group==crate::recovery::BIN{
+            for item in records{
+                let Some(fields)=item.as_object_mut() else{continue};
+                let selected=fields.get("kind").is_some_and(|v|v==key) ||
+                    (fields.get("kind").is_some_and(|v|v=="attachment") && fields.get("source").is_some_and(|v|v==key));
+                for (field,v) in fields{
+                    if field=="row" && selected{out.push(v)}
+                    else if field=="related"{
+                        for part in v.as_array_mut().into_iter().flatten(){
+                            if part["kind"]==key{
+                                if let Some(row)=part.get_mut("row"){out.push(row)}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+pub(crate) fn verify_retained(root:&Path,item:&Value)->Result<()>{
+    let mut probe=json!({});
+    probe[crate::recovery::BIN]=json!([item]);
+    links(&mut probe,root,|dir,id,_,path|{
+        if crate::platform::is_link(&root.join(dir)) || crate::platform::is_link(root.join(dir).parent().unwrap()){
+            return Err("Unsupported linked media folder.".into())
+        }
+        load(&path,25*MB)?;
+        Ok(id.to_owned())
+    },MediaMode::Restore).map_err(|e|format!("Could not restore all files. The record is still in Recently Deleted. {e}"))
+}
+
 enum MediaMode {
     Export,
     Restore,
@@ -73,10 +113,7 @@ fn links(
 ) -> Result<()> {
     let strip = matches!(mode, MediaMode::Strip);
     for (key, base, section) in SOURCES {
-        let Some(rows) = v.get_mut(key).and_then(Value::as_array_mut) else {
-            continue;
-        };
-        for row in rows {
+        for row in media_rows(v,key) {
             let owner = row["id"].as_str().unwrap_or("").to_owned();
             if !row["attachments"].is_null() {
                 let links = row["attachments"]
@@ -128,10 +165,7 @@ fn links(
 // checks the manifest, each referenced file and its digest before review.
 fn split_shared_attachments(data: &mut Value) -> Result<()> {
     for (key, _, _) in SOURCES {
-        let Some(rows) = data.get_mut(key).and_then(Value::as_array_mut) else {
-            continue;
-        };
-        for row in rows {
+        for row in media_rows(data,key) {
             let Some(items) = row.get_mut("attachments").and_then(Value::as_array_mut) else {
                 continue;
             };
@@ -172,6 +206,12 @@ fn collect(root: &Path, mut v: Value, planner: Option<&Planner>) -> Result<Files
             if let Some(map) = note.as_object_mut() {
                 map.remove("originalContent");
             }
+        }
+    }
+    crate::recovery::prune(&mut v);
+    if planner.is_none(){
+        if let Some(bin)=v.get_mut(crate::recovery::BIN).and_then(Value::as_array_mut){
+            bin.retain(|e|e["kind"]!="attachment");
         }
     }
     validate(&v)?;

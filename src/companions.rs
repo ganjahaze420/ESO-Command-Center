@@ -697,7 +697,12 @@ impl App {
                 if let Some(tests) = next["companionTests"].as_array_mut() {
                     tests.retain(|t| !linked(t, c, b))
                 }
-                "Removed. Restore the previous copy in Settings before the next save to undo."
+                if let Some(j)=st.build{
+                    crate::recovery::group(data,&mut next,"companionBuild",val(c,"id"),j)?;
+                }else{
+                    crate::recovery::group(data,&mut next,"companions",val(c,"id"),st.index)?;
+                }
+                crate::recovery::HELP
             }
             _ => return Err("Action unavailable.".into()),
         };

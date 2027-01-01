@@ -783,3 +783,24 @@ fn import_preserves_device_password_settings() {
     install(&store, &old.data, &Planner::default(), &incoming).unwrap();
     assert_eq!(fs::read(local).unwrap(), b"device-only sentinel");
 }
+
+#[test]
+fn rc_retained_media_round_trip_and_missing_file(){
+    let src=Temp::new();
+    let dst=Temp::new();
+    let mut d=sample(&src.0);
+    for key in ["notes","playerTests","companionTests"]{
+        let row=d[key].as_array_mut().unwrap().remove(0);
+        crate::recovery::keep(&mut d,key,0,row).unwrap();
+    }
+    let path=dst.0.join("retained.zip");
+    export(&src.0,&path,d.clone(),Some(&Planner::default())).unwrap();
+    let plan=prepare(&path,false).unwrap();
+    let (store,old)=start(&dst.0);
+    install(&store,&old.data,&Planner::default(),&plan).unwrap();
+    for item in crate::companions::rows(&plan.data,crate::recovery::BIN){
+        verify_retained(&dst.0,item).unwrap();
+    }
+    fs::remove_file(src.0.join("notes-v1/images/i123.png")).unwrap();
+    assert!(verify_retained(&src.0,&d[crate::recovery::BIN][2]).is_err());
+}

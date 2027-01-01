@@ -1,4 +1,4 @@
-# ESO Command Center · Open beta
+# ESO Command Center · Beta and release candidate builds
 
 The open beta uses one Rust and Iced project for Linux x86-64 and Windows x64. The platform is selected at compile time. For ready-to-run downloads, see the [open beta guide](docs/Open-beta.md).
 
@@ -62,7 +62,9 @@ cargo rustc --locked --release --target x86_64-pc-windows-gnu --bin eso-command-
 
 The Windows MSVC job embeds the Explorer icon using the Windows SDK resource compiler and checks the finished ZIP with `packaging/check-icon.py`. A plain Cargo build omits this resource.
 
-## Publishing a signed beta
+## Publishing a signed prerelease
+
+The existing Beta builds workflow accepts beta.N and rc.N prerelease versions. A draft branch build only creates test artifacts. The manual publication step is separate.
 
 Update Cargo.toml, Cargo.lock, platform build numbers, bundled help, release notes and download links for a new version. On main, run **Actions → Beta builds → Run workflow** with the publication option checked. Pushes and pull requests only build and test.
 

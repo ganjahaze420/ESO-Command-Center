@@ -2047,3 +2047,49 @@ fn recovery_refuses_conflicts_expiry_and_failed_saves(){
     assert_eq!(d[recovery::BIN],json!([]));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn rc_character_recovery_preserves_links_and_edits(){
+    use serde_json::json;
+    let (mut a,dir)=isolated("rc-character");
+    a.setup=None;
+    let mut d=demo_builds();
+    d["playerTests"][0]["attachments"]=json!([]);
+    d["items"]=json!([{"id":"daily","characterId":"a","title":"Writs"}]);
+    d["nativeBuildRevisions"]=json!([{"owner":"","build":{"id":"ice","name":"Original"}}]);
+    a.store.start(&mut a.reference,d.clone()).unwrap();
+    let _=a.update(Msg::RemoveCharacter("a".into()));
+    let _=a.update(Msg::ConfirmRemoval);
+    let mut live=a.reference.data.clone();
+    let key=live[recovery::BIN][0]["deleted"].as_str().unwrap().to_owned();
+    live["companionTests"][0]["playerBuildId"]=json!("bow");
+    live["characters"][0]["name"]=json!("Later name");
+    a.store.commit(&mut a.reference,live).unwrap();
+    a.page=13;
+    a.recover_row(recovery::Action::Select(key,false)).unwrap();
+    a.recover_row(recovery::Action::Confirm).unwrap();
+    for k in ["items","playerBuilds","playerTests","nativeBuildRevisions"]{assert_eq!(a.reference.data[k],d[k],"{k}")}
+    assert_eq!(a.reference.data["characters"][1]["name"],"Later name");
+    assert_eq!(a.reference.data["companionTests"][0]["playerBuildId"],"bow");
+    assert_eq!(a.reference.data["companionTests"][1]["playerBuildSnapshot"],d["companionTests"][1]["playerBuildSnapshot"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn rc_companion_build_and_test_return_together(){
+    use companions::Action::*;
+    let (mut a,dir)=isolated("rc-companion");
+    a.setup=None;
+    let mut d=demo_party();
+    d["companionTests"][0]["attachments"]=serde_json::json!([]);
+    a.store.start(&mut a.reference,d.clone()).unwrap();
+    let _=a.update(Msg::Page(6));
+    for m in [Open(4),Ask(Some(0)),Confirm]{let _=a.update(Msg::Companion(m));}
+    let key=a.reference.data[recovery::BIN][0]["deleted"].as_str().unwrap().to_owned();
+    a.page=13;
+    a.recover_row(recovery::Action::Select(key,false)).unwrap();
+    a.recover_row(recovery::Action::Confirm).unwrap();
+    assert_eq!(a.reference.data["companions"][4],d["companions"][4]);
+    assert_eq!(a.reference.data["companionTests"],d["companionTests"]);
+    std::fs::remove_dir_all(dir).unwrap();
+}

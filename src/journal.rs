@@ -400,11 +400,13 @@ impl State {
             }
         }
         if delete {
-            rows.remove(self.index.ok_or("No saved test")?);
+            let i=self.index.ok_or("No saved test")?;
+            let removed=rows.remove(i);
+            crate::recovery::keep(&mut next,k,i,removed)?;
             app.store.commit(&mut app.reference, next)?;
             self.reset_detail();
             app.store.notice =
-                "Test removed. Restore the previous copy in Settings before another save to undo."
+                crate::recovery::HELP
                     .into();
             return Ok(());
         }
@@ -495,6 +497,7 @@ impl State {
             rows.insert(0, v.clone());
             0
         };
+        if self.index.is_some(){crate::recovery::detached(&mut next,k,&self.original,&v)?;}
         if let Some(i)=self.planned {crate::session::link(&mut next,i,&v,self.comp)?;}
         app.store.commit(&mut app.reference, next)?;
         self.load(v, self.comp, Some(i), 0);
