@@ -218,6 +218,7 @@ impl App {
     pub(super) fn populated(&self,k:&str)->bool{
         let d=&self.reference.data;
         match k{
+            "adventure"=>!self.reference.rows("adventures").is_empty(),
             "session"=>d["playSessions"]["active"].is_object(),
             "personal"=>!self.planner.tasks.is_empty(),
             "roster"|"character"=>!self.reference.rows("characters").is_empty(),

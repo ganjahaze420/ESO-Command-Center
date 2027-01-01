@@ -396,8 +396,9 @@ impl State {
                         if list.get(i) != Some(&self.original) {
                             return Err("Tracker changed. Reopen it.".into());
                         }
-                        list.remove(i);
-                        notice="Tracker removed. Settings can restore the previous workspace until the next save.".into()
+                        let removed=list.remove(i);
+                        crate::recovery::keep(&mut next,"achievements",i,removed)?;
+                        notice=crate::recovery::HELP.into()
                     }
                     Move(i, j) => {
                         if i >= list.len() || j >= list.len() {

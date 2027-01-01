@@ -273,7 +273,7 @@ impl App {
                     column![
                         head("Delete tracker?"),
                         crate::typography::label(format!(
-                            "This removes “{}” and all {} milestones from your native workspace.",
+                            "Restore “{}” and its {} milestones from Settings → Recently Deleted for 30 days.",
                             s(v, "title"),
                             rows(v, "checklist").len()
                         )),

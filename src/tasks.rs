@@ -601,7 +601,8 @@ impl App {
                         settings.remove("featuredGoldGoal");
                     }
                 }
-                next["items"].as_array_mut().unwrap().remove(i);
+                let removed=next["items"].as_array_mut().unwrap().remove(i);
+                crate::recovery::keep(&mut next,"items",i,removed)?;
                 for key in ["nativeCollapsedTasks", "nativeCollapsedDashboardTasks"] {
                     if let Some(ids) = next["settings"].get_mut(key).and_then(Value::as_array_mut) {
                         ids.retain(|id| id.as_str() != Some(k.as_str()));

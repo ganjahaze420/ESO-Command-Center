@@ -367,7 +367,7 @@ impl App {
         if let Some(id) = &st.deleting {
             if let Some(t) = rows(v, "items").iter().find(|t| t["id"] == id.as_str()) {
                 return card(column![crate::typography::label(format!("Delete “{}”?",s(t,"title"))).style(crate::appearance::paint(GOLD)).size(crate::typography::px(22)),
-crate::typography::label(format!("This removes the entry, its progress and {} linked steps from this workspace.",rows(t,"subtasks").len())),
+crate::typography::label(format!("Restore this task, its progress and {} linked steps from Settings → Recently Deleted for 30 days.",rows(t,"subtasks").len())),
 row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone()))]].spacing(16));
             }
         }

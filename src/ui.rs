@@ -365,6 +365,9 @@ impl App {
         }
         if self.pocket.full.is_some(){return crate::keys::screen(self.pocket_view(),false)}
         if self.finder.open {return crate::keys::screen(self.find_view(),true)}
+        if self.page==18 && self.adventures.viewer{
+            if let Some(view)=self.photo_viewer(){return crate::keys::screen(view,false)}
+        }
         let base = crate::keys::screen(self.base_view(),false);
         if let Some(at) = self.achievements.celebration {
             return iced::widget::stack![
@@ -575,7 +578,7 @@ impl App {
         // Keep navigation reachable without covering session actions or the notes caret.
         let page:El<'_>=if floating {
             let bar=container(navigation).padding([6,12]).width(Fill).align_x(Alignment::Center);
-            if in_session {
+            if in_session || self.page==18 {
                 column![page,bar].width(Fill).height(Fill).into()
             } else {
                 let overlay=bar.padding(12).height(Fill).align_y(Alignment::End);
@@ -1055,6 +1058,9 @@ impl App {
             ),
         ));
 
+        if self.store.native && (free || dash::visible(settings,"adventure")){
+            widgets.push(("adventure",self.latest_adventure()));
+        }
         if self.store.native{widgets.push(("session",self.session_card()))}
         scenery_view::FLAT.with(|f|f.set(false));
         if cfg["hideEmpty"]==true && !self.dashboard_customizing{
@@ -1289,7 +1295,7 @@ impl App {
                     crate::keys::button(crate::typography::button_text("Cancel")).on_press(Msg::Remove(None)),
                 )
                 .push(
-                    crate::keys::button(crate::typography::button_text("Delete task"))
+                    crate::keys::button(crate::typography::button_text("Delete · 30 days to restore"))
                         .style(button::danger)
                         .on_press(Msg::Delete),
                 )
@@ -1517,6 +1523,49 @@ impl App {
             .spacing(12),
         )
     }
+    fn deleted_records(&self)->El<'static>{
+        use crate::{companions::val,recovery::{self as bin,Action::*},typography::label as txt};
+        let mut body=column![widget_heading("Recently Deleted"),
+            txt("Restore a record within 30 days without undoing later edits. Deleted records stay local and may remain in backups."),
+            txt("Covers My Checklist, dailies, weeklies, goals, achievements, transactions, session history and adventures.").size(15).color(MUTED)
+        ].spacing(14);
+        let mut entries=Vec::new();
+        for item in self.reference.rows(bin::BIN){
+            let row=&item["row"];
+            let title=["title","name","description","item","category","kind"].iter()
+                .map(|k|val(row,k)).find(|s|!s.is_empty()).unwrap_or("Untitled");
+            let mut title=title.chars().take(100).collect::<String>();
+            if item["kind"]=="transactions"{
+                title.push_str(&format!("  ·  {}g  ·  {}",row["amount"],val(row,"date")));
+            }
+            entries.push((val(item,"deleted"),bin::name(val(item,"kind")),title));
+        }
+        for (key,_,entry) in &self.planner.deleted{
+            entries.push((key.as_str(),"My Checklist",entry.title.clone()));
+        }
+        entries.retain(|(t,_,_)|bin::valid(t));
+        entries.sort_by(|a,b|b.0.cmp(a.0));
+        if entries.is_empty(){body=body.push(txt("Nothing to restore."))}
+        for (key,kind,title) in entries{
+            let Ok(time)=chrono::DateTime::parse_from_rfc3339(key) else{continue};
+            let zone=economy::timezone(&self.reference.data);
+            let date=time.with_timezone(&zone);
+            let Some(until)=time.checked_add_signed(chrono::Duration::days(30)) else{continue};
+            let mut line=column![txt(format!("{}   ·   {}   ·   Expires {}",kind,date.format("%b %d, %Y %H:%M"),until.with_timezone(&zone).format("%b %d, %Y %H:%M"))).size(15).color(GOLD),
+                txt(title).size(19)].spacing(9);
+            if let Some((_,purge))=self.recover.as_ref().filter(|(t,_)|t==key){
+                line=line.push(txt(if *purge{"Delete permanently from this workspace? Existing backups are unaffected."}
+                    else if kind=="Transaction"{"Restore this transaction and recalculate balances and goals?"}else{"Restore this record?"}))
+                    .push(row![card_action("Cancel",Msg::Recover(Cancel)),crate::keys::button(txt(if *purge{"Delete permanently"}else{"Confirm restore"}))
+                        .style(if *purge{button::danger}else{button::primary}).on_press(Msg::Recover(Confirm))].spacing(16));
+            }else{
+                line=line.push(row![card_action("Restore",Msg::Recover(Select(key.to_owned(),false))),
+                    crate::keys::button(txt("Delete permanently")).style(button::text).on_press(Msg::Recover(Select(key.to_owned(),true)))].spacing(14))
+            }
+            body=body.push(card(line))
+        }
+        body.into()
+    }
     fn settings(&self) -> El<'_> {
         if self.backups.prompt.is_some()
             || self.backups.pending.is_some()
@@ -1567,10 +1616,10 @@ column![crate::typography::label("Replace the native workspace with the previous
                 panel=panel.push(crate::typography::label("No previous copy available. A backup is created before each workspace change.").style(crate::appearance::paint(MUTED)))
             }
         }
-        if let Some(group @ 4..=8)=self.finder.group{
+        if let Some(group @ 4..=9)=self.finder.group{
             let panel=match group{
                 4=>self.privacy_controls(),5=>self.workspace_controls(),6=>self.backups_panel(),
-                7=>self.reset_controls(),_=>self.maintenance_controls()
+                7=>self.reset_controls(),9=>self.deleted_records(),_=>self.maintenance_controls()
             };
             return column![row![crate::keys::button(crate::typography::button_text("All settings")).on_press(Msg::Page(13)),
                 crate::keys::button(crate::typography::button_text("Search settings")).on_press(Msg::Find(find::Action::Settings))].spacing(10),panel].spacing(18).into()
@@ -1578,6 +1627,7 @@ column![crate::typography::label("Replace the native workspace with the previous
         column![
             text_input("Search settings…","").on_input(|q|Msg::Find(find::Action::Query(q))).on_submit(Msg::Find(find::Action::Settings)).padding(10),
             self.preference_summary(),
+            card_action("Recently Deleted",Msg::OpenRecovery),
             card_action("Dashboard Appearance",Msg::Scene(scenery::Action::Settings)),
             self.privacy_controls(),
             self.workspace_controls(),

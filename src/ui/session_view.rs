@@ -287,8 +287,8 @@ impl App {
             return card(column![
                 widget_heading("Delete this session?"),
                 text(format!("{}   ·   {}",val(&saved["name"]),val(&saved["finished"]))).style(appearance::paint(GOLD)),
-                text("This permanently removes the saved recap, activity history and session notes. Your journal reports, completed tasks, templates and current session will stay unchanged."),
-                row![action("Keep session",KeepSession),delete_button("Delete permanently",DeleteSession)].spacing(16)
+                text("Restore the recap, activity history and session notes from Settings → Recently Deleted for 30 days. Your journal reports, completed tasks, templates and current session will stay unchanged."),
+                row![action("Keep session",KeepSession),delete_button("Delete session",DeleteSession)].spacing(16)
             ].spacing(16));
         }
         let recap=self.play.recap.is_some();

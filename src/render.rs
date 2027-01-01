@@ -1445,7 +1445,9 @@ fn delete_one_recap_only_after_confirmation() {
     let _=app.session_update(AskDelete(1));
     assert!(app.play.deleting.is_some());
     let _=app.session_update(DeleteSession);
-    source["playSessions"]["history"].as_array_mut().unwrap().remove(1);
+    let removed=source["playSessions"]["history"].as_array_mut().unwrap().remove(1);
+    assert_eq!(app.reference.data[recovery::BIN][0]["row"],removed);
+    source[recovery::BIN]=app.reference.data[recovery::BIN].clone();
     assert_eq!(app.reference.data,source);
     assert!(app.play.recap.is_none());
     let _=app.session_update(AskDelete(0));
@@ -1968,5 +1970,68 @@ fn standalone_adventure_edit_and_delete_require_explicit_save_and_confirmation()
     assert!(adventures::matches(e,"exploration"));
     for a in [Ask(true),Delete]{let _=app.update(Msg::Adventure(a));}
     assert!(app.reference.rows("adventures").is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn collections_keep_stories_and_restore_without_rollback(){
+    use adventures::Action::*;
+    use recovery::Action as Bin;
+    let (mut app,dir)=isolated("story-bin");
+    app.setup=None;app.page=18;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    for title in ["River","Forest"]{
+        for a in [New,Field("title",title.into()),Field("category","Travel".into()),Save,Back]{
+            let _=app.update(Msg::Adventure(a));
+        }
+    }
+    for a in [Tab(3),Collection("Travel".into()),Manage(true),Rename("Blackwood".into()),ApplyName]{
+        let _=app.update(Msg::Adventure(a));
+    }
+    assert_eq!(adventures::collections(&app.reference.data).get("Blackwood"),Some(&2));
+    for a in [Manage(true),AskUngroup(true),Ungroup]{let _=app.update(Msg::Adventure(a));}
+    assert!(adventures::collections(&app.reference.data).is_empty());
+    let _=app.update(Msg::Page(0));
+    for a in [Latest,Viewer(true)]{let _=app.update(Msg::Adventure(a));}
+    assert!(app.adventures.viewer);
+    let _=app.update(Msg::ExitDecision(false));
+    assert!(!app.adventures.viewer);
+    for a in [Ask(true),Delete]{let _=app.update(Msg::Adventure(a));}
+    let key=app.reference.data[recovery::BIN][0]["deleted"].as_str().unwrap().to_string();
+    let mut d=app.reference.data.clone();
+    d["adventures"][0]["title"]="Later edit".into();
+    app.store.commit(&mut app.reference,d).unwrap();
+    let _=app.update(Msg::Page(13));
+    app.recover_row(Bin::Select(key.clone(),true)).unwrap();
+    app.recover_row(Bin::Cancel).unwrap();
+    assert_eq!(app.reference.rows(recovery::BIN).len(),1);
+    app.recover_row(Bin::Select(key,false)).unwrap();
+    app.recover_row(Bin::Confirm).unwrap();
+    assert_eq!(app.reference.data["adventures"][0]["title"],"Forest");
+    assert_eq!(app.reference.data["adventures"][1]["title"],"Later edit");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn recovery_refuses_conflicts_expiry_and_failed_saves(){
+    use recovery::Action::*;
+    use serde_json::json;
+    let (mut app,dir)=isolated("bin-conflict");
+    app.setup=None;app.page=13;
+    let mut d=setup::fresh();
+    d["items"]=json!([{"id":"a","title":"Keep this"}]);
+    recovery::keep(&mut d,"items",0,json!({"id":"a","title":"Older"})).unwrap();
+    let key=d[recovery::BIN][0]["deleted"].as_str().unwrap().to_string();
+    app.store.start(&mut app.reference,d.clone()).unwrap();
+    app.recover_row(Select(key.clone(),false)).unwrap();
+    assert!(app.recover_row(Confirm).is_err());
+    app.recover_row(Select(key,true)).unwrap();
+    let lock=app.store.lock().unwrap();
+    assert!(app.recover_row(Confirm).is_err());
+    drop(lock);
+    assert_eq!(app.reference.data,d);
+    d[recovery::BIN][0]["deleted"]=json!("2000-01-01T00:00:00Z");
+    recovery::prune(&mut d);
+    assert_eq!(d[recovery::BIN],json!([]));
     std::fs::remove_dir_all(dir).unwrap();
 }

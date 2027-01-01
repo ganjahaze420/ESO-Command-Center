@@ -29,6 +29,30 @@ fn star(e:&Value)->El<'static>{
 fn cover(e:&Value)->usize{e["cover"].as_u64().unwrap_or(0) as usize}
 
 impl App{
+    pub(super) fn latest_adventure(&self)->El<'static>{
+        let mut body=column![widget_heading("Latest adventure")].spacing(9);
+        if let Some(e)=journal_book::latest(&self.reference.data){
+            body=body.push(image(self.adventure_art(e,cover(e),false)).width(Fill).height(86).content_fit(iced::ContentFit::Cover))
+                .push(text(clip(s(e,"title"),60)).font(crate::typography::HEADING).size(px(20)))
+                .push(text(clip(&meta(e),64)).size(px(14)).color(GOLD))
+                .push(act("Read entry",A::Latest));
+        }else{body=body.push(act("Write first entry",A::Latest))}
+        card(body)
+    }
+    pub(super) fn photo_viewer(&self)->Option<El<'static>>{
+        let st=&self.adventures;
+        let e=st.draft.as_ref().or_else(||self.reference.rows("adventures").iter()
+            .find(|e|Some(s(e,"id"))==st.detail.as_deref()))?;
+        let n=journal_book::photos(&self.reference.data,e).len();
+        let i=st.photo.min(n.saturating_sub(1));
+        let mut controls=row![btn("Close  ·  Esc",A::Viewer(false),true),horizontal_space()].spacing(12).align_y(Alignment::Center);
+        if n>1{
+            controls=controls.push(act("Previous",A::ShowPhoto((i+n-1)%n)))
+                .push(text(format!("{} / {n}",i+1))).push(act("Next",A::ShowPhoto((i+1)%n)));
+        }
+        Some(column![controls,image(self.adventure_art(e,i,true)).width(Fill).height(Fill)
+            .content_fit(iced::ContentFit::Contain)].padding(14).spacing(12).width(Fill).height(Fill).into())
+    }
     fn adventure_art(&self,e:&Value,photo:usize,large:bool)->image::Handle{
         use std::hash::{Hash,Hasher,DefaultHasher};
         use base64::{engine::general_purpose::STANDARD,Engine};
@@ -72,6 +96,7 @@ impl App{
             tools=tools.push(act("Previous",A::ShowPhoto((i+n-1)%n))).push(text(format!("{} / {n}",i+1)))
                 .push(act("Next",A::ShowPhoto((i+1)%n)));
         }
+        tools=tools.push(act("Full screen",A::Viewer(true)));
         if edit{
             tools=tools.push(act("+ Screenshot",A::Photo));
             if n>0{
@@ -89,6 +114,12 @@ impl App{
         let selected=zones.iter().find(|z|z.eq_ignore_ascii_case(s(e,"location"))).cloned();
         let scene=crate::keys::picker(zones,selected,|z:String|send(A::Field("location",z)))
             .placeholder("Choose scenery").width(Fill).padding(9);
+        let mut collection=row![field(e,"category","Collection (optional)")].spacing(12).align_y(Alignment::End);
+        let names=journal_book::collections(&self.reference.data).into_keys().collect::<Vec<_>>();
+        if !names.is_empty(){
+            collection=collection.push(crate::keys::picker(names,None,|name:String|send(A::Field("category",name)))
+                .placeholder("Use existing collection").padding(9).width(Fill));
+        }
         let mut body=column![
             row![widget_heading(if e["id"].is_null(){"New adventure"}else{"Edit adventure"}),horizontal_space(),
                 act("Cancel",A::Cancel),btn("Save entry",A::Save,true)].spacing(12).align_y(Alignment::Center),
@@ -96,7 +127,7 @@ impl App{
             row![field(e,"title","Title"),container(field(e,"date","Date · YYYY-MM-DD")).width(200)].spacing(12),
             row![field(e,"location","Zone or location"),column![label("Zone artwork"),scene].spacing(5).width(Fill)].spacing(12),
             row![field(e,"characterName","Character"),field(e,"companionName","Companion")].spacing(12),
-            field(e,"category","Collection (optional)"),
+            collection,
             label("Your story"),text_editor(&st.story).height(245).padding(12).wrapping(iced::advanced::text::Wrapping::WordOrGlyph)
                 .on_action(|edit|send(A::Write(edit)))
         ].spacing(12);
@@ -125,7 +156,7 @@ impl App{
     fn adventure_detail(&self,e:&Value)->El<'static>{
         if self.adventures.deleting{
             return card(column![widget_heading("Delete this adventure?"),text(s(e,"title").to_string()),
-                text("This removes the entry and its own photos. Your session, reports and Notes stay intact."),
+                text("Restore this entry and its photos from Settings → Recently Deleted for 30 days. Your session, reports and Notes stay intact."),
                 row![act("Keep entry",A::Ask(false)),crate::keys::button(text("Delete entry")).padding(9)
                     .style(button::danger).on_press(send(A::Delete))].spacing(14)].spacing(14))
         }
@@ -220,14 +251,22 @@ impl App{
             items.retain(|e|s(e,"date").starts_with(&filter));
         }
         if st.tab==3{
-            let mut groups=std::collections::BTreeMap::new();
-            for e in &items{
-                let k=s(e,"category");
-                if !k.is_empty(){*groups.entry(k).or_insert(0usize)+=1}
-            }
+            let groups=journal_book::collections(&self.reference.data);
             let mut bar=row![btn("All",A::Collection(String::new()),st.collection.is_empty())].spacing(9);
-            for (k,n) in groups{bar=bar.push(btn(format!("{k}   ·   {n}"),A::Collection(k.into()),st.collection==k))}
+            for (k,n) in groups{bar=bar.push(btn(format!("{k}   ·   {n}"),A::Collection(k.clone()),st.collection==k))}
             body=body.push(text("Give an entry a collection name to group related adventures.").size(px(15))).push(bar.wrap());
+            if !st.collection.is_empty(){
+                if st.managing{
+                    let panel=if st.ungroup{
+                        column![text(format!("Delete “{}” from all entries? Stories and photos will stay in the journal.",st.collection)),
+                            row![act("Cancel",A::AskUngroup(false)),crate::keys::button(text("Delete collection")).style(button::danger).on_press(send(A::Ungroup))].spacing(14)]
+                    }else{
+                        column![text_input("Collection name",&st.rename).on_input(|n|send(A::Rename(n))).padding(10).on_submit(send(A::ApplyName)),
+                            row![act("Cancel",A::Manage(false)),btn("Rename",A::ApplyName,true),horizontal_space(),act("Delete collection",A::AskUngroup(true))].spacing(12)]
+                    };
+                    body=body.push(card(panel.spacing(12)))
+                }else{body=body.push(act("Manage collection",A::Manage(true)))}
+            }
             items.retain(|e|st.collection.is_empty() || e["category"]==st.collection);
         }
         if items.is_empty(){
@@ -258,7 +297,7 @@ impl App{
                 if i==0 && st.tab==0{
                     let mut hero=column![self.journal_cover(e,cover(e),false)].spacing(12);
                     if !s(e,"notes").is_empty(){hero=hero.push(text(clip(s(e,"notes"),240)))}
-                    hero=hero.push(row![btn("Read entry",open,true),self.adventure_links(e),horizontal_space(),star(e)].spacing(10).align_y(Alignment::Center).wrap());
+                    hero=hero.push(row![btn("Read entry",open,true),self.adventure_links(e),star(e)].spacing(10).align_y(Alignment::Center).wrap());
                     body=body.push(card(hero))
                 }else{
                     let pic=image(self.adventure_art(e,cover(e),false)).width(if self.window_width<1160.{148}else{246}).height(110).content_fit(iced::ContentFit::Cover);

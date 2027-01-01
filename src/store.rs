@@ -49,6 +49,7 @@ pub(crate) fn checked(bytes: &[u8]) -> Result<Value> {
         "research",
         "notes",
         "achievements",
+        "adventures",
         "transactions",
     ] {
         if k != "characters" && v.get(k).is_none() {
@@ -209,6 +210,8 @@ impl Store {
         Ok(())
     }
     pub fn commit(&mut self, r: &mut Reference, next: Value) -> Result<()> {
+        let mut next=next;
+        crate::recovery::prune(&mut next);
         self.write_workspace(r, next, true)
     }
     pub fn write_workspace(&mut self, r: &mut Reference, next: Value, backup: bool) -> Result<()> {

@@ -10,17 +10,30 @@ pub enum Action {
     Ask(bool), Delete, Star(String), Field(&'static str,String), Write(text_editor::Action),
     Photo, RemovePhoto, ShowPhoto(usize), Cover,
     Tab(usize), Query(String), Collection(String), Favorites, Month(i32), Day(String), Page(usize),
-    Recap(String),
+    Recap(String), Viewer(bool), Latest,
+    Manage(bool), Rename(String), ApplyName, AskUngroup(bool), Ungroup,
 }
 
 #[derive(Default)]
 pub struct State {
+    pub viewer:bool, pub managing:bool, pub rename:String, pub ungroup:bool,
     pub draft:Option<Value>,pub story:text_editor::Content,pub detail:Option<String>,
     pub tab:usize,pub q:String,pub collection:String,pub favorites:bool,pub month:Option<NaiveDate>,
     pub day:String,pub offset:usize,pub photo:usize,pub deleting:bool,
     pub cache:std::cell::RefCell<std::collections::VecDeque<(u64,iced::widget::image::Handle)>>,
 }
 
+pub fn collections(d:&Value)->std::collections::BTreeMap<String,usize>{
+    let mut names=std::collections::BTreeMap::new();
+    for e in rows(d,"adventures"){
+        let name=val(e,"category");
+        if !name.is_empty(){*names.entry(name.to_owned()).or_default()+=1;}
+    }
+    names
+}
+pub fn latest(d:&Value)->Option<&Value>{
+    rows(d,"adventures").iter().min_by_key(|e|std::cmp::Reverse(val(e,"date")))
+}
 pub fn date(d:&Value,stamp:&str)->NaiveDate{
     let now=chrono::DateTime::parse_from_rfc3339(stamp).map(|t|t.with_timezone(&Utc)).unwrap_or_else(|_|Utc::now());
     crate::cycles::schedule(&d["settings"]).map(|(z,_)|now.with_timezone(&z).date_naive()).unwrap_or_else(|_|now.date_naive())
@@ -81,6 +94,12 @@ impl App{
     fn change_adventure(&mut self,a:Action)->Result<Task<Msg>>{
         use Action::*;
         let d=&self.reference.data;
+        if matches!(a,Latest) && self.page==0 && !self.section_hidden(18){
+            let id=latest(d).map(|e|val(e,"id").to_string());
+            let nav=self.navigate(Msg::Page(18));
+            self.adventures=State::default();
+            return Ok(nav.chain(self.adventure_update(id.map(Open).unwrap_or(New))))
+        }
         if let FromSession(key)=a{
             if self.page!=0 || key.is_empty() || self.section_hidden(18){return Ok(Task::none())}
             let p=history(d).iter().find(|p|p["finished"]==key).ok_or("Session unavailable.")?;
@@ -96,6 +115,13 @@ impl App{
         let st=&mut self.adventures;
         let entries=rows(d,"adventures");
         let current=||entries.iter().find(|e|e["id"].as_str()==st.detail.as_deref() && st.detail.is_some());
+        if let Viewer(on)=a{
+            st.viewer=on && (st.draft.is_some() || current().is_some());
+            return Ok(Task::none())
+        }
+        if !matches!(a,Manage(_)|Rename(_)|ApplyName|AskUngroup(_)|Ungroup){
+            st.managing=false;st.ungroup=false;
+        }
         if let Some(e)=&mut st.draft{
             match a{
                 Field(k,x)=>e[k]=json!(x),
@@ -151,6 +177,30 @@ impl App{
             return Ok(Task::none())
         }
         match a{
+            Manage(on)=>{
+                st.rename=st.collection.clone();st.managing=on;st.ungroup=false;
+            }
+            Rename(name)=>{st.rename=name;return Ok(Task::none())}
+            AskUngroup(on)=>st.ungroup=on,
+            ApplyName|Ungroup if st.managing && !st.collection.is_empty()=>{
+                let name=if matches!(a,Ungroup){
+                    if !st.ungroup{return Ok(Task::none())}
+                    String::new()
+                }else{
+                    let name=st.rename.trim();
+                    if name.is_empty(){return Err("Enter a collection name.".into())}
+                    if collections(d).keys().any(|n|n!=&st.collection && n.eq_ignore_ascii_case(name)){
+                        return Err("That collection already exists. Choose a different name.".into())
+                    }
+                    name.to_string()
+                };
+                let mut next=d.clone();
+                for e in next["adventures"].as_array_mut().ok_or("Journal unavailable.")?{
+                    if e["category"]==st.collection{e["category"]=json!(name)}
+                }
+                self.store.commit(&mut self.reference,next)?;
+                st.collection=name;st.offset=0;st.managing=false;st.ungroup=false;
+            }
             New=>{
                 let date=if st.day.is_empty(){date(d,"").to_string()}else{st.day.clone()};
                 let who=rows(d,"characters").iter().find(|c|c["id"]==self.tasks.who).map(|c|val(c,"name")).unwrap_or("");
@@ -167,7 +217,14 @@ impl App{
                 let id=st.detail.as_ref().ok_or("Choose an entry first.")?;
                 let mut next=d.clone();
                 let i=entries.iter().position(|e|e["id"]==id.as_str()).ok_or("Entry unavailable.")?;
-                next["adventures"].as_array_mut().ok_or("Invalid journal.")?.remove(i);
+                let mut entry=next["adventures"].as_array_mut().ok_or("Invalid journal.")?.remove(i);
+                if entry["sessionPhoto"]==true{
+                    if let Some(photo)=photos(d,&entry).first(){
+                        entry["photos"].as_array_mut().ok_or("Invalid photos.")?.insert(0,json!(photo));
+                    }
+                    entry["sessionPhoto"]=json!(false);
+                }
+                crate::recovery::keep(&mut next,"adventures",i,entry)?;
                 self.store.commit(&mut self.reference,next)?;
                 st.detail=None;st.deleting=false;st.offset=0;st.cache.get_mut().clear();
             }

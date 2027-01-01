@@ -388,6 +388,9 @@ impl Form {
         let mut next = d.clone();
         let now = Utc::now().to_rfc3339();
         if self.mode == "reset" {
+            if let Some(bin)=next.get_mut(crate::recovery::BIN).and_then(Value::as_array_mut){
+                bin.retain(|v|v["kind"]!="transactions");
+            }
             next["transactions"] = json!([]);
             next["trades"] = json!([]);
             next["startingBalances"] = json!({"carried":null,"bank":0,"updatedAt":""});
@@ -456,7 +459,8 @@ impl Form {
                 return Err("This transaction changed. Reopen it before saving.".into());
             }
             if self.mode == "delete" {
-                items.remove(i);
+                let removed=items.remove(i);
+                crate::recovery::keep(&mut next,"transactions",i,removed)?;
                 return Ok(next);
             }
         }
@@ -712,7 +716,7 @@ impl State {
                     self.filter = Value::Null;
                     self.limit = 50;
                 }
-                app.store.notice=match f.mode.as_str(){"reset"=>"Economy reset. Set new starting balances.","reconcile"=>"Carried gold reconciled and repairs recorded.","opening"=>"Starting balances saved. Transactions preserved.","delete"=>"Transaction deleted. Settings can restore the previous copy until the next save.",_=>"Transaction saved."}.into();
+                app.store.notice=match f.mode.as_str(){"reset"=>"Economy reset. Set new starting balances.","reconcile"=>"Carried gold reconciled and repairs recorded.","opening"=>"Starting balances saved. Transactions preserved.","delete"=>crate::recovery::HELP,_=>"Transaction saved."}.into();
                 self.form = None;
                 self.leave = None
             }

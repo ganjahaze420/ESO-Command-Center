@@ -35,6 +35,7 @@ mod render;
 mod setup;
 mod session;
 mod adventures;
+mod recovery;
 mod sounds;
 mod store;
 mod tasks;
@@ -227,6 +228,7 @@ struct App {
     economy: economy::State,
     play: session::State,
     adventures: adventures::State,
+    recover:Option<(String,bool)>,
     journal: journal::State,
     editor: Option<notes::Editor>,
     tasks: tasks::State,
@@ -291,6 +293,8 @@ enum Msg {
     ActiveBuild(String),
     Session(session::Action),
     Adventure(adventures::Action),
+    Recover(recovery::Action),
+    OpenRecovery,
     Journal(journal::Action),
     Notes(notes::Msg),
     Close(window::Id),
@@ -403,6 +407,7 @@ impl App {
             editor: None,
             play: Default::default(),
             adventures: Default::default(),
+            recover:None,
             journal: Default::default(),
             economy: Default::default(),
             crafting: Default::default(),
@@ -573,6 +578,10 @@ impl App {
                 _=>{}
             }
         }
+        if self.page==18 && self.adventures.viewer && matches!(m,Msg::ExitDecision(false)){
+            self.adventures.viewer=false;
+            return Task::none()
+        }
         if self.page==18 && self.adventures.draft.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)){
             self.store.notice="Save or cancel your journal entry before leaving.".into();
             return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
@@ -726,6 +735,16 @@ impl App {
                 return self.economy_update(economy::Action::Leave(None, Some(id)))
             }
             Msg::Session(a) => return self.session_update(a),
+            Msg::OpenRecovery if self.page==13=>{
+                self.finder.group=Some(9);
+                self.expire_records();
+                return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)
+            }
+            Msg::Recover(a)=>{
+                self.store.notice.clear();
+                if let Err(e)=self.recover_row(a){self.store.notice=e}
+                return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)
+            }
             Msg::Adventure(a) => return self.adventure_update(a),
             Msg::Journal(a) => return self.journal_update(a),
             Msg::Page(_) | Msg::Close(_) if matches!(self.page,8|15) && self.journal.editing() => {
@@ -925,6 +944,7 @@ impl App {
             self.checkpoint_session();
             self.check_due();
             if self.setup.is_none() && !self.confirm_restore && self.removal.is_none() {
+                self.expire_records();
                 self.monitor(false)
             }
             return Task::none();
@@ -1043,6 +1063,9 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
+                self.recover=None;
+                self.adventures.viewer=false;
+                self.adventures.managing=false;
                 self.player_art.draft=None;
                 self.scenery.drag=None;
                 self.scenery.editor=None;self.play.dragging=None;self.play.focus=false;
@@ -1197,7 +1220,8 @@ impl App {
                 if let Some(i) = self.remove.filter(|i| *i < next.tasks.len()) {
                     self.task_note = None;
                     self.reminder = None;
-                    next.tasks.remove(i);
+                    let entry=next.tasks.remove(i);
+                    next.deleted.insert(0,(recovery::now(),i,entry));
                 } else {
                     return Task::none();
                 }

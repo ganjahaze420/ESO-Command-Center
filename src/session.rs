@@ -372,9 +372,10 @@ impl App {
                 }
                 history.remove(i);
                 crate::adventures::detach(&mut data,&saved);
+                crate::recovery::keep(&mut data,"history",i,saved)?;
                 self.store.commit(&mut self.reference,data)?;
                 st.recap = None;
-                self.store.notice = "Session deleted. Journal reports kept.".into();
+                self.store.notice = crate::recovery::HELP.into();
                 return Ok(top());
             }
             Open(on)=>{st.focus=false;st.query.clear();st.open=on;st.recap=None;st.confirm=false;return Ok(top())}

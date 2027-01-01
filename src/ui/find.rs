@@ -13,6 +13,7 @@ const SETTINGS: &[(&str,&str)] = &[
  ("Backups and recovery","export import backup restore recovery encrypted history"),
  ("Task resets","daily weekly reset progress"),
  ("Remove local data","danger zone wipe delete erase reset uninstall scan unused attachments files"),
+ ("Recently Deleted","trash recycle bin restore undo recover deleted tasks sessions adventures achievements transactions goals"),
 ];
 const PAGE:usize=7;
 

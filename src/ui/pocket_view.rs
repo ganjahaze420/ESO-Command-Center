@@ -267,7 +267,7 @@ impl App {
                 if !self.error.is_empty(){view=view.push(text(self.error.clone()).style(appearance::paint(GOLD)))}
                 if self.remove==Some(*i){
                     view=view.push(widget_heading("Delete task?")).push(text(task.title.clone()))
-                        .push(hint("This removes the task, its subtasks, notes and reminder."))
+                        .push(hint("Restore this task from Settings → Recently Deleted for 30 days."))
                         .push(row![card_action("Cancel",Msg::Remove(None)),crate::keys::button(text("Delete task")).style(button::danger).on_press(Msg::Delete)].spacing(16));
                 }else{
                     view=view.push(self.personal_editor(*i,task));

@@ -394,7 +394,7 @@ impl App {
                 return card(column![
                     title("Delete gold goal?"),
                     self.gold_progress(t,balances(&self.reference.data),None),
-                    crate::typography::label("This permanently removes the goal and its notes. Gold balances and transactions stay unchanged."),
+                    crate::typography::label("Restore this goal and its notes from Settings → Recently Deleted for 30 days. Gold balances and transactions stay unchanged."),
                     row![card_action("Cancel",Msg::Tracker(tasks::Action::Cancel)),
                         crate::keys::button(crate::typography::button_text("Delete goal"))
                             .style(button::danger).padding([8,14]).on_press(Msg::Tracker(tasks::Action::Delete(id.clone())))
@@ -462,11 +462,11 @@ impl App {
                 .push(if pocket{pocket_balances(b)}else{totals(scheme, b, narrow, compact)});
             if f.review {
                 if f.mode == "reset" {
-                    body=body.push(card(crate::typography::label(format!("This clears all {} transactions (including hidden entries), starting balances and trade history. Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
+                    body=body.push(card(crate::typography::label(format!("This clears all {} transactions (including hidden entries), all transactions in Recently Deleted, starting balances and trade history. Long-term goals stay saved and their progress recalculates. Cancel to keep everything.",rows(d,"transactions").len())).style(crate::appearance::paint(RED))));
                 } else if f.mode == "reconcile" {
                     body = body.push(card(crate::typography::label(f.breakdown(d).unwrap_or_default())));
                 } else if f.mode == "delete" {
-                    body=body.push(tx_line(&f.original,local(s(&f.original,"date"),tz),None)).push(crate::typography::label("This removes the transaction and recalculates your balances and goals.").style(crate::appearance::paint(RED)))
+                    body=body.push(tx_line(&f.original,local(s(&f.original,"date"),tz),None)).push(crate::typography::label("Balances and goals will recalculate. Restore from Settings → Recently Deleted for 30 days.").style(crate::appearance::paint(RED)))
                 } else if f.mode == "opening" {
                     body=body.push(card(crate::typography::label(format!("Starting amounts    ·    Carried {}g    ·    Bank {}g\nAll transactions will be applied to these starting amounts.",s(x,"carried"),s(x,"bank")))))
                 } else {
