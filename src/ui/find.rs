@@ -13,6 +13,7 @@ const SETTINGS: &[(&str,&str)] = &[
  ("Backups and recovery","export import backup restore recovery encrypted history"),
  ("Task resets","daily weekly reset progress"),
  ("Remove local data","danger zone wipe delete erase reset uninstall scan unused attachments files"),
+ ("Recently Deleted","trash recycle bin restore undo recover deleted tasks sessions adventures achievements transactions goals"),
 ];
 const PAGE:usize=7;
 
@@ -20,11 +21,11 @@ const PAGE:usize=7;
 pub(crate) struct Key(usize,String,bool);
 impl Key {
  fn collection(&self)->&'static str {
-    match self.0 {2..=4=>"items",8 if self.2=>"companionTests",p=>PAGES[p].1}
+    match self.0 {11 if self.2=>"items",2..=4=>"items",8 if self.2=>"companionTests",p=>PAGES[p].1}
  }
  fn resolve<'a>(&self,app:&'a App)->Option<(usize,&'a Value)> {
     if self.1.is_empty(){return None}
-    app.reference.rows(self.collection()).iter().enumerate().find(|(_,v)|v["id"]==self.1 && (!(2..=4).contains(&self.0)||v["type"]==PAGES[self.0].1))
+    app.reference.rows(self.collection()).iter().enumerate().find(|(_,v)|v["id"]==self.1 && (self.0!=11 || !self.2 || tasks::economy(v)) && (!(2..=4).contains(&self.0)||v["type"]==PAGES[self.0].1))
  }
 }
 #[derive(Debug,Clone)]
@@ -64,7 +65,13 @@ fn hit(k:Key,v:&Value)->Hit{
 }
 fn focus()->Task<Msg>{text_input::focus(text_input::Id::new("workspace-find"))}
 pub(super) fn control()->El<'static>{
- iced::widget::tooltip(crate::keys::button(bt("Search   Ctrl+Shift+F")).style(button::secondary).on_press(Msg::Find(Action::Open)),
+ iced::widget::tooltip(crate::keys::button(row![txt("Search…").width(Fill),txt("Ctrl+Shift+F").size(12).style(appearance::paint(MUTED))].align_y(Alignment::Center))
+    .width(Fill).padding([10,12]).style(|theme,status| {
+        let p=appearance::palette(theme);
+        button::Style { background:Some(p.bg.into()),text_color:p.ink,
+            border:Border{color:if status==button::Status::Hovered {p.gold} else {p.map(EDGE)},width:1.,radius:9.into()},
+            ..Default::default() }
+    }).on_press(Msg::Find(Action::Open)),
  txt("Search records and settings. F6 opens navigation."),iced::widget::tooltip::Position::Bottom).style(container::rounded_box).into()
 }
 pub(super) fn context<'a>(body:impl Into<El<'a>>,page:usize,id:&str,other:bool)->El<'a>{
@@ -94,7 +101,7 @@ impl App {
                 }
             }
         }
-        if self.finder.scope || q.is_empty() || p==0 || p>=13 && p!=15 {continue}
+        if self.finder.scope || q.is_empty() || p==0 || p>=13 && p!=15 && p!=18 {continue}
         if p==1{
             for item in &self.planner.tasks{if item.title.to_lowercase().contains(&q)
                 || item.notes.to_lowercase().contains(&q)
@@ -109,7 +116,10 @@ impl App {
             let key=Key(p,String::new(),other);
             for v in self.reference.rows(key.collection()){
                 if (2..=4).contains(&p) && v["type"]!=kind {continue}
-                if matches_record(v,&q){hits.push(hit(Key(p,s(v,"id").into(),other),v))}
+                if (p==18 && crate::adventures::matches(v,&q)) || (p!=18 && matches_record(v,&q)){
+                    let gold=p==4 && tasks::economy(v);
+                    hits.push(hit(Key(if gold{11}else{p},s(v,"id").into(),gold||other),v))
+                }
             }
         }
     }
@@ -123,9 +133,10 @@ impl App {
         Msg::Player(player::Action::View(id)|player::Action::Edit(id))=>Key(7,id.clone(),false),
         Msg::Companion(companions::Action::Open(i))=>at(6,false,*i),
         Msg::Journal(journal::Action::Open(c,i))=>at(if *c {15}else{8},*c,*i),
+        Msg::Adventure(crate::adventures::Action::Open(id))=>Key(18,id.clone(),false),
         Msg::Notes(notes::Msg::Select(i))=>at(12,false,*i),
         Msg::Edit(Some(id))=>Key(5,id.clone(),false),
-        Msg::Tracker(tasks::Action::Edit(Some(id)))=>Key(self.page,id.clone(),false),
+        Msg::Tracker(tasks::Action::Edit(Some(id)))=>Key(self.page,id.clone(),self.page==11),
         Msg::Achievement(achievements::Action::Edit(Some(i)))=>at(10,false,*i),
         Msg::Economy(economy::Action::Edit(i))=>at(11,false,*i),
         Msg::Craft(crafting::Action::Edit(Some(i)))=>at(9,false,*i),
@@ -141,6 +152,7 @@ impl App {
     let Some((i,v))=k.resolve(self) else{return vec![]};
     let id=k.1.clone();
     match k.0 {
+        11 if k.2=>vec![("Edit gold goal",Msg::Tracker(tasks::Action::Edit(Some(id))))],
         2..=4=>vec![("Edit task",Msg::Tracker(tasks::Action::Edit(Some(id.clone())))),(if v["pinned"]==true{"Unpin"}else{"Pin"},Msg::Tracker(tasks::Action::Pin(id)))],
         5=>vec![("Edit character",Msg::Edit(Some(id)))],
         6=>{
@@ -155,6 +167,7 @@ impl App {
         9=>vec![("Edit research",Msg::Craft(crafting::Action::Edit(Some(i))))],
         10=>vec![("Edit achievement",Msg::Achievement(achievements::Action::Edit(Some(i))))],
         11=>vec![("Edit entry",Msg::Economy(economy::Action::Edit(i)))],
+        18=>vec![("Open adventure",Msg::Adventure(crate::adventures::Action::Open(id)))],
         12=>{
             let index=match &self.editor{
                 Some(e)=>match e.find_note(&id){Some(j)=>j,None=>return vec![]},
@@ -217,7 +230,7 @@ impl App {
                 Run(i)=>{let Some(k)=self.finder.context.clone()else{return Task::none()};(k,None,i)}
                 _=>unreachable!()
             };
-            if (self.page==5 && self.form.is_some()) || (self.page==6 && matches!(self.companions.screen,companions::Screen::Identity|companions::Screen::Build)) ||
+            if (self.page==18 && self.adventures.draft.is_some()) || (self.page==5 && self.form.is_some()) || (self.page==6 && matches!(self.companions.screen,companions::Screen::Identity|companions::Screen::Build)) ||
                 (self.page==k.0 && (self.prefs.is_some()||self.tasks.draft.is_some()||self.player.page==player::Page::Editor||self.achievements.editing()||self.crafting.editing()||self.economy.form.is_some()||self.journal.editing())){
                 self.finder.hint="Finish or cancel the current edit first. Press Escape to go back.".into();
                 return focus()

@@ -43,7 +43,33 @@ jobs:
           rustup component add clippy
           cargo clippy --locked --all-targets -- -D clippy::correctness
       - name: Test on the target architecture
-        run: cargo test --locked
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux && "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            export ESO_PREVIEW_PNG=1
+          fi
+          cargo test --locked
+      - name: Save native visual review screens
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-screen-review
+          path: |
+            target/screen-49-*.png
+            target/screen-38-996.png
+            target/screen-39-996.png
+            target/screen-40-996.png
+            target/screen-41-996.png
+            target/screen-50-*.png
+            target/screen-57-*.png
+            target/screen-58-996.png
+            target/screen-59-996.png
+            target/screen-51-*.png
+            target/screen-53-*.png
+            target/screen-54-*.png
+            target/screen-55-*.png
+            target/screen-6[012]-*.png
+          if-no-files-found: error
       - name: Release build
         if: runner.os != 'Windows'
         run: cargo build --release --locked

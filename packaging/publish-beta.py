@@ -16,7 +16,8 @@ tag = "v" + version
 sha = os.environ["GITHUB_SHA"]
 repo = "repos/" + os.environ["GITHUB_REPOSITORY"]
 run = os.environ["GITHUB_RUN_ID"]
-title = "ESO Command Center — Beta " + version.split(".")[-1] + " · Open beta"
+title = ("ESO Command Center — Release Candidate " + version.split(".")[-1]
+         if "-rc." in version else "ESO Command Center — Beta " + version.split(".")[-1] + " · Open beta")
 
 
 def gh(*args):
@@ -62,7 +63,7 @@ def validate_targets(artifacts):
 def main():
     require(subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip() == sha,
             "Wrong checkout")
-    require(re.fullmatch(r"v\d+\.\d+\.\d+-beta\.\d+", tag), "Expected a beta version")
+    require(re.fullmatch(r"v\d+\.\d+\.\d+-(?:beta|rc)\.\d+", tag), "Expected a beta or release candidate version")
     notes = Path("RELEASE-NOTES.md").read_text().split("\n# ESO Command Center ")[0]
     require(notes.startswith("# ESO Command Center " + version + " "), "Missing current release notes")
     artifacts = api("/actions/runs/" + run + "/artifacts")["artifacts"]

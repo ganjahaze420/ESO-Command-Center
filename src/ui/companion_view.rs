@@ -4,7 +4,7 @@ use iced::widget::column;
 use iced::widget::{horizontal_rule, Row};
 use Msg::Companion as C;
 const GAP: f32 = 14.;
-fn history_highlights(test: &Value, role: &str) -> Vec<(&'static str, String)> {
+pub(super) fn history_highlights(test: &Value, role: &str) -> Vec<(&'static str, String)> {
     let metrics = &test["measurements"];
     let role = role.to_lowercase();
     let mut fields = vec![
@@ -142,7 +142,8 @@ fn badge(title: &str, t: &str) -> El<'static> {
     .into()
 }
 pub(super) fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'static> {
-    let inside: El = if let Some(p) = photo {
+    let builtin = if photo.is_none() {crate::companions::banner::portrait(c)} else {None};
+    let inside: El = if let Some(p) = photo.or(builtin.as_ref()) {
         image(p.clone())
             .width(size)
             .height(size)
@@ -162,10 +163,13 @@ pub(super) fn face(c: &Value, photo: Option<&image::Handle>, size: f32) -> El<'s
         .style(crate::appearance::paint(GOLD))
         .into()
     };
-    container(inside)
-        .center_x(size)
-        .center_y(size)
-        .style(|theme| surface(theme, BG, EDGE))
+    let round=photo.is_none();
+    container(inside).center(size).padding(2)
+        .style(move |theme| {
+            let mut style=surface(theme,BG,GOLD);
+            if round {style.border.radius=(size/2.).into();}
+            style
+        })
         .into()
 }
 fn dropdown<'a>(v: &str, options: &[&str], handler: impl Fn(String) -> Action + 'a) -> El<'a> {
@@ -672,7 +676,7 @@ impl App {
                 let files: usize = tests.iter().map(|t| rows(t, "attachments").len()).sum();
                 card(column![crate::typography::label(format!("Delete {}?",val(b.unwrap_or(c),"name"))).size(crate::typography::px(23)).style(crate::appearance::paint(GOLD)),
 crate::typography::label(format!("This removes {} build(s), {} linked test(s) and {files} attachment reference(s) from the native workspace.",if b.is_some(){1}else{rows(c,"builds").len()},tests.len())),
-crate::typography::label("The original files stay untouched. This replaces your previous recovery copy.").style(crate::appearance::paint(MUTED)),
+crate::typography::label("Restore these records together from Settings → Recently Deleted for 30 days.").style(crate::appearance::paint(MUTED)),
 row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete companion"},Confirm)].spacing(16)].spacing(16))
             }
         }
@@ -966,6 +970,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 controls = controls.push(link("Compare", Compare(Some(j))))
             }
             controls = controls
+                .push(super::version_view::history_button(val(c,"id"),val(b,"id")))
                 .push(horizontal_space())
                 .push(link("Delete", Ask(Some(j))));
             let count = tests.iter().filter(|t| linked(t, c, Some(b))).count();
@@ -1015,7 +1020,7 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                     block = block.push(order)
                 }
             }
-            body = body.push(card(block.push(controls)))
+            body = body.push(card(block.push(controls.wrap())))
         }
         let mut history = tests
             .iter()
@@ -1027,6 +1032,18 @@ row![btn("Cancel",Cancel),danger(if b.is_some(){"Delete build"}else{"Delete comp
                 .size(crate::typography::px(22))
                 .style(crate::appearance::paint(GOLD)),
         );
+        if let Ok(book)=crate::session::read(&self.reference.data){
+            let id=val(c,"id");
+            let mut links=Column::new().spacing(8);
+            let mut count=0;
+            for (i,p) in book.history.iter().enumerate().filter(|(_,p)|p.companion==id && !id.is_empty()){
+                let names=crate::session::party(&self.reference.data,p);
+                links=links.push(row![crate::typography::label(format!("{}   ·   {}   {}",p.finished.get(..10).unwrap_or(""),p.name,names[2])).width(Fill),
+                    card_action("View recap",Msg::Session(crate::session::Action::HistoryFor(id.to_owned(),i)))].align_y(Alignment::Center));
+                count+=1;
+            }
+            if count>0{body=body.push(card(column![widget_heading("Sessions together"),links].spacing(10)))}
+        }
         for t in history {
             let name = val(&t["companionBuildSnapshot"], "name");
             let build = if name.is_empty() {

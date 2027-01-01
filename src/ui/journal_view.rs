@@ -1,3 +1,4 @@
+mod analytics;
 use super::*;
 use crate::journal::{Action::*, *};
 use crate::notes::files::Preview;
@@ -23,8 +24,8 @@ fn cap(s: impl Into<String>) -> iced::widget::Text<'static> {
 }
 fn sub(s: impl Into<String>) -> iced::widget::Text<'static> {
     crate::typography::label(s.into())
-        .size(crate::typography::px(20))
-        .style(crate::appearance::paint(SAGE))
+        .size(crate::typography::px(24)).font(crate::typography::HEADING)
+        .style(crate::appearance::paint(INK))
 }
 fn entry(label: &str, x: &str, cb: impl Fn(String) -> Action + 'static) -> El<'static> {
     column![
@@ -45,12 +46,12 @@ fn test_progress(steps: [&'static str; 4], current: u8, wide: bool) -> El<'stati
         let tint = if completed { SAGE } else if active { GOLD } else { MUTED };
         let mark = if completed { "✓".to_owned() } else { number.to_string() };
         let circle = container(text(mark).font(crate::typography::BUTTON)
-            .style(appearance::paint(tint)))
-            .center(px(32))
+            .style(appearance::paint(if active {BG} else {tint})))
+            .center(px(if wide {42} else {32}))
             .style(move |theme| {
                 let p = appearance::palette(theme);
                 container::Style {
-                    background: Some((if active { p.panel } else { p.bg }).into()),
+                    background: Some((if active { p.gold } else { p.bg }).into()),
                     border: Border {
                         color: p.foreground(tint),
                         width: if active { 2. } else { 1. },
@@ -74,7 +75,7 @@ fn test_progress(steps: [&'static str; 4], current: u8, wide: bool) -> El<'stati
             .align_y(Alignment::Center);
         let mut item = column![track].spacing(6).width(Fill);
         if wide {
-            item = item.push(container(text(name).size(px(15))
+            item = item.push(container(text(name).size(px(18))
                 .style(appearance::paint(tint))).center_x(Fill));
         }
         bar = bar.push(item);
@@ -89,16 +90,16 @@ fn test_progress(steps: [&'static str; 4], current: u8, wide: bool) -> El<'stati
 
 fn companion_group(name:&'static str)->&'static str {
     match name {
-        "Damage / DPS"=>"Damage dealt by the companion",
+        "Damage / DPS"=>"Damage",
         "Healing"=>"Companion healing",
-        "Tank / Survivability"=>"Survival, taunt losses and emergency heals",
-        "Support / Utility"=>"Group buffs and enemy debuffs",
+        "Tank / Survivability"=>"Survival and aggro",
+        "Support / Utility"=>"Companion buffs and enemy debuffs",
         "Behavior / AI"=>"Positioning, targeting and skill use",
-        "Companion tactics"=>"Taunts, healing decisions, hazards and commands",
+        "Companion tactics"=>"Companion tactics",
         _=>name
     }
 }
-fn metric_choice(d:&Value,k:&'static str,u:&'static str,l:&str)->Option<El<'static>> {
+fn metric_choice(d:&Value,k:&'static str,u:&'static str,l:&str,inline:bool)->Option<El<'static>> {
     let choices:&[&str]=match k {
         "fluidity"|"reliability"=>&["1","2","3","4","5","6","7","8","9","10"],
         "barSwaps"=>&["Smooth","Occasional delay","Frequent delay","Single bar"],
@@ -117,9 +118,15 @@ fn metric_choice(d:&Value,k:&'static str,u:&'static str,l:&str)->Option<El<'stat
     list.extend(choices.iter().map(|s|s.to_string()));
     if !current.is_empty() && !list.contains(&current){list.push(current.clone());}
     let selected=if current.is_empty(){"—".to_owned()}else{current};
-    Some(column![cap(l),crate::keys::picker(list,Some(selected),move|x|
-        j(Measure(k,u,if x=="—"{String::new()}else{x}))).width(Fill).padding(10)]
-        .spacing(5).width(Fill).into())
+    let picker=crate::keys::picker(list,Some(selected),move|x|
+        j(Measure(k,u,if x=="—"{String::new()}else{x}))).width(Fill).padding(8);
+    Some(if inline {
+        row![crate::typography::label(l.to_owned()).width(iced::Length::FillPortion(2)),
+             container(picker).width(iced::Length::FillPortion(3))]
+            .spacing(14).align_y(Alignment::Center).into()
+    } else {
+        column![cap(l),picker].spacing(5).width(Fill).into()
+    })
 }
 fn form(d: &Value, g: &'static str, k: &'static str, l: &str) -> El<'static> {
     use crate::companions::{ONE_HAND, QUALITIES, TRAITS, WEAPONS};
@@ -372,6 +379,31 @@ fn snapshot(v: &Value, depth: u8) -> El<'static> {
     body.into()
 }
 impl App {
+    pub(super) fn encounter_timer(&self) -> El<'static> {
+        use crate::session::Control;
+        let st=&self.journal;
+        let time=crate::session::time(st.timer.seconds());
+        let mut bar=row![cap("Encounter timer"),sub(time).style(appearance::paint(SAGE))]
+            .align_y(Alignment::Center).spacing(12);
+        if st.timer.running() {
+            bar=bar.push(btn("Pause",Timer(Control::Pause))).push(btn("Stop",Timer(Control::Stop)));
+        } else if !st.timer.stopped {
+            let paused=st.timer.paused();
+            bar=bar.push(btn(if paused {"Resume"} else {"Start timer"},Timer(Control::Start)));
+            if paused { bar=bar.push(btn("Stop",Timer(Control::Stop))); }
+        } else if st.pending_time.is_some() {
+            let existing=value(&st.draft["measurements"]["damageDuration"]);
+            bar=bar.push(cap(format!("Existing time  {existing}")))
+                .push(btn("Use recorded time",Timer(Control::Use)))
+                .push(link("Keep existing",Timer(Control::Keep)));
+        } else {
+            bar=bar.push(cap(format!("Encounter time   {}",value(&st.draft["measurements"]["damageDuration"]))))
+                .push(link("New timing",Timer(Control::Reset)));
+        }
+        container(bar.wrap()).width(Fill).padding([8,14])
+            .style(|theme|surface(theme,PANEL,EDGE)).into()
+    }
+
     pub(super) fn journal_view(&self) -> El<'_> {
         let st = &self.journal;
         let d = &st.draft;
@@ -383,8 +415,8 @@ impl App {
         }
         if let Some(a) = &st.ask {
             let (prompt,desc,confirm)=match a{
- Delete=>("Delete this test?",format!("“{}” and its {} attachment reference(s) will be removed from the native journal. Stored files stay on disk for recovery. Builds are unaffected.",title(d),arr(d,"attachments").len()),"Delete test"),
- Detach(_)=>("Remove this attachment?","The file stays on disk. Save the test to commit the removal.".into(),"Remove"),
+ Delete=>("Delete this test?",format!("“{}” and its {} attachment reference(s) will be removed from the native journal. Restore from Settings → Recently Deleted for 30 days. Builds are unaffected.",title(d),arr(d,"attachments").len()),"Delete test"),
+ Detach(_)=>("Remove this attachment?","Save the test to remove the attachment. Restore from Recently Deleted for 30 days.".into(),"Remove"),
  _=>("Discard this draft?","You’ll lose unsaved changes to this test. Any copied files will remain on disk.".into(),"Discard")};
             return body
                 .push(card(
@@ -419,6 +451,15 @@ impl App {
             return body.push(card(v)).into();
         }
         if !st.editing() && st.index.is_none() {
+            if self.page == 15 {
+                if let Some(filters) = &st.analytics {
+                    return analytics::view(data,filters,self.window_width >= 990.);
+                }
+                body = body.push(card(row![
+                    column![sub("Companion analytics"),cap("Compare builds, personal bests and encounter trends")].spacing(4).width(Fill),
+                    btn("Compare performance",Analytics(Some(Default::default())))
+                ].spacing(12).align_y(Alignment::Center)));
+            }
             let mut list = vec![];
             let q = st.query.trim().to_lowercase();
             let c=self.page==15;
@@ -522,10 +563,26 @@ impl App {
                 .align_y(Alignment::Center),
             );
             body = body.push(test_progress(steps, st.step, wide && crate::typography::px(16) <= 18.0));
+            if st.comp && st.step > 1 {
+                if let Some(c)=find(arr(data,"companions"),&d["companionId"]) {
+                    let snapshot=s(&d["companionBuildSnapshot"],"name");
+                    let build=if snapshot.is_empty() {
+                        find(arr(c,"builds"),&d["buildId"]).map(|b|s(b,"name")).unwrap_or("Custom build")
+                    } else {snapshot};
+                    let target=val(&d["target"]);
+                    let identity=row![
+                        companion_view::face(c,self.companions.photos.get(s(c,"id")),64.),
+                        column![sub(val(&c["name"])),crate::typography::label(build.to_owned())].spacing(3).width(Fill),
+                        container(crate::typography::label(target).size(crate::typography::px(18))
+                            .style(appearance::paint(GOLD))).width(Fill).align_x(Alignment::End)
+                    ].align_y(Alignment::Center).spacing(16);
+                    body=body.push(card(identity));
+                }
+            }
         } else {
             body = body.push(
                 row![
-                    btn("‹ All tests", Back),
+                    btn(if st.analytics.is_some() {"‹ Analytics"} else {"‹ All tests"}, Back),
                     horizontal_space(),
                     btn("Edit test", Edit),
                     crate::keys::button(crate::typography::button_text("Delete test"))
@@ -619,6 +676,7 @@ impl App {
             2 => {
                 body=body.push(crate::typography::label("Optional results · blank means unmeasured. Use seconds, M:SS or H:MM:SS for times."));
                 for &(t, fields) in groups(st.comp).iter().rev() {
+                    if st.comp && matches!(t,"Companion tactics"|"Behavior / AI") {continue;}
                     if t!="Encounter" && !arr(d, "testTypes").iter().any(|x| x == t)
                         && !fields
                             .iter()
@@ -628,12 +686,15 @@ impl App {
                     }
                     let mut inputs = vec![];
                     for &(k, l, u) in fields {
+                        if st.comp && k=="buffsApplied" && value(&st.original["measurements"][k]).is_empty() {
+                            continue;
+                        }
                         let label = if u.is_empty() {
                             l.into()
                         } else {
                             format!("{l}  ·  {u}")
                         };
-                        if let Some(choice)=metric_choice(d,k,u,&label){inputs.push(choice);continue}
+                        if let Some(choice)=metric_choice(d,k,u,&label,false){inputs.push(choice);continue}
                         inputs.push(entry(&label, &value(&d["measurements"][k]), move |x| {
                             Measure(k, u, x)
                         }))
@@ -668,9 +729,23 @@ impl App {
             }
             3 => {
                 if st.comp {
+                    let mut behavior=column![sub("Companion behavior")].spacing(7);
+                    let mut visible=false;
+                    for &(group,fields) in groups(true) {
+                        if !matches!(group,"Companion tactics"|"Behavior / AI") {continue;}
+                        if !arr(d,"testTypes").iter().any(|t|t==group)
+                            && !fields.iter().any(|(k,_,_)|!value(&d["measurements"][*k]).is_empty()) {continue;}
+                        for &(k,l,u) in fields {
+                            let answer=metric_choice(d,k,u,l,wide).unwrap_or_else(||
+                                entry(l,&value(&d["measurements"][k]),move |x|Measure(k,u,x)));
+                            behavior=behavior.push(answer);
+                            visible=true;
+                        }
+                    }
+                    if visible {body=body.push(card(behavior));}
                     body=body.push(card(column![
                         sub("Encounter notes"),
-                        text_editor(&st.body).on_action(|x|j(Notes(x))).height(310).padding(14),
+                        text_editor(&st.body).on_action(|x|j(Notes(x))).height(230).padding(14),
                         entry("Tags  ·  separate with commas",&arr(d,"tags").iter().map(val).collect::<Vec<_>>().join(","),|x|Set("","tags",x))
                     ].spacing(10)));
                     let more=st.expanded.contains(&"encounterExtras");
@@ -865,7 +940,7 @@ impl App {
         if st.editing() {
             let mut nav = iced::widget::Row::new();
             if st.step > 1 {
-                nav = nav.push(link("Previous", Step(st.step - 1)))
+                nav = nav.push(card_action("Previous", j(Step(st.step - 1))))
             }
             body = body.push(nav.push(horizontal_space()).push(if st.step == 4 {
                 btn("Save test", Save)

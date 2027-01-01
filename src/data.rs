@@ -58,6 +58,8 @@ pub fn parse(bytes: &[u8]) -> Result<Value, String> {
 #[serde(deny_unknown_fields)]
 pub struct Planner {
     pub tasks: Vec<Entry>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    pub deleted: Vec<(String,usize,Entry)>,
 }
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(deny_unknown_fields)]

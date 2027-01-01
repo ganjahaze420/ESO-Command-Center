@@ -16,6 +16,7 @@ strip --strip-unneeded "$stage/usr/bin/$name"
 "$stage/usr/bin/$name" --offline-check
 install -Dm644 packaging/$name.desktop "$stage/usr/share/applications/$name.desktop"
 install -Dm644 assets/compass.png "$stage/usr/share/icons/hicolor/128x128/apps/$name.png"
+cargo run --offline --locked --release --example install_icons -- "$stage/usr/share/icons/hicolor"
 doc="$stage/usr/share/doc/$name"
 install -Dm644 packaging/Offline.txt "$doc/README"
 install -Dm644 packaging/ThirdParty.txt "$doc/copyright"

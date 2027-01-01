@@ -171,6 +171,14 @@ impl Editor {
         };
         let mut next = r.data.clone();
         self.write_extras(&mut next, &list)?;
+        for (i,old) in crate::companions::rows(&r.data,"notes").iter().enumerate(){
+            if field(old,"id").is_empty(){continue}
+            if let Some(note)=list.iter().find(|n|n["id"]==old["id"]){
+                crate::recovery::detached(&mut next,"notes",old,note)?;
+            }else{
+                crate::recovery::keep(&mut next,"notes",i,old.clone())?;
+            }
+        }
         if next["notes"].as_array() != Some(&list) {
             next["nativePreviousNotes"] = next["notes"]
                 .as_array()
@@ -293,6 +301,9 @@ impl crate::App {
                 return self.follow_record(key);
             }
         }
+        // Flush pending text and attachments before capturing the deletion.
+        if matches!(m,Msg::Confirm) && self.editor.as_ref().is_some_and(|e|matches!(e.ask,1|6))
+            && !self.save_notes(){return Task::none()}
         let Some(e) = &mut self.editor else {
             return Task::none();
         };

@@ -108,6 +108,7 @@ pub enum Action {
     Cancel,
     Delete(usize),
     Confirm,
+    Complete(usize),
     Toggle(usize, usize),
     Adjust(usize, i64),
     Move(usize, usize),
@@ -373,7 +374,7 @@ impl State {
                     }
                 }
             }
-            Save | Confirm | Toggle(..) | Adjust(..) | Move(..) => {
+            Save | Confirm | Complete(..) | Toggle(..) | Adjust(..) | Move(..) => {
                 let mut next = d.clone();
                 if next["achievements"].is_null() {
                     next["achievements"] = json!([])
@@ -395,8 +396,9 @@ impl State {
                         if list.get(i) != Some(&self.original) {
                             return Err("Tracker changed. Reopen it.".into());
                         }
-                        list.remove(i);
-                        notice="Tracker removed. Settings can restore the previous workspace until the next save.".into()
+                        let removed=list.remove(i);
+                        crate::recovery::keep(&mut next,"achievements",i,removed)?;
+                        notice=crate::recovery::HELP.into()
                     }
                     Move(i, j) => {
                         if i >= list.len() || j >= list.len() {
@@ -420,13 +422,38 @@ impl State {
                             reset = true
                         } else {
                             let i = match a {
-                                Toggle(i, _) | Adjust(i, _) => i,
+                                Complete(i) | Toggle(i, _) | Adjust(i, _) => i,
                                 _ => unreachable!(),
                             };
                             index = Some(i);
                             t = list.get(i).ok_or("Tracker unavailable.")?.clone();
                             match a {
+                                Complete(_) => {
+                                    if done(&t) {
+                                        // Undo a manual completion without resetting earned progress.
+                                        let count=rows(&t,"checklist").len();
+                                        if count>0 && checked(&t)==count {
+                                            toggle(&mut t,count-1)?;
+                                        }
+                                        let previous=t["nativeBeforeCompletion"].as_i64().unwrap_or(manual(&t));
+                                        if linked(&t) && checked(&t) as i64 >= target(&t) {
+                                            for m in (0..count).rev() {
+                                                if (checked(&t) as i64) < target(&t) {break;}
+                                                t["checklist"][m]["completed"]=json!(false);
+                                            }
+                                        }
+                                        let credit=if linked(&t) {checked(&t) as i64} else {0};
+                                        t["current"]=json!(previous.clamp(0,target(&t)-1-credit));
+                                        t["nativeBeforeCompletion"]=Value::Null;
+                                        milestone_cue=Some(crate::sounds::Cue::Undo);
+                                    } else {
+                                        t["nativeBeforeCompletion"]=json!(manual(&t));
+                                        let credit=if linked(&t) {checked(&t) as i64} else {0};
+                                        t["current"]=json!(target(&t)-credit);
+                                    }
+                                }
                                 Toggle(_, m) => {
+                                    t["nativeBeforeCompletion"]=Value::Null;
                                     toggle(&mut t, m)?;
                                     milestone_cue =
                                         Some(if t["checklist"][m]["completed"] == true {
@@ -436,6 +463,7 @@ impl State {
                                         });
                                 }
                                 Adjust(_, delta) => {
+                                    t["nativeBeforeCompletion"]=Value::Null;
                                     t["current"] = json!(manual(&t).saturating_add(delta).max(0))
                                 }
                                 _ => {}
@@ -489,7 +517,8 @@ impl State {
 }
 impl App {
     pub fn achievement_update(&mut self, a: Action) -> Task<Msg> {
-        if self.page != 10 || !self.store.native {
+        let session=self.page==0 && matches!(a,Action::Complete(_)|Action::Adjust(..));
+        if (self.page != 10 && !session) || !self.store.native {
             return Task::none();
         }
         let mut state = std::mem::take(&mut self.achievements);
@@ -500,6 +529,7 @@ impl App {
                 scrollable::RelativeOffset::START,
             )
         });
+        if session && !state.error.is_empty(){self.store.notice=state.error.clone()}
         self.achievements = state;
         task
     }
@@ -593,6 +623,11 @@ mod tests {
         assert_eq!(t["checklist"][1]["title"], "Boss one");
         assert_eq!(current(t), 1);
         assert!(!done(t));
+        send(&mut a, [Complete(0)]);
+        assert!(done(&a.reference.data["achievements"][0]));
+        send(&mut a, [Complete(0)]);
+        assert_eq!(current(&a.reference.data["achievements"][0]),1);
+        assert_eq!(checked(&a.reference.data["achievements"][0]),1);
         send(&mut a, [Toggle(0, 0)]);
         assert!(a.achievements.celebrating());
         assert!(done(&a.reference.data["achievements"][0]));

@@ -400,7 +400,7 @@ impl App {
         sync(&mut next);
         let stamp = || json!(chrono::Utc::now().to_rfc3339());
         let mut detail = None;
-        let msg = match a {
+        let msg = match a.clone() {
             Save if state.page == Page::Editor => {
                 let mut b = state.draft.clone();
                 for w in b["weapons"].as_array_mut().ok_or("Invalid weapon slots")? {
@@ -471,11 +471,21 @@ impl App {
             }
             Delete(id) if state.page == Page::Confirm && state.selected == id => {
                 remove(&mut next, &id)?;
-                "Build and linked player tests removed. To undo, restore the previous copy in Settings before saving another change."
+                crate::recovery::HELP
             }
             _ => return Err("No changes made.".into()),
         };
+        if matches!(a, Save) && !state.new {
+            let old=lookup(v,&state.selected)?;
+            let new=lookup(&next,&state.selected)?.clone();
+            crate::versions::remember(&mut next,"",old,&new)?;
+        }
+        crate::versions::forget_removed(&mut next);
         sync(&mut next);
+        if let Delete(ref id)=a{
+            let index=rows(v,"playerBuilds").iter().position(|b|b["id"]==id.as_str()).ok_or("Missing build.")?;
+            crate::recovery::group(v,&mut next,"playerBuilds","",index)?;
+        }
         validate(&next)?;
         self.store.commit(&mut self.reference, next)?;
         state.close();

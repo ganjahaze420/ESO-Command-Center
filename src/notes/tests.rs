@@ -984,3 +984,20 @@ fn notes_menu_and_window_focus(){
     assert!(e.extra.compact() && e.extra.spelling().is_none());
     assert_eq!(e.f.doc.text(),"Keep this");
 }
+
+#[test]
+fn rc_deleted_note_includes_pending_edits(){
+    let (mut app,dir)=workspace();
+    act(&mut app,Select(1));
+    act(&mut app,Field(0,"Last title".into()));
+    act(&mut app,Ask(1));
+    act(&mut app,Confirm);
+    let entry=&app.reference.data[crate::recovery::BIN][0];
+    assert_eq!(entry["row"]["title"],"Last title");
+    let key=entry["deleted"].as_str().unwrap().to_owned();
+    let _=app.update(crate::Msg::Page(13));
+    app.recover_row(crate::recovery::Action::Select(key,false)).unwrap();
+    app.recover_row(crate::recovery::Action::Confirm).unwrap();
+    assert_eq!(app.reference.data["notes"][1]["title"],"Last title");
+    fs::remove_dir_all(dir).unwrap();
+}

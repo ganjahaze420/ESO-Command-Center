@@ -1,4 +1,29 @@
-ESO Command Center 1.0.0-beta.15 · Open beta
+ESO Command Center 1.0.0-rc.1 · Release candidate
+
+Release Candidate 1
+
+Make a protected backup before upgrading. Keep the original backup and its
+password until you have checked the new version. Close other copies first.
+The existing workspace opens in place. Avoid editing it with an older beta.
+
+Settings > Recently Deleted restores individual records for 30 days.
+Restore a character or build to bring back its linked deletions together.
+A later edit or a new active build takes priority. If the same record ID
+already exists, the restore stops. Restore the parent note or test before
+restoring a separately removed attachment. Missing files block recovery.
+Keep linked original files available until you have copied them locally.
+
+Full backups include recoverable records and their media. Plain JSON does
+not carry attachment bytes. Removing a record permanently from the bin
+does not erase older backup copies or immediately remove local media.
+Expired records are cleared while the app runs. Resetting the Economy
+also removes retained transactions. Use a full backup before resets.
+
+Open Today's Session from Dashboard to plan a run. Save a completed recap
+to Adventure Journal or write a new entry independently. Collections group
+stories without moving them. Removing a collection keeps the stories.
+Use Dashboard customization to enable Latest adventure. Compact Mode
+includes quick notes, tasks, ledger actions and an encounter timer.
 
 Getting started
 

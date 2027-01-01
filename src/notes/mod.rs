@@ -1030,10 +1030,15 @@ impl Editor {
             };
             let b = crate::keys::button(crate::typography::button_text(name).size(15))
                 .on_press(m)
-                .style(if on {
-                    button::primary
-                } else {
-                    button::secondary
+                .style(move |theme,status| {
+                    let p=crate::appearance::palette(theme);
+                    let hover=matches!(status,button::Status::Hovered|button::Status::Pressed);
+                    button::Style{
+                        text_color:if on {p.gold}else{p.ink},
+                        background:Some(if hover || on {p.active}else{p.panel}.into()),
+                        border:iced::Border{width:1.,color:if on || hover {p.gold}else{p.edge},radius:7.into()},
+                        ..Default::default()
+                    }
                 })
                 .padding([7, 9]);
             tooltip(
@@ -1061,6 +1066,11 @@ impl Editor {
                 .on_input(move |x| Field(k, x))
         };
         let mut top = column![row![
+            crate::typography::label("Notes").font(crate::typography::HEADING)
+                .size(crate::typography::px(34)).style(crate::appearance::paint(GOLD)),
+            horizontal_space(),
+            text(if self.dirty {"Unsaved changes"} else {"Saved"}).style(crate::appearance::paint(MUTED))
+        ].align_y(Alignment::Center),iced::widget::horizontal_rule(1),row![
             crate::keys::button(crate::typography::button_text("Dashboard").size(15))
                 .padding([8, 15])
                 .style(button::primary)
@@ -1096,7 +1106,7 @@ impl Editor {
                 .into();
         }
         if self.ask != 0 {
-            let question=match self.ask{7=>format!("Could not include {} embedded image(s). Export the HTML file without them?", self.pending_html.as_ref().map_or(0, |v| v.2)),6=>"Remove this attachment from the note? The file will stay on disk for recovery.".into(),1=>format!("Delete “{}” from this notebook?",n.title),2=>"Restore the previous saved set of notes? Unsaved edits will be backed up separately. Other Command Center sections stay unchanged.".into(),3=>"Discard the Markdown draft and return to the original visual note?".into(),4=>"Apply Markdown to this note? Unsupported styles, blank lines and custom layouts may change. Duplicate first to keep both versions.".into(),_=>"Reload all notes from disk and discard unsaved edits?".into()};
+            let question=match self.ask{7=>format!("Could not include {} embedded image(s). Export the HTML file without them?", self.pending_html.as_ref().map_or(0, |v| v.2)),6=>"Remove this attachment? Restore it from Settings → Recently Deleted for 30 days.".into(),1=>format!("Delete “{}”? Restore it from Settings → Recently Deleted for 30 days.",n.title),2=>"Restore the previous saved set of notes? Unsaved edits will be backed up separately. Other Command Center sections stay unchanged.".into(),3=>"Discard the Markdown draft and return to the original visual note?".into(),4=>"Apply Markdown to this note? Unsupported styles, blank lines and custom layouts may change. Duplicate first to keep both versions.".into(),_=>"Reload all notes from disk and discard unsaved edits?".into()};
             return container(
                 column![
                     tag("ESO NOTES"),
@@ -1287,7 +1297,7 @@ impl Editor {
             locations.extend(self.locations().into_iter().map(|x| Browse(Some(x.0))));
             let side = column![
                 row![
-                    crate::typography::label("Notebook").font(crate::typography::HEADING).size(crate::typography::px(19)),
+                    crate::typography::label("Notebook").font(crate::typography::HEADING).size(crate::typography::px(25)),
                     horizontal_space(),
                     crate::keys::button(crate::typography::button_text("+ New")).on_press(New)
                 ]
@@ -1348,7 +1358,7 @@ impl Editor {
             row![
                 text_input("Untitled", &n.title)
                     .font(crate::typography::HEADING)
-                    .size(crate::typography::px(21))
+                    .size(crate::typography::px(27))
                     .padding(9)
                     .on_input(|x| Field(0, x)),
                 active("Properties",Menu(8),self.menu==8),

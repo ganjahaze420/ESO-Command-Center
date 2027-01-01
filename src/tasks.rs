@@ -26,6 +26,11 @@ pub const CATEGORIES: [&str; 14] = [
 ];
 #[derive(Debug, Clone)]
 pub enum Action {
+    GoldManage(bool),
+    GoldTab(bool),
+    GoldArchive(String,bool),
+    GoldCollapse,
+    GoldFeature(String),
     Search(String),
     ToggleSteps(String),
     ToggleDashboardSteps(String),
@@ -33,6 +38,7 @@ pub enum Action {
     WidgetSize(String, u64),
     WidgetMove(String, i32),
     DashboardCustomize,
+    DashboardRows(bool),
     DashboardResetRequest,
     DashboardResetCancel,
     DashboardResetConfirm,
@@ -59,6 +65,8 @@ pub enum Action {
 }
 #[derive(Default)]
 pub struct State {
+    pub managing_gold: bool,
+    pub archived_gold: bool,
     pub q: String,
     pub collapsed: std::collections::HashSet<String>,
     pub hide_checklist: bool,
@@ -101,7 +109,9 @@ pub fn amount(data: &Value, t: &Value) -> Option<i64> {
     if !economy(t) {
         return Some(num(&t["current"]));
     }
-    let b = crate::economy::balances(data);
+    gold_amount(crate::economy::balances(data),t)
+}
+pub fn gold_amount(b: crate::economy::Balance,t:&Value)->Option<i64>{
     let n = match metric(t) {
         "bank" => b.bank,
         "netProfit" => b.net(),
@@ -159,6 +169,7 @@ pub fn matches_character(t: &Value, who: &str) -> bool {
 #[cfg(test)]
 pub fn pinned(t: &Value, who: &str) -> bool {
     cycles::KINDS.contains(&val(t, "type"))
+        && !economy(t)
         && t["pinned"] == true
         && t["completed"] != true
         && matches_character(t, who)
@@ -357,7 +368,16 @@ impl App {
                 next["settings"][key] = json!(ids);
                 return self.store.write_workspace(&mut self.reference, next, false);
             }
+            DashboardRows(enabled) => {
+                let mut next = data.clone();
+                next["settings"]["freeDashboard"]=json!(false);
+                next["settings"]["nativeDashboardRows"] = json!(enabled);
+                return self.store.write_workspace(&mut self.reference, next, false);
+            }
             DashboardCustomize => {
+                self.scenery.drag=None;
+                self.scenery.reset=false;
+                self.scenery.list=false;
                 self.dashboard_customizing = !self.dashboard_customizing;
                 self.dashboard_reset_pending = false;
                 return Ok(());
@@ -378,6 +398,7 @@ impl App {
                 let mut next = data.clone();
                 next["settings"]["nativeWidgets"] = json!({});
                 next["settings"]["nativeLayoutReset"] = json!(true);
+                next["settings"]["nativeDashboardRows"] = json!(true);
                 next["settings"]["nativeHideChecklist"] = json!(false);
                 next["settings"]["nativeWidgetSizes"] = json!({});
                 next["settings"]["nativeWidgetOrder"] = json!([]);
@@ -453,18 +474,64 @@ impl App {
                 st.leave = None;
                 return Ok(());
             }
+            GoldManage(on) => {
+                st.managing_gold=on;
+                st.archived_gold=false;
+                return Ok(())
+            }
+            GoldTab(archived) => {
+                st.archived_gold=archived;
+                return Ok(());
+            }
+            GoldArchive(key,archived) => {
+                let i=find(data,&key)?;
+                let goal=&data["items"][i];
+                if self.page!=11 || !economy(goal) {return Err("Choose a gold goal in Economy.".into())}
+                let mut next=data.clone();
+                next["items"][i]["archived"]=json!(archived);
+                self.store.commit(&mut self.reference,next)?;
+                self.store.notice=if archived {"Goal moved to Archived."} else {"Goal restored to Active."}.into();
+                return Ok(());
+            }
+            GoldCollapse | GoldFeature(_) => {
+                let mut next=data.clone();
+                match a {
+                    GoldCollapse=>{
+                        next["settings"]["goldGoalsCollapsed"]=json!(data["settings"]["goldGoalsCollapsed"]!=true);
+                        st.managing_gold=false;
+                    }
+                    GoldFeature(ref key)=>{
+                        let i=find(data,key)?;
+                        let t=&data["items"][i];
+                        if !economy(t) || t["archived"]==true {return Err("Choose an active gold goal.".into())}
+                        next["settings"]["featuredGoldGoal"]=json!(key);
+                        next["settings"]["goldGoalsCollapsed"]=json!(false);
+                    }
+                    _=>unreachable!()
+                }
+                return self.store.commit(&mut self.reference,next);
+            }
             Edit(key) => {
                 let t = if let Some(k) = key {
-                    data["items"][find(data, &k)?].clone()
+                    let record=&data["items"][find(data,&k)?];
+                    if economy(record)!=(self.page==11){return Err("Open the goal in its own section.".into())}
+                    record.clone()
                 } else {
+                    if self.page==11 {
+                        json!({"type":"goal","category":"Economy","economyMetric":"total","title":"","target":1,"current":0,"characterId":st.who,"completed":false,"subtasks":[]})
+                    } else if (2..=4).contains(&self.page) {
                     json!({"type":TYPES[self.page-2],"title":"","category":"General","characterId":st.who,"completed":false,"subtasks":[],"current":0,"target":1})
+                    } else {return Err("Open a task list first.".into())}
                 };
                 st.draft = Some(draft(t)?);
                 st.original = st.draft.clone();
                 return Ok(());
             }
             Ask(k) => {
-                find(data, &k)?;
+                let i = find(data, &k)?;
+                if economy(&data["items"][i]) != (self.page == 11) {
+                    return Err("Delete the goal from its own section.".into());
+                }
                 st.deleting = Some(k);
                 return Ok(());
             }
@@ -495,9 +562,16 @@ impl App {
         }
         let mut next = data.clone();
         let mut changed = None;
+        let adjusting = matches!(a, Adjust(..));
         match a {
             Save => {
                 let mut t = finish(data, st.draft.clone().ok_or("Editor closed.")?)?;
+                if economy(&t)!=(self.page==11){return Err("Manage gold goals in Economy.".into())}
+                if economy(&t) {
+                    next["settings"]["goldGoalsCollapsed"]=json!(false);
+                    st.managing_gold=true;
+                    st.archived_gold=t["archived"]==true;
+                }
                 let index = if t["id"].is_null() {
                     t["id"] = json!(id());
                     let list = next["items"].as_array_mut().ok_or("Missing task list.")?;
@@ -519,7 +593,16 @@ impl App {
             }
             Delete(k) if st.deleting.as_deref() == Some(&k) => {
                 let i = find(data, &k)?;
-                next["items"].as_array_mut().unwrap().remove(i);
+                if economy(&data["items"][i]) != (self.page == 11) {
+                    return Err("Delete the goal from its own section.".into());
+                }
+                if self.page == 11 && data["settings"]["featuredGoldGoal"] == k.as_str() {
+                    if let Some(settings) = next["settings"].as_object_mut() {
+                        settings.remove("featuredGoldGoal");
+                    }
+                }
+                let removed=next["items"].as_array_mut().unwrap().remove(i);
+                crate::recovery::keep(&mut next,"items",i,removed)?;
                 for key in ["nativeCollapsedTasks", "nativeCollapsedDashboardTasks"] {
                     if let Some(ids) = next["settings"].get_mut(key).and_then(Value::as_array_mut) {
                         ids.retain(|id| id.as_str() != Some(k.as_str()));
@@ -575,21 +658,33 @@ impl App {
             }
             _ => return Err("No pending action.".into()),
         }
-        let sound = changed.and_then(|i| completion_sound(data, &next, i));
+        // A completion or reopen cue takes precedence over an ordinary counter step.
+        let sound = changed.and_then(|i| completion_sound(data, &next, i).or_else(|| {
+            use crate::sounds::Cue;
+            let item = &next["items"][i];
+            if !adjusting || item["type"] != "daily" || item["useNumeric"] != true {
+                return None;
+            }
+            match num(&item["current"]).cmp(&num(&data["items"][i]["current"])) {
+                std::cmp::Ordering::Greater => Some(Cue::Step),
+                std::cmp::Ordering::Less => Some(Cue::Undo),
+                std::cmp::Ordering::Equal => None,
+            }
+        }));
         let goal = changed
             .filter(|i| {
                 next["items"][*i]["type"] == "goal"
                     && completed(data, &data["items"][*i]) != completed(&next, &next["items"][*i])
             })
             .map(|i| completed(&next, &next["items"][i]));
-        if goal == Some(false) && st.archive {
+        if self.page!=11 && goal == Some(false) && st.archive {
             next["settings"]["nativeTaskFilters"]["4"] = json!(false);
         }
         self.store.commit(&mut self.reference, next)?;
         if let Some(cue) = sound {
             crate::sounds::notify(&self.reference.data, cue)
         }
-        if let Some(done) = goal {
+        if let Some(done) = goal.filter(|_|self.page!=11) {
             if done {
                 self.store.notice = "Goal completed. Find it in Archive.".into()
             } else if st.archive {
@@ -665,10 +760,10 @@ fn sound_only_for_progress() {
 }
 
 #[test]
-fn protect_daily_and_weekly_drafts() {
+fn protect_task_and_gold_goal_drafts() {
     use Action::*;
     use Msg::Tracker;
-    for page in [2, 3] {
+    for page in [2, 3, 4, 11] {
         let mut app = App::default();
         let dir = crate::test_support::temp_dir("task-leave");
         app.setup = None;

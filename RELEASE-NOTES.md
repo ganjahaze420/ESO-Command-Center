@@ -1,3 +1,21 @@
+# ESO Command Center 1.0.0-rc.1 · Release Candidate 1
+
+Linux AMD64 and Windows x64. This is a prerelease.
+
+## Changes since Beta 19
+
+- Refreshed desktop navigation, task editing, companion testing and artwork.
+- Plan and time activities with Today’s Session, then save a recap as an illustrated Adventure Journal entry.
+- Customize compact widgets, Dashboard placement, glass panels and character backgrounds.
+- Review companion analytics, build versions, Economy history and gold goals.
+- Restore individual records through Settings → Recently Deleted, including linked deletions, report attachments and note images.
+
+## Upgrading
+
+Create a protected backup before installing. Close any running copy. Keep the backup and password if you need to return to an earlier beta. Older builds may not recognize the new checklist format.
+
+The 30-day recovery window applies to supported deletions after upgrading. Full backups carry retained media. Plain JSON cannot restore files. Restore a parent record before restoring individually detached files. The application password remains specific to the local installation.
+
 # ESO Command Center 1.0.0-beta.19 · Open beta
 
 **Linux AMD64 and Windows x64** · [Installation guide](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.19/docs/Open-beta.md) · [Testing checklist](https://github.com/ganjahaze420/ESO-Command-Center/blob/v1.0.0-beta.19/docs/Beta-19-testing.md)

@@ -5,6 +5,7 @@ mod appearance;
 mod placement;
 mod backup;
 mod characters;
+mod player_art;
 mod companions;
 mod checklist;
 mod routines;
@@ -12,6 +13,8 @@ mod crafting;
 mod cycles;
 mod dashboard;
 mod dashboard_layout;
+mod scenery;
+mod pocket;
 mod data;
 mod economy;
 mod journal;
@@ -25,10 +28,14 @@ mod offline;
 )]
 mod platform;
 mod player;
+mod versions;
 mod privacy;
 #[cfg(test)]
 mod render;
 mod setup;
+mod session;
+mod adventures;
+mod recovery;
 mod sounds;
 mod store;
 mod tasks;
@@ -73,6 +80,10 @@ fn main() -> iced::Result {
                     iced::Subscription::none()
                 },
                 window::close_requests().map(Msg::Close),
+                if app.pocket.entering || app.pocket.restoring.is_some(){
+                    if app.pocket.entering{iced::time::every(std::time::Duration::from_millis(180)).map(|_|Msg::Pocket(pocket::Action::Capture))}
+                    else{iced::time::every(std::time::Duration::from_millis(190)).map(|_|Msg::Pocket(pocket::Action::Settle))}
+                }else{iced::Subscription::none()},
                 iced::time::every(std::time::Duration::from_secs(1))
                     .map(|_| Msg::Notes(notes::Msg::Tick)),
                 iced::time::every(std::time::Duration::from_secs(30)).map(|_| Msg::Tick),
@@ -90,7 +101,8 @@ fn main() -> iced::Result {
                     }) => Some(Msg::RestoreWindow(id)),
                     iced::Event::Window(
                         window::Event::Opened { size, .. } | window::Event::Resized(size),
-                    ) => Some(Msg::WindowWidth(size.width)),
+                    ) => Some(Msg::Viewport(size)),
+                    iced::Event::Window(window::Event::Moved(p))=>Some(Msg::Pocket(pocket::Action::Moved(p))),
                     iced::Event::Window(window::Event::FileDropped(path)) => Some(Msg::Notes(
                         notes::Msg::Extra(notes::extra::Action::Drop(path)),
                     )),
@@ -121,6 +133,18 @@ fn main() -> iced::Result {
                         ))),
                         _ => None,
                     })
+                } else if app.pocket.dragging.is_some(){
+                    iced::event::listen_with(|ev,_,_|match ev{
+                        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left))=>Some(Msg::Pocket(pocket::Action::DropWidget(true))),
+                        iced::Event::Mouse(iced::mouse::Event::CursorLeft)|iced::Event::Window(window::Event::Unfocused)|
+                        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed{key:iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),..})=>Some(Msg::Pocket(pocket::Action::DropWidget(false))),_=>None
+                    })
+                } else if app.play.dragging.is_some(){
+                    iced::event::listen_with(|ev,_,_|match ev{
+                        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left))=>Some(Msg::Session(session::Action::DropStep(true))),
+                        iced::Event::Mouse(iced::mouse::Event::CursorLeft)|iced::Event::Window(window::Event::Unfocused)|
+                        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed{key:iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),..})=>Some(Msg::Session(session::Action::DropStep(false))),_=>None
+                    })
                 } else if app.comp_drag.is_some() {
                     iced::event::listen_with(|event, status, _| match event {
                         iced::Event::Mouse(iced::mouse::Event::ButtonReleased(
@@ -137,7 +161,7 @@ fn main() -> iced::Result {
                 } else if app.page == 0 && app.dashboard_customizing {
                     iced::event::listen_with(|event, status, _| match event {
                         iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => {
-                            Some(Msg::DashboardPointerMoved(position.x))
+                            Some(Msg::DashboardPointerMoved(position))
                         }
                         iced::Event::Mouse(iced::mouse::Event::ButtonReleased(
                             iced::mouse::Button::Left,
@@ -161,20 +185,31 @@ fn main() -> iced::Result {
                 },
             ])
         })
-        .window(window::Settings {
+        .window({
+            let settings = window::Settings {
             size, position,
-            min_size: Some(Size::new(900., 660.)),
+            min_size: Some(Size::new(360., 164.)),
             exit_on_close_request: false,
             icon,
             ..Default::default()
+            };
+            #[cfg(target_os = "linux")]
+            let settings = {
+                let mut linux = settings;
+                linux.platform_specific.application_id = "eso-command-center-native".into();
+                linux
+            };
+            settings
         })
         .run_with(move || {
             let mut app = initial;
+            app.window_width=size.width;
+            app.window_height=size.height;
             if !app.maintenance.active() && !app.privacy.active() {
                 app.monitor(false);
                 app.check_due();
             }
-            (app, Task::none())
+            (app, window::get_latest().and_then(|id| window::get_size(id).map(Msg::Viewport)))
         })
 }
 struct App {
@@ -191,16 +226,26 @@ struct App {
     achievements: achievements::State,
     crafting: crafting::State,
     economy: economy::State,
+    play: session::State,
+    adventures: adventures::State,
+    recover:Option<(String,bool)>,
     journal: journal::State,
     editor: Option<notes::Editor>,
     tasks: tasks::State,
+    versions: Option<versions::State>,
     player: player::State,
+    player_art: player_art::State,
     window_width: f32,
+    window_height: f32,
+    checklist_title: Option<(usize,Entry)>,
+    managing_tasks: bool,
     dashboard_customizing: bool,
     dashboard_reset_pending: bool,
     dashboard_dragging: Option<String>,
     dashboard_drop_target: Option<String>,
     dashboard_resize: Option<dashboard::Resize>,
+    scenery: scenery::State,
+    pocket:pocket::State,
     dashboard_cursor_x: f32,
     companions: companions::State,
     setup: Option<setup::Setup>,
@@ -246,6 +291,10 @@ enum Msg {
     ViewCompanionTest(usize),
     ArrangeWidgets,
     ActiveBuild(String),
+    Session(session::Action),
+    Adventure(adventures::Action),
+    Recover(recovery::Action),
+    OpenRecovery,
     Journal(journal::Action),
     Notes(notes::Msg),
     Close(window::Id),
@@ -254,8 +303,12 @@ enum Msg {
     KeepTask,
     DiscardTask,
     Tick,
+    Version(versions::Action),
     Player(player::Action),
+    PlayerArt(player_art::Action),
     WindowWidth(f32),
+    Viewport(Size),
+    ManageTasks, RenameTask(usize), TaskTitle(String), SaveTaskTitle, CancelTaskTitle,
     DashboardDragStart(String),
     DashboardDragHover(String),
     DashboardDragLeave(String),
@@ -263,7 +316,9 @@ enum Msg {
     DashboardDragCancel,
     DashboardResizeStart(String),
     DashboardResizeCancel,
-    DashboardPointerMoved(f32),
+    Scene(scenery::Action),
+    Pocket(pocket::Action),
+    DashboardPointerMoved(iced::Point),
     DashboardPointerReleased(bool),
     Companion(companions::Action),
     Setup(setup::Action),
@@ -350,6 +405,9 @@ impl App {
             maintenance,
             backups: Default::default(),
             editor: None,
+            play: Default::default(),
+            adventures: Default::default(),
+            recover:None,
             journal: Default::default(),
             economy: Default::default(),
             crafting: Default::default(),
@@ -363,8 +421,13 @@ impl App {
                     .into(),
                 ..Default::default()
             },
+            versions: None,
             player: Default::default(),
+            player_art: Default::default(),
             window_width: 1440.,
+            window_height: 900.,
+            checklist_title: None,
+            managing_tasks: false,
             dashboard_customizing: false,
             task_queries: Default::default(),
             pinned_done: [false; 4],
@@ -374,6 +437,8 @@ impl App {
             dashboard_dragging: None,
             dashboard_drop_target: None,
             dashboard_resize: None,
+            scenery: Default::default(),
+            pocket:Default::default(),
             dashboard_cursor_x: 0.0,
             companions: companions::State::default(),
             setup: store.needs_setup().then(setup::Setup::initial),
@@ -411,6 +476,25 @@ impl App {
         }
     }
     fn update(&mut self, m: Msg) -> Task<Msg> {
+        // Also accept size events while the workspace is locked or restoring.
+        if let Msg::Viewport(size)=m {
+            if size.width > 0. && size.height > 0. {
+                if self.pocket.full.is_none() && (size.width<900. || size.height<660.) {
+                    let normal=self.pocket.restoring.map(|(s,_)|s).unwrap_or(Size::new(size.width.max(900.),size.height.max(660.)));
+                    return window::get_latest().and_then(move|id|window::resize(id,normal));
+                }
+                self.scenery.drag=None;
+                self.window_width=size.width;
+                self.window_height=size.height;
+                self.dashboard_resize=None;
+                self.dashboard_dragging=None;
+                self.dashboard_drop_target=None;
+                if let Some(ed)=self.editor.as_mut() {
+                    if !ed.focused() && size.width < 1000. {ed.side=false;}
+                }
+            }
+            return window::get_latest().and_then(window::get_maximized).map(|b|Msg::Scene(scenery::Action::Maximized(b)));
+        }
         if let Msg::Tab(reverse)=m {
             return (if reverse {iced::widget::focus_previous()}else{iced::widget::focus_next()}).chain(keys::reveal())
         }
@@ -465,6 +549,26 @@ impl App {
                 return Task::none();
             }
         }
+        if self.pocket.full.is_some() && self.checklist_title.is_some(){
+            match m{
+                Msg::Page(_)|Msg::Find(_)|Msg::RestoreWindow(_)|Msg::Close(_)=>{
+                    self.error="Save or cancel the task before leaving.".into();
+                    return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)
+                }
+                Msg::Pocket(ref a) if !matches!(a,pocket::Action::Moved(_)|pocket::Action::Settle)=>return Task::none(),
+                _=>{}
+            }
+        }
+        if self.pocket.full.is_some() && self.economy.form.is_some(){
+            use economy::Action as EntryAction;
+            match m{
+                Msg::Close(id)=>return self.economy_update(EntryAction::Leave(None,Some(id))),
+                Msg::Page(page)=>return self.economy_update(EntryAction::Leave(Some(page),None)),
+                Msg::Find(_)|Msg::RestoreWindow(_)=>return Task::none(),
+                Msg::Pocket(ref a) if !matches!(a,pocket::Action::Moved(_)|pocket::Action::Settle)=>return Task::none(),
+                _=>{}
+            }
+        }
         if let Msg::Find(a)=m {return self.find_action(a)}
         if self.finder.open {
             match m {
@@ -474,12 +578,31 @@ impl App {
                 _=>{}
             }
         }
+        if self.page==18 && self.adventures.viewer && matches!(m,Msg::ExitDecision(false)){
+            self.adventures.viewer=false;
+            return Task::none()
+        }
+        if self.page==18 && self.adventures.draft.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)){
+            self.store.notice="Save or cancel your journal entry before leaving.".into();
+            return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
+        }
+        if self.page==1 && self.checklist_title.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)) {
+            self.error="Save or cancel the checklist changes before leaving.".into();
+            return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
+        }
         if self.page==14 && self.routines.draft.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)) {
             self.routines.warning="Save or cancel your routine edits before leaving.".into();
             return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
         }
+        if self.pocket.full.is_some() && matches!(m,Msg::Find(_)|Msg::Page(_)|Msg::Close(_)|Msg::RestoreWindow(_)){
+            let restore=self.pocket_update(pocket::Action::Full);
+            return restore.chain(Task::done(m))
+        }
         self.track(&m);
         match m {
+            Msg::Pocket(a)=>return self.pocket_update(a),
+            Msg::Scene(action)=>return self.scene_update(action),
+            Msg::Version(action)=>return self.version_update(action),
             Msg::PinnedView(i, b) => {
                 self.pinned_done[i] = b;
                 return Task::none();
@@ -530,7 +653,7 @@ impl App {
                 return nav.chain(self.journal_update(journal::Action::Open(true, i)));
             }
             Msg::Page(_) | Msg::Close(_) | Msg::Tracker(tasks::Action::Cancel)
-                if matches!(self.page, 2 | 3)
+                if matches!(self.page, 2 | 3 | 4 | 11)
                     && self.tasks.draft.is_some()
                     && self.tasks.draft != self.tasks.original =>
             {
@@ -611,6 +734,18 @@ impl App {
             Msg::Close(id) if self.page == 11 && self.economy.form.is_some() => {
                 return self.economy_update(economy::Action::Leave(None, Some(id)))
             }
+            Msg::Session(a) => return self.session_update(a),
+            Msg::OpenRecovery if self.page==13=>{
+                self.finder.group=Some(9);
+                self.expire_records();
+                return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)
+            }
+            Msg::Recover(a)=>{
+                self.store.notice.clear();
+                if let Err(e)=self.recover_row(a){self.store.notice=e}
+                return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)
+            }
+            Msg::Adventure(a) => return self.adventure_update(a),
             Msg::Journal(a) => return self.journal_update(a),
             Msg::Page(_) | Msg::Close(_) if matches!(self.page,8|15) && self.journal.editing() => {
                 return self.journal_update(journal::Action::Leave(
@@ -625,6 +760,7 @@ impl App {
                 ))
             }
             Msg::Close(id) => {
+                self.checkpoint_session();
                 if self.save_notes() {
                     if self.reference.data["settings"]["confirmExit"] == true {
                         self.exit_prompt=Some(id);
@@ -646,7 +782,9 @@ impl App {
             _ => {}
         }
         match &m {
-            Msg::DashboardPointerMoved(x) => {
+            Msg::DashboardPointerMoved(p) => {
+                self.scene_move(*p);
+                let x=&p.x;
                 self.dashboard_cursor_x = *x;
 
                 if let Some(resize) = &mut self.dashboard_resize {
@@ -688,11 +826,13 @@ impl App {
             }
 
             Msg::DashboardResizeCancel => {
+                self.scenery.drag=None;
                 self.dashboard_resize = None;
                 return Task::none();
             }
 
             Msg::DashboardPointerReleased(ignored) => {
+                self.scene_release();
                 if let Some(resize) = self.dashboard_resize.take() {
                     if self.store.native
                         && self.page == 0
@@ -775,6 +915,7 @@ impl App {
             }
 
             Msg::DashboardDragCancel => {
+                self.scenery.drag=None;
                 self.dashboard_resize = None;
                 self.dashboard_dragging = None;
                 self.dashboard_drop_target = None;
@@ -800,8 +941,10 @@ impl App {
             return self.routine_update(a);
         }
         if let Msg::Tick = m {
+            self.checkpoint_session();
             self.check_due();
             if self.setup.is_none() && !self.confirm_restore && self.removal.is_none() {
+                self.expire_records();
                 self.monitor(false)
             }
             return Task::none();
@@ -814,6 +957,10 @@ impl App {
         if let Msg::WindowWidth(width) = m {
             self.window_width = width;
             return Task::none();
+        }
+        if let Msg::PlayerArt(a) = m {
+            if let Err(e)=self.player_art_update(a){self.store.notice=e}
+            return Task::none()
         }
         if let Msg::Player(a) = m {
             return self.player_update(a);
@@ -864,7 +1011,7 @@ impl App {
                     self.tasks.who.clear();
                 }
                 self.query.clear();
-                self.store.notice = "Character removed. Restore the previous copy in Settings before making another save to undo.".into();
+                self.store.notice = recovery::HELP.into();
             }),
             Msg::Restore(b) => {
                 self.tasks.reset=None;self.confirm_restore = *b;
@@ -916,6 +1063,15 @@ impl App {
         let mut next = self.planner.clone();
         match m {
             Msg::Page(i) => {
+                self.recover=None;
+                self.adventures.viewer=false;
+                self.adventures.managing=false;
+                self.player_art.draft=None;
+                self.scenery.drag=None;
+                self.scenery.editor=None;self.play.dragging=None;self.play.focus=false;
+                self.scenery.reset=false;
+                self.versions=None;
+                self.managing_tasks=false;
                 if i==14 && self.store.native {
                     self.companions.photos=companions::State::load(&self.reference.data).photos;
                 }
@@ -1002,12 +1158,43 @@ impl App {
                 self.limit += 50;
                 return Task::none();
             }
+            Msg::ManageTasks => { self.managing_tasks = !self.managing_tasks; self.remove=None; return Task::none(); }
+            Msg::RenameTask(i) => {
+                if i<=next.tasks.len() {
+                    let entry=next.tasks.get(i).cloned().unwrap_or_else(||Entry{expanded:true,..Default::default()});
+                    self.checklist_title=Some((i,entry.clone()));
+                    self.remove=None;
+                    self.reminder=None;
+                    self.task_note=Some((i,iced::widget::text_editor::Content::with_text(&entry.notes)));
+                }
+                return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
+            }
+            Msg::TaskTitle(title) => {
+                if let Some((_,draft))=&mut self.checklist_title {draft.title=title;}
+                return Task::none();
+            }
+            Msg::CancelTaskTitle => {self.checklist_title=None; self.task_note=None; self.reminder=None; self.error.clear(); return Task::none();}
+            Msg::SaveTaskTitle => {
+                let Some((i,draft))=&self.checklist_title else {return Task::none()};
+                if draft.title.trim().is_empty() || *i>next.tasks.len() {return Task::none();}
+                if self.reminder.is_some() {
+                    self.error="Schedule or cancel the reminder before saving.".into();
+                    return Task::none();
+                }
+                let mut edited=draft.clone();
+                edited.title=edited.title.trim().to_owned();
+                if *i==next.tasks.len() {next.tasks.push(edited);} else {
+                    if edited.due==next.tasks[*i].due {edited.notified=next.tasks[*i].notified;}
+                    next.tasks[*i]=edited;
+                }
+            }
             Msg::Draft(s) => {
                 self.draft = s;
                 return Task::none();
             }
             Msg::Remove(i) => {
                 self.remove = i;
+                if self.pocket.full.is_some(){return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START)}
                 return Task::none();
             }
             Msg::Add if !self.draft.trim().is_empty() => next.tasks.push(Entry {
@@ -1015,6 +1202,13 @@ impl App {
                 done: false,
             ..Entry::default()
             }),
+            Msg::Personal(i, ref a) if self.checklist_title.as_ref().is_some_and(|(j,_)| i==*j) => {
+                if let Some((j,mut draft))=self.checklist_title.take() {
+                    self.personal_change(i,&mut draft,a);
+                    self.checklist_title=Some((j,draft));
+                }
+                return Task::none();
+            }
             Msg::Personal(i, ref a) if i < next.tasks.len() => {
                 if !self.personal_change(i, &mut next.tasks[i], a) { return Task::none(); }
             }
@@ -1026,7 +1220,8 @@ impl App {
                 if let Some(i) = self.remove.filter(|i| *i < next.tasks.len()) {
                     self.task_note = None;
                     self.reminder = None;
-                    next.tasks.remove(i);
+                    let entry=next.tasks.remove(i);
+                    next.deleted.insert(0,(recovery::now(),i,entry));
                 } else {
                     return Task::none();
                 }
@@ -1037,6 +1232,7 @@ impl App {
             match next.save_checked(p, &self.planner) {
                 Ok(()) => {
                     if next.tasks.len() > self.planner.tasks.len() {
+                        if self.pocket.full.is_some(){self.pocket.completed[5]=false;}
                         self.draft.clear()
                     }
                     if let Msg::Check(i, done) = m {
@@ -1051,6 +1247,7 @@ impl App {
                             )
                         }
                     }
+                    if matches!(m,Msg::SaveTaskTitle|Msg::Delete) {self.checklist_title=None; self.task_note=None; self.reminder=None;}
                     self.planner = next;
                     self.remove = None;
                     self.error.clear()

@@ -136,8 +136,9 @@ fn controls(v: &Value, b: &Value, detail: bool) -> El<'static> {
     if owner(v, b).is_some_and(|c| active_id(v, c) != id) {
         line = line.push(link("Set active", Activate(id.clone())))
     }
-    line.push(horizontal_space())
-        .push(link("Delete", Ask(id)))
+    line.push(super::version_view::history_button("",&id))
+        .push(horizontal_space())
+        .push(link("Delete", Ask(id))).wrap()
         .into()
 }
 fn progress(b: &Value) -> String {
@@ -462,7 +463,7 @@ horizontal_rule(1),
 crate::typography::label(format!("Player tests to delete     {tests}\nAttachment references to remove     {files}")).style(crate::appearance::paint(iced::color!(0xf0a29a))),
 crate::typography::label(format!("Companion tests to keep     {kept}")).style(crate::appearance::paint(SAGE)),
 crate::typography::label("These companion tests keep their results. Their link to this build and its saved player build snapshot will be cleared."),
-crate::typography::label("Original files stay untouched. You can undo this in Settings only until the next workspace save.").size(crate::typography::px(15)).style(crate::appearance::paint(MUTED)),
+crate::typography::label("Restore these records together from Settings → Recently Deleted for 30 days.").size(crate::typography::px(15)).style(crate::appearance::paint(MUTED)),
 row![primary("Cancel",Cancel),horizontal_space(),crate::keys::button(crate::typography::button_text("Delete build and linked tests")).style(button::danger).padding(10).on_press(P(Delete(st.selected.clone())))].align_y(Alignment::Center)].spacing(16));
         }
         let edit = st.page == Page::Editor;

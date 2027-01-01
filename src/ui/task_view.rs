@@ -90,51 +90,38 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
     let eco = economy(t);
     let numeric = eco || t["useNumeric"] == true;
     let f = |k: &str, title: &'static str| named(title, input(s(t, k), k.into(), title));
-    let kind = if goal { "goal" } else { "task" };
+    let kind = if eco {"gold goal"} else if goal { "long-term goal" } else if t["type"]=="weekly" {"weekly task"} else {"daily task"};
     let heading = format!(
         "{} {}",
         if t["id"].is_null() { "New" } else { "Edit" },
         kind
     );
-    let controls = || {
-        row![
-            btn("Cancel", Cancel),
-            horizontal_space(),
-            btn("Save changes", Save)
-        ]
-        .align_y(Alignment::Center)
-    };
+    let page = if eco {11} else if goal {4} else if t["type"]=="weekly" {3} else {2};
     let mut fields = column![
-        row![
-            crate::typography::label(heading).size(crate::typography::px(21)).style(crate::appearance::paint(SAGE)),
-            horizontal_space(),
-            btn("Cancel", Cancel),
-            btn("Save changes", Save)
-        ]
-        .spacing(10)
-        .align_y(Alignment::Center),
+        widget_heading("Details"),
         f("title", "Title *"),
         f("subtitle", "Description"),
         row![
-            named(
+            if eco {named("Tracking",crate::typography::label("Live ledger").into())} else {named(
                 "Category",
                 picker(
-                    CATEGORIES.map(|k| OptionLabel(k.into(), k.into())).to_vec(),
+                    CATEGORIES.into_iter().filter(|&k|!goal || k!="Economy").map(|k| OptionLabel(k.into(), k.into())).collect(),
                     s(t, "category"),
                     |k| Set("category".into(), k)
                 )
-            ),
+            )},
             named("Assignment", chars(v, s(t, "characterId"), true))
         ]
         .spacing(12)
     ]
     .spacing(14);
-    {
+    if !eco {
         fields = fields.push(
             crate::keys::checkbox("Pin to Dashboard", t["pinned"] == true)
                 .on_toggle(|b| T(Flag("pinned".into(), b))),
         )
     }
+    fields=fields.push(horizontal_rule(1)).push(widget_heading("Progress"));
     if eco {
         fields = fields
             .push(
@@ -164,11 +151,14 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
             )
         }
     }
+    if eco {
+        fields=fields.push(crate::keys::checkbox("Mark complete permanently",t["completed"]==true)
+            .on_toggle(|v|T(Flag("completed".into(),v))))
+            .push(crate::typography::label("Otherwise progress follows your balance. Saving a goal does not move gold.").style(appearance::paint(MUTED)));
+        return column![editor_heading(page,heading,GOLD),card(fields),editor_actions(T(Cancel),T(Save),true)].spacing(16).into()
+    }
     let subs = rows(t, "subtasks");
-    let mut steps = column![crate::typography::label(if goal { "Milestones" } else { "Subtasks" })
-        .size(crate::typography::px(19))
-        .style(crate::appearance::paint(SAGE))]
-    .spacing(10);
+    let mut steps = column![widget_heading(if goal { "Milestones" } else { "Subtasks" })].spacing(10);
     if numeric && !eco {
         steps=steps.push(crate::typography::label("Set a step’s value to add that amount when checked. Unchecking subtracts it. Zero keeps it independent. Finish all steps and reach the target to complete automatically.").size(crate::typography::px(14)).style(crate::appearance::paint(MUTED)))
     }
@@ -200,7 +190,7 @@ fn form<'a>(v: &Value, t: &'a Value) -> El<'a> {
         if goal { "Add milestone" } else { "Add subtask" },
         AddPart,
     ));
-    column![card(fields), card(steps), controls()]
+    column![editor_heading(page,heading,GOLD),card(fields), card(steps), editor_actions(T(Cancel),T(Save),true)]
         .spacing(14)
         .into()
 }
@@ -210,6 +200,7 @@ fn task_card<'a>(
     previous: Option<&str>,
     next: Option<&str>,
     collapsed: bool,
+    managing: bool,
 ) -> El<'a> {
     let id = s(t, "id").to_owned();
     let done = completed(v, t);
@@ -225,10 +216,10 @@ fn task_card<'a>(
     .spacing(8)
     .align_y(Alignment::Center);
     {
-        title = title.push(link(
+        if managing {title = title.push(link(
             if t["pinned"] == true { "Unpin" } else { "Pin" },
             Pin(id.clone()),
-        ))
+        ))} else { title=title.push(card_action("Edit",T(Edit(Some(id.clone()))))); }
     }
     let mut body = column![title].spacing(10);
     if !s(t, "subtitle").is_empty() {
@@ -332,19 +323,16 @@ fn task_card<'a>(
     if goal && done {
         controls = controls.push(link("Reopen", Done(id.clone())))
     }
+    if managing {
     if let Some(k) = previous {
         controls = controls.push(link("Up", Move(id.clone(), k.into())))
     }
     if let Some(k) = next {
         controls = controls.push(link("Down", Move(id.clone(), k.into())))
     }
-    container(
-        body.push(
-            controls
-                .push(link("Edit", Edit(Some(id.clone()))))
-                .push(link("Delete", Ask(id))),
-        ),
-    )
+    controls=controls.push(card_action("Delete",T(Ask(id))));
+    }
+    container(body.push(controls))
     .width(Fill)
     .padding(16)
     .style(move |theme| {
@@ -379,7 +367,7 @@ impl App {
         if let Some(id) = &st.deleting {
             if let Some(t) = rows(v, "items").iter().find(|t| t["id"] == id.as_str()) {
                 return card(column![crate::typography::label(format!("Delete “{}”?",s(t,"title"))).style(crate::appearance::paint(GOLD)).size(crate::typography::px(22)),
-crate::typography::label(format!("This removes the entry, its progress and {} linked steps from this workspace.",rows(t,"subtasks").len())),
+crate::typography::label(format!("Restore this task, its progress and {} linked steps from Settings → Recently Deleted for 30 days.",rows(t,"subtasks").len())),
 row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone()))]].spacing(16));
             }
         }
@@ -440,6 +428,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         }
         tools = tools
             .push(horizontal_space())
+            .push(manage_tasks(self.managing_tasks))
             .push(btn(if goal { "New goal" } else { "New task" }, Edit(None)));
         let mut filters = row![
             text_input("Search title or category…", &st.q)
@@ -518,6 +507,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                 },
                 items.get(i + 1).map(|t| s(t, "id")),
                 collapsed,
+                self.managing_tasks,
             );
 
             let col = i % count;
@@ -570,7 +560,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
             crate::typography::button_text(format!("{action}  ({count}/{})", steps.len())).size(crate::typography::px(15))
         )
         .padding([3, 7])
-        .style(button::secondary)
+                .style(button::text)
         .on_press(T(ToggleDashboardSteps(id.into())))]
         .spacing(7);
         if !hidden {
@@ -603,8 +593,8 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
         let done = self.pinned_done[slot];
         let mut group = column![
             widget_title(self.scheme(), page, title),
-            self.dashboard_link(page, "View all"),
             row![
+                self.dashboard_link(page, "View all"),
                 crate::keys::button(crate::typography::button_text("Open").size(crate::typography::px(15)))
                     .padding([3, 9])
                     .style(if done {
@@ -643,7 +633,7 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
                         let mut identity = row![].align_y(Alignment::Center).spacing(8);
                         if let Some(p) = profile {
                             let photo = self.companions.photos.get(s(p, "id"));
-                            identity = identity.push(super::companion_view::face(p, photo, 36.));
+                            identity = identity.push(super::companion_view::face(p, photo, 54.));
                         }
                         group = group.push(identity.push(crate::typography::label(name.to_owned())
                             .font(crate::typography::BUTTON).style(appearance::paint(GOLD))));
@@ -659,12 +649,12 @@ row![btn("Cancel",Cancel),horizontal_space(),red("Delete entry",Delete(id.clone(
             }
         } else {
         for t in rows(v, "items").iter().filter(|t| {
-            t["type"] == kind
+            t["type"] == kind && !economy(t)
                 && t["pinned"] == true
                 && matches_character(t, &self.tasks.who)
                 && completed(v, t) == done
         }) {
-            group = group.push(self.dashboard_task(t, true));
+            group = group.push(horizontal_rule(1)).push(self.dashboard_task(t, true));
             n += 1;
         }
         }

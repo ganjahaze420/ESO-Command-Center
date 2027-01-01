@@ -1,4 +1,5 @@
 pub mod analysis;
+pub mod insights;
 type Groups = &'static [(&'static str, &'static [(&'static str, &'static str, &'static str)])];
 
 // Keep saved metric IDs stable. The two forms own their prompts and units.
@@ -10,7 +11,7 @@ fn prompts_match_the_subject(){
     let keys=|comp|groups(comp).iter().flat_map(|g|g.1).map(|f|f.0).collect::<Vec<_>>();
     let p=keys(false);
     let c=keys(true);
-    for k in ["lostAggro","emergencyHeals","commandResponse","positioning","hazardResponse"] {
+    for k in ["selfBuffs","playerBuffs","lostAggro","emergencyHeals","commandResponse","positioning","hazardResponse"] {
         assert!(!p.contains(&k) && c.contains(&k));
     }
     for k in ["barSwaps","resourcePressure","blocksMissed","rotationBreaks","criticalRate"] {
@@ -93,7 +94,9 @@ const COMPANION_GROUPS:Groups=&[
     (
         "Support / Utility",
         &[
-            ("buffsApplied", "Buffs the companion maintained", ""),
+            ("selfBuffs", "Buffs the companion applied to themselves", ""),
+            ("playerBuffs", "Buffs the companion applied to you", ""),
+            ("buffsApplied", "Earlier buffs · recipient unspecified", ""),
             ("debuffsApplied", "Debuffs the companion applied", ""),
             ("resourcesRestored", "Resources restored by the companion", "resource"),
             ("supportNotes", "Which support skills made a difference?", ""),
@@ -211,6 +214,8 @@ pub fn player_id(v: &Value) -> String {
 }
 #[derive(Debug, Clone)]
 pub enum Action {
+    Analytics(Option<insights::Filters>),
+    Timer(crate::session::Control),
     Search(String),
     New(bool),
     Open(bool, usize),
@@ -242,6 +247,10 @@ pub enum Action {
 use Action::*;
 #[derive(Default)]
 pub struct State {
+    pub analytics: Option<insights::Filters>,
+    pub planned:Option<usize>,
+    pub timer:crate::session::Clock,
+    pub pending_time:Option<String>,
     pub compare: Option<usize>,
     pub query: String,
     pub companion_list: bool,
@@ -391,11 +400,13 @@ impl State {
             }
         }
         if delete {
-            rows.remove(self.index.ok_or("No saved test")?);
+            let i=self.index.ok_or("No saved test")?;
+            let removed=rows.remove(i);
+            crate::recovery::keep(&mut next,k,i,removed)?;
             app.store.commit(&mut app.reference, next)?;
             self.reset_detail();
             app.store.notice =
-                "Test removed. Restore the previous copy in Settings before another save to undo."
+                crate::recovery::HELP
                     .into();
             return Ok(());
         }
@@ -486,9 +497,24 @@ impl State {
             rows.insert(0, v.clone());
             0
         };
+        if self.index.is_some(){crate::recovery::detached(&mut next,k,&self.original,&v)?;}
+        if let Some(i)=self.planned {crate::session::link(&mut next,i,&v,self.comp)?;}
         app.store.commit(&mut app.reference, next)?;
         self.load(v, self.comp, Some(i), 0);
         app.store.notice = "Test saved.".into();
+        Ok(())
+    }
+    fn save_planned_clock(&self,app:&mut App,index:usize,seconds:u64)->Result<()>{
+        let mut book=crate::session::read(&app.reference.data)?;
+        let p=book.active.as_mut().ok_or("Session ended")?;
+        let step=p.steps.get_mut(index).ok_or("Missing encounter")?;
+        if p.selected!=index || step.done || (step.kind=="Companion test")!=self.comp {
+            return Err("The current activity changed. Reopen the test.".into())
+        }
+        p.checkpoint=None;
+        if self.pending_time.is_none() || step.recorded.is_none(){step.recorded=Some(seconds)}
+        app.save_book(book)?;
+        app.play.fight=None;
         Ok(())
     }
     fn handle(&mut self, app: &mut App, a: Action) -> Result<Task<Msg>> {
@@ -514,6 +540,47 @@ impl State {
             app.store.notice.clear()
         }
         match a {
+            Timer(control) if self.editing()=>{
+                use crate::session::Control;
+                let mut apply=None;
+                let was_live=self.timer.running() || self.timer.paused();
+                match control {
+                    Control::Keep=>self.pending_time=None,
+                    Control::Use=>apply=self.pending_time.take(),
+                    Control::Stop if !self.timer.stopped=>{
+                        self.timer.change(control);
+                        let t=crate::session::time(self.timer.seconds());
+                        if value(&self.draft["measurements"]["damageDuration"]).trim().is_empty(){
+                            apply=Some(t);
+                        }else{self.pending_time=Some(t)}
+                    }
+                    Control::Reset=>{self.timer.change(control);self.pending_time=None}
+                    _=>self.timer.change(control)
+                }
+                if let Some(index)=self.planned {
+                    match control {
+                        Control::Start | Control::Pause if !self.timer.stopped=>{
+                            app.play.fight=Some(self.timer.clone());
+                            app.checkpoint_session();
+                        }
+                        Control::Stop if was_live || self.pending_time.is_none()=>{
+                            self.save_planned_clock(app,index,self.timer.seconds())?;
+                        }
+                        Control::Use if apply.is_some()=>self.save_planned_clock(app,index,self.timer.seconds())?,
+                        _=>{}
+                    }
+                }
+                if let Some(t)=apply {
+                    self.draft["measurements"]["damageDuration"]=json!({"value":t,"unit":"s"});
+                }
+            }
+            Timer(_)=>{}
+            Analytics(filters) => {
+                if app.page == 15 && !self.editing() && self.index.is_none() {
+                    self.analytics = filters;
+                    return Ok(top());
+                }
+            }
             Search(x) => self.query = x,
             New(c) => {
                 let tz = crate::setup::zone(&data["settings"])
@@ -538,7 +605,9 @@ impl State {
                     .get(i)
                     .filter(|v| v.is_object())
                     .ok_or("Record unavailable")?;
+                let filters = self.analytics.take();
                 self.load(v.clone(), c, Some(i), 0);
+                if c { self.analytics = filters; }
                 return Ok(top());
             }
             Edit => {
@@ -560,7 +629,9 @@ impl State {
                 return Ok(top());
             }
             Back => {
+                let filters = self.analytics.take();
                 self.reset_detail();
+                self.analytics = filters;
                 return Ok(top());
             }
             Step(n) => {
@@ -658,7 +729,13 @@ impl State {
                 self.draft["notes"] = json!(self.body.text().trim_end_matches('\n'))
             }
             Save => {
+                if self.timer.running() || self.timer.paused() || self.pending_time.is_some(){return Err("Stop the timer and resolve the encounter time before saving.".into())}
+                let planned=self.planned.is_some();
                 self.commit(app, false)?;
+                if planned {
+                    crate::sounds::notify(&app.reference.data,crate::sounds::Cue::Task);
+                    return Ok(app.navigate(Msg::Page(0)))
+                }
                 return Ok(top());
             }
             Delete | Leave(..) | Detach(_) => {
@@ -820,6 +897,159 @@ mod tests {
                 Custom(0, "value", "99".into()),
             ],
         )
+    }
+    #[test]
+    fn linked_timer_continues_from_compact_into_either_journal(){
+        use crate::{session::{self,Action as A,Control},pocket::Action as P};
+        for comp in [false,true] {
+            let (mut app,dir)=fresh();
+            let _=app.update(Msg::Page(0));
+            let kind=if comp{"Companion test"}else{"Player test"};
+            for action in [A::Open(true),A::New(usize::MAX),A::Field("name","Timer".into()),
+                A::Field("companion","c".into()),A::Field("build","cb".into()),A::Field("player","p".into()),
+                A::Add(kind.into(),"First".into(),String::new()),A::Add(kind.into(),"Next".into(),String::new()),A::Save(false)]{
+                let _=app.update(Msg::Session(action));
+            }
+            let _=app.update(Msg::Pocket(P::Enter(None,false)));
+            let _=app.update(Msg::Session(A::Encounter(Control::Start)));
+            let _=app.update(Msg::Pocket(P::Record));
+            assert!(app.journal.timer.running(),"{}",app.store.notice);
+            send(&mut app,[Timer(Control::Pause),Timer(Control::Start),Timer(Control::Stop)]);
+            let plan=session::read(&app.reference.data).unwrap().active.unwrap();
+            assert!(plan.steps[0].recorded.is_some() && !plan.steps[0].done);
+            assert!(app.play.fight.is_none() && plan.checkpoint.is_none());
+            send(&mut app,[Measure("damageDuration","s","1:02:03".into()),Save]);
+            assert_eq!(app.page,0,"{}",app.journal.error);
+            let reports=app.reference.rows(key(comp));
+            assert_eq!(reports.len(),1);
+            assert_eq!(value(&reports[0]["measurements"]["damageDuration"]),"3723");
+            let _=app.update(Msg::Session(A::Test));
+            assert!(!app.journal.timer.running() && !app.journal.timer.stopped);
+            assert!(value(&app.journal.draft["measurements"]["damageDuration"]).is_empty());
+            let _=fs::remove_dir_all(dir);
+        }
+    }
+    #[test]
+    fn stopped_compact_attempt_survives_reopen_and_reaches_recap(){
+        use crate::{session::{self,Action as A,Control},pocket::Action as P};
+        for comp in [true,false]{
+            let (mut app,dir)=fresh();
+            let _=app.update(Msg::Page(0));
+            let kind=if comp{"Companion test"}else{"Player test"};
+            let mut data=app.reference.data.clone();
+            let mut board=crate::routines::board(&data).unwrap();
+            board[4].activities[1].title="Complete a delve".into();
+            data["companionDailies"]=json!(board);
+            app.store.commit(&mut app.reference,data).unwrap();
+            for action in [A::Open(true),A::New(usize::MAX),A::Field("name","Morning".into()),
+                A::Field("character","char1".into()),A::Field("companion","c".into()),
+                A::Field("build","cb".into()),A::Field("player","p".into()),
+                A::Add("Custom".into(),"Writs".into(),String::new()),
+                A::Add(kind.into(),"Sharpfang".into(),String::new()),
+                A::Add("Companion daily".into(),"Complete a delve".into(),"4".into()),A::Save(false),A::Complete(0)]{
+                let _=app.update(Msg::Session(action));
+            }
+            let _=app.update(Msg::Pocket(P::Enter(None,false)));
+            let _=app.update(Msg::Session(A::Encounter(Control::Start)));
+            assert!(app.play.fight.as_ref().unwrap().running());
+            let _=app.update(Msg::Pocket(P::Full));
+            let _=app.update(Msg::Session(A::Encounter(Control::Pause)));
+            let mut paused=session::Clock::recorded(450);
+            paused.stopped=false;
+            app.play.fight=Some(paused);
+            let _=app.update(Msg::Session(A::Encounter(Control::Stop)));
+            app.play=Default::default();
+            for action in [A::Open(true),A::Test]{let _=app.update(Msg::Session(action));}
+            assert_eq!(value(&app.journal.draft["measurements"]["damageDuration"]),"7:30");
+            send(&mut app,[Save]);
+            assert_eq!(app.page,0,"{}",app.journal.error);
+            for action in [A::Skip,A::Finish,A::Finish]{let _=app.update(Msg::Session(action));}
+            let book=session::read(&app.reference.data).unwrap();
+            let recap=&book.history[0];
+            assert_eq!(recap.steps.iter().filter(|s|s.done).count(),2);
+            assert!(recap.steps[2].skipped && !recap.steps[2].done);
+            assert!(matches!(session::source(&app,&recap.steps[2]),Some((false,_))));
+            let report=&app.reference.rows(key(comp))[0];
+            assert_eq!(recap.steps[1].report,val(&report["id"]));
+            assert_eq!(value(&report["measurements"]["damageDuration"]),"450");
+            let _=fs::remove_dir_all(dir);
+        }
+    }
+    #[test]
+    fn timed_plan_returns_to_dashboard_with_a_single_saved_report(){
+        use crate::session::{self,Action as A,Control};
+        let (mut a,dir)=fresh();
+        let _=a.update(Msg::Page(0));
+        for action in [A::Open(true),A::New(0),A::Field("companion","c".into()),A::Field("build","cb".into()),
+            A::Save(false),A::Encounter(Control::Start),A::Encounter(Control::Stop)] {
+            let _=a.update(Msg::Session(action));
+        }
+        let mut b=session::read(&a.reference.data).unwrap();
+        let p=b.active.as_mut().unwrap();
+        assert!(p.steps[0].recorded.is_some());
+        assert!(!p.steps[0].done);
+        p.steps[0].recorded=Some(450);
+        let mut data=a.reference.data.clone();
+        data["playSessions"]=json!(b);
+        a.store.commit(&mut a.reference,data).unwrap();
+        let _=a.update(Msg::Session(A::Test));
+        assert_eq!(value(&a.journal.draft["measurements"]["damageDuration"]),"7:30");
+        assert_eq!(a.journal.draft["companionBuildSnapshot"]["name"],"Frost tank");
+        send(&mut a,[Save]);
+        assert_eq!(a.page,0,"{}",a.journal.error);
+        let tests=a.reference.rows("companionTests");
+        assert_eq!(tests.len(),1);
+        assert_eq!(tests[0]["duration"],450.0);
+        let plan=session::read(&a.reference.data).unwrap().active.unwrap();
+        assert_eq!(plan.steps[0].report,val(&tests[0]["id"]));
+        assert!(plan.steps[0].done && plan.steps[0].recorded.is_none());
+        assert_eq!(plan.selected,1);
+        let _=std::fs::remove_dir_all(dir);
+    }
+    #[test]
+    fn companion_clock_follows_steps_and_buffs_keep_their_recipients() {
+        use crate::session::Control;
+        let (mut a,dir)=fresh();
+        let _=a.update(Msg::Page(15));
+        send(&mut a,[New(true),Timer(Control::Start),set("companionId","c"),
+            set("target","Sharpfang"),Toggle("Support / Utility",true),Step(2),
+            Measure("selfBuffs","","Sleetmail · 20% damage reduction".into()),
+            Measure("playerBuffs","","Sleetmail · Major Resolve".into()),Step(3)]);
+        assert!(a.journal.timer.running());
+        send(&mut a,[Timer(Control::Pause),Step(2),Step(3),Timer(Control::Start),Step(4)]);
+        assert_eq!(a.journal.step,4);
+        assert!(a.journal.timer.running());
+        send(&mut a,[Timer(Control::Stop)]);
+        let recorded=a.journal.timer.seconds();
+        send(&mut a,[Save]);
+        let m=&a.reference.data["companionTests"][0]["measurements"];
+        assert_eq!(value(&m["damageDuration"]),recorded.to_string());
+        assert_eq!(value(&m["selfBuffs"]),"Sleetmail · 20% damage reduction");
+        assert_eq!(value(&m["playerBuffs"]),"Sleetmail · Major Resolve");
+        assert!(m.get("buffsApplied").is_none());
+        let mut legacy=a.reference.data.clone();
+        legacy["companionTests"][0]["measurements"]["buffsApplied"]=json!("Legacy effect");
+        a.store.commit(&mut a.reference,legacy).unwrap();
+        send(&mut a,[Open(true,0),Edit,Step(2),Measure("playerBuffs","","Major Resolve".into()),Step(3),Step(4),Save]);
+        let m=&a.reference.data["companionTests"][0]["measurements"];
+        assert_eq!(value(&m["buffsApplied"]),"Legacy effect");
+        assert_eq!(value(&m["playerBuffs"]),"Major Resolve");
+        let _=fs::remove_dir_all(dir);
+    }
+    #[test]
+    fn encounter_stopwatch_preserves_manual_entry_and_resets_between_attempts() {
+        use crate::session::Control;
+        let (mut a,dir)=fresh();
+        for comp in [false,true] {
+            send(&mut a,[New(comp),Measure("damageDuration","s","45".into()),Timer(Control::Start),Timer(Control::Stop)]);
+            assert!(a.journal.pending_time.is_some());
+            send(&mut a,[Timer(Control::Keep)]);
+            assert_eq!(value(&a.journal.draft["measurements"]["damageDuration"]),"45");
+            send(&mut a,[New(comp)]);
+            assert!(!a.journal.timer.stopped);
+            assert!(a.journal.pending_time.is_none());
+        }
+        let _=std::fs::remove_dir_all(dir);
     }
     #[test]
     fn repeat_keeps_history() {

@@ -57,7 +57,7 @@ fn texture(scheme: &appearance::Scheme, weekly: bool, percent: u8) -> Handle {
     })
 }
 
-pub(super) fn widget(scheme: &appearance::Scheme, weekly: bool, seconds: i64, auto: bool) -> El<'static> {
+pub(super) fn widget(scheme: &appearance::Scheme, weekly: bool, seconds: i64, auto: bool, large: bool) -> El<'static> {
     use crate::typography::{label as text, px};
     let title = if weekly { "Weekly reset" } else { "Daily reset" };
     let time = if seconds < 0 {
@@ -67,18 +67,18 @@ pub(super) fn widget(scheme: &appearance::Scheme, weekly: bool, seconds: i64, au
     } else {
         format!("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
     };
-    let ring = image(texture(scheme, weekly, remaining(seconds, weekly))).width(52).height(52);
+    let ring = image(texture(scheme, weekly, remaining(seconds, weekly))).width(80).height(80);
     let symbol = image(navigation::icon(if weekly { 3 } else { 2 }, scheme.gold))
-        .width(23).height(23);
-    let gauge = iced::widget::stack![ring, container(symbol).center(52)].width(52).height(52);
+        .width(33).height(33);
+    let gauge = iced::widget::stack![ring, container(symbol).center(80)].width(80).height(80);
     let info = column![
         widget_heading(title),
-        text(time).size(px(21)).font(crate::typography::MONO)
+        text(time).size(px(if weekly {24} else {30})).font(crate::typography::HEADING)
             .style(appearance::paint(if weekly { GOLD } else { SAGE })),
     ].spacing(3).width(Fill);
     let status = if auto { "Automatic resets on" } else { "Automatic resets off" };
     // Give enlarged timer text a full row in narrow dashboard slots.
-    let top: El<'static> = if px(21) > 21. {
+    let top: El<'static> = if px(21) > 21. || !large {
         column![gauge, info].spacing(6).into()
     } else {
         row![gauge, info].align_y(Alignment::Center).spacing(10).into()

@@ -100,6 +100,7 @@ pub fn removal(data: &Value, id: &str) -> Result<Removal> {
         .and_then(|v| v["name"].as_str())
         .ok_or("Unknown character")?
         .to_owned();
+    let index=chars.iter().position(|v|v["id"]==id).ok_or("Unknown character")?;
     chars.retain(|v| v["id"] != id);
     for c in chars {
         if ids.contains(ref_id(c, &["/activeBuildId"])) {
@@ -115,7 +116,7 @@ pub fn removal(data: &Value, id: &str) -> Result<Removal> {
         .iter()
         .enumerate()
     {
-        if let Some(rows) = next[*key].as_array_mut() {
+        if let Some(rows) = next.get_mut(*key).and_then(Value::as_array_mut) {
             rows.retain(|v| {
                 let remove = match i {
                     0 => v["characterId"] == id,
@@ -141,7 +142,7 @@ pub fn removal(data: &Value, id: &str) -> Result<Removal> {
         }
     }
     let mut links = 0;
-    if let Some(rows) = next["companionTests"].as_array_mut() {
+    if let Some(rows) = next.get_mut("companionTests").and_then(Value::as_array_mut) {
         for v in rows {
             if ids.contains(ref_id(v, &["/playerBuildId", "/playerBuildSnapshot/id"])) {
                 v["playerBuildId"] = json!("");
@@ -153,6 +154,8 @@ pub fn removal(data: &Value, id: &str) -> Result<Removal> {
     if ids.contains(ref_id(&next, &["/activePlayerBuildId"])) {
         next["activePlayerBuildId"] = json!("")
     }
+    crate::versions::forget_removed(&mut next);
+    crate::recovery::group(data,&mut next,"characters","",index)?;
     let [builds, tests, items, research] = counts;
     Ok(Removal{next,name,summary:format!("Player builds  {builds}\nPlayer tests  {tests}\nAttachment references  {attachments}\nAssigned tasks and goals  {items}\nResearch entries  {research}\n\nCompanion tests kept and unlinked  {links}")})
 }

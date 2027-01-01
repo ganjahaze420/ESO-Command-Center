@@ -111,7 +111,10 @@ pub(crate) fn render(cue: Cue, volume: u8) -> Vec<u8> {
         return vec![];
     }
     let pcm = instruments::render(cue);
-    pcm.into_iter()
+    // Boost quiet cues while retaining headroom for overlapping events.
+    let peak=pcm.iter().map(|v|v.unsigned_abs()).max().unwrap_or(0).max(1) as f32;
+    let boost=(14500. / peak).min(2.5);
+    pcm.into_iter().map(|x|(f32::from(x)*boost).round() as i16)
         .flat_map(|x| ((x as i32 * volume.min(100) as i32 / 100) as i16).to_le_bytes())
         .collect()
 }
@@ -154,7 +157,7 @@ fn all_cues_render_locally() {
                 .max()
                 .unwrap()
         };
-        assert!((1000..12000).contains(&peak(&buf)));
+        assert!((2500..=14500).contains(&peak(&buf)));
         assert_eq!(peak(&render(cue, 50)), peak(&buf) / 2);
         assert!(render(cue, 0).is_empty());
         if let Some(folder) = std::env::var_os("ESO_RENDER_SOUNDS") {

@@ -48,6 +48,31 @@ fn companion(c: &Value) -> Option<Companion> {
     }
 }
 
+/// Cache small circular portraits separately so the featured art cache stays hot.
+pub fn portrait(c: &Value) -> Option<Handle> {
+    thread_local! {
+        static FACES: RefCell<std::collections::HashMap<&'static str,Handle>> = RefCell::new(std::collections::HashMap::new());
+    }
+    let who=companion(c)?;
+    let (key,bytes)=asset(who,Art::Ice);
+    FACES.with(|faces| {
+        if let Some(handle)=faces.borrow().get(key) {return Some(handle.clone());}
+        let source=image::load_from_memory(bytes).ok()?;
+        let (w,h)=source.dimensions();
+        let size=h*58/100;
+        let x=(w*74/100).saturating_sub(size/2).min(w.saturating_sub(size));
+        let mut face=source.crop_imm(x,0,size,size)
+            .resize_exact(144,144,image::imageops::FilterType::Triangle).to_rgba8();
+        for (x,y,pixel) in face.enumerate_pixels_mut() {
+            let r=(x as f32-71.5).hypot(y as f32-71.5);
+            pixel[3]=(255. * (72.-r).clamp(0.,1.)) as u8;
+        }
+        let handle=Handle::from_rgba(144,144,face.into_raw());
+        faces.borrow_mut().insert(key,handle.clone());
+        Some(handle)
+    })
+}
+
 pub fn has_art(c: &Value) -> bool { companion(c).is_some() }
 
 // Use each asset's unique path as its cache key, including the companion.
@@ -307,4 +332,9 @@ mod tests {
         assert!(cache.get(&c).is_none());
         assert_eq!(c["photo"], "separate");
     }
+}
+
+pub(crate) fn landscape(c:&Value)->Option<DynamicImage>{
+    let art=match source(c){Some(Source::BuiltIn(a))=>a,_=>automatic(active(c)).unwrap_or(Art::Ice)};
+    decode(asset(companion(c)?,art).1).ok()
 }
