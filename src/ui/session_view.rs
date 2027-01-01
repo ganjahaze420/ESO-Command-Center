@@ -41,7 +41,7 @@ fn pick(name:&'static str,k:&'static str,id:&str,rows:&[Value])->El<'static>{
         send(Field(k,choices[i].0.clone()))
     }).placeholder("Select").width(Fill).padding(9)].spacing(6).width(Fill).into()
 }
-const SCENES:[(&str,&[u8]);56]=[
+pub(super) const SCENES:[(&str,&[u8]);56]=[
     ("Any zone",include_bytes!("../../assets/zones/any-zone.webp")),
     ("Alik'r Desert",include_bytes!("../../assets/zones/alikr-desert.webp")),
     ("Apocrypha",include_bytes!("../../assets/zones/apocrypha.webp")),
@@ -298,6 +298,10 @@ impl App {
             let mut tools=row![].spacing(10).align_y(Alignment::Center);
             if recap {
                 tools=tools.push(action("Back to sessions",Open(true))).push(text(p.finished.chars().take(10).collect::<String>()));
+                if !p.finished.is_empty() && !self.section_hidden(18){
+                    let exists=self.reference.rows("adventures").iter().any(|e|e["session"]==p.finished);
+                    tools=tools.push(card_action(if exists{"View journal entry"}else{"Save to Adventure Journal"},Msg::Adventure(crate::adventures::Action::FromSession(p.finished.clone()))));
+                }
                 if let Some(i)=self.play.recap { tools=tools.push(delete_button("Delete session",AskDelete(i))); }
             }else{
                 tools=tools.push(action(if self.play.focus{"Show sidebar"}else{"Focus view"},Focus));

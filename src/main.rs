@@ -34,6 +34,7 @@ mod privacy;
 mod render;
 mod setup;
 mod session;
+mod adventures;
 mod sounds;
 mod store;
 mod tasks;
@@ -225,6 +226,7 @@ struct App {
     crafting: crafting::State,
     economy: economy::State,
     play: session::State,
+    adventures: adventures::State,
     journal: journal::State,
     editor: Option<notes::Editor>,
     tasks: tasks::State,
@@ -288,6 +290,7 @@ enum Msg {
     ArrangeWidgets,
     ActiveBuild(String),
     Session(session::Action),
+    Adventure(adventures::Action),
     Journal(journal::Action),
     Notes(notes::Msg),
     Close(window::Id),
@@ -399,6 +402,7 @@ impl App {
             backups: Default::default(),
             editor: None,
             play: Default::default(),
+            adventures: Default::default(),
             journal: Default::default(),
             economy: Default::default(),
             crafting: Default::default(),
@@ -569,6 +573,10 @@ impl App {
                 _=>{}
             }
         }
+        if self.page==18 && self.adventures.draft.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)){
+            self.store.notice="Save or cancel your journal entry before leaving.".into();
+            return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
+        }
         if self.page==1 && self.checklist_title.is_some() && matches!(m,Msg::Page(_)|Msg::Close(_)) {
             self.error="Save or cancel the checklist changes before leaving.".into();
             return scrollable::snap_to(scrollable::Id::new("main"),scrollable::RelativeOffset::START);
@@ -718,6 +726,7 @@ impl App {
                 return self.economy_update(economy::Action::Leave(None, Some(id)))
             }
             Msg::Session(a) => return self.session_update(a),
+            Msg::Adventure(a) => return self.adventure_update(a),
             Msg::Journal(a) => return self.journal_update(a),
             Msg::Page(_) | Msg::Close(_) if matches!(self.page,8|15) && self.journal.editing() => {
                 return self.journal_update(journal::Action::Leave(

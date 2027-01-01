@@ -371,6 +371,7 @@ impl App {
                     return Err("Session history changed. Select the session again.".into());
                 }
                 history.remove(i);
+                crate::adventures::detach(&mut data,&saved);
                 self.store.commit(&mut self.reference,data)?;
                 st.recap = None;
                 self.store.notice = "Session deleted. Journal reports kept.".into();

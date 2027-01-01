@@ -100,7 +100,7 @@ impl App {
                 }
             }
         }
-        if self.finder.scope || q.is_empty() || p==0 || p>=13 && p!=15 {continue}
+        if self.finder.scope || q.is_empty() || p==0 || p>=13 && p!=15 && p!=18 {continue}
         if p==1{
             for item in &self.planner.tasks{if item.title.to_lowercase().contains(&q)
                 || item.notes.to_lowercase().contains(&q)
@@ -115,7 +115,7 @@ impl App {
             let key=Key(p,String::new(),other);
             for v in self.reference.rows(key.collection()){
                 if (2..=4).contains(&p) && v["type"]!=kind {continue}
-                if matches_record(v,&q){
+                if (p==18 && crate::adventures::matches(v,&q)) || (p!=18 && matches_record(v,&q)){
                     let gold=p==4 && tasks::economy(v);
                     hits.push(hit(Key(if gold{11}else{p},s(v,"id").into(),gold||other),v))
                 }
@@ -132,6 +132,7 @@ impl App {
         Msg::Player(player::Action::View(id)|player::Action::Edit(id))=>Key(7,id.clone(),false),
         Msg::Companion(companions::Action::Open(i))=>at(6,false,*i),
         Msg::Journal(journal::Action::Open(c,i))=>at(if *c {15}else{8},*c,*i),
+        Msg::Adventure(crate::adventures::Action::Open(id))=>Key(18,id.clone(),false),
         Msg::Notes(notes::Msg::Select(i))=>at(12,false,*i),
         Msg::Edit(Some(id))=>Key(5,id.clone(),false),
         Msg::Tracker(tasks::Action::Edit(Some(id)))=>Key(self.page,id.clone(),self.page==11),
@@ -165,6 +166,7 @@ impl App {
         9=>vec![("Edit research",Msg::Craft(crafting::Action::Edit(Some(i))))],
         10=>vec![("Edit achievement",Msg::Achievement(achievements::Action::Edit(Some(i))))],
         11=>vec![("Edit entry",Msg::Economy(economy::Action::Edit(i)))],
+        18=>vec![("Open adventure",Msg::Adventure(crate::adventures::Action::Open(id)))],
         12=>{
             let index=match &self.editor{
                 Some(e)=>match e.find_note(&id){Some(j)=>j,None=>return vec![]},
@@ -227,7 +229,7 @@ impl App {
                 Run(i)=>{let Some(k)=self.finder.context.clone()else{return Task::none()};(k,None,i)}
                 _=>unreachable!()
             };
-            if (self.page==5 && self.form.is_some()) || (self.page==6 && matches!(self.companions.screen,companions::Screen::Identity|companions::Screen::Build)) ||
+            if (self.page==18 && self.adventures.draft.is_some()) || (self.page==5 && self.form.is_some()) || (self.page==6 && matches!(self.companions.screen,companions::Screen::Identity|companions::Screen::Build)) ||
                 (self.page==k.0 && (self.prefs.is_some()||self.tasks.draft.is_some()||self.player.page==player::Page::Editor||self.achievements.editing()||self.crafting.editing()||self.economy.form.is_some()||self.journal.editing())){
                 self.finder.hint="Finish or cancel the current edit first. Press Escape to go back.".into();
                 return focus()

@@ -8,6 +8,7 @@ mod journal_view;
 mod maintenance_view;
 mod navigation;
 mod adventurer;
+mod adventures;
 mod player_banner;
 mod reset_gauge;
 mod player_view;
@@ -38,8 +39,8 @@ const BG: Color = iced::color!(0x121510);
 const PANEL: Color = iced::color!(0x1f241c);
 const EDGE: Color = iced::color!(0x424b36);
 type El<'a> = Element<'a, Msg>;
-pub(crate) const SECTIONS: [&str;18] = ["","personal","daily","weekly","goals","","companions","builds","journal","crafting","achievements","economy","notes","","companionDaily","companionJournal","",""];
-pub(crate) const PAGES: [(&str, &str); 18] = [
+pub(crate) const SECTIONS: [&str;19] = ["","personal","daily","weekly","goals","","companions","builds","journal","crafting","achievements","economy","notes","","companionDaily","companionJournal","","","adventures"];
+pub(crate) const PAGES: [(&str, &str); 19] = [
     ("Dashboard", ""),
     ("My Checklist", ""),
     ("Dailies", "daily"),
@@ -58,6 +59,7 @@ pub(crate) const PAGES: [(&str, &str); 18] = [
     ("Companion Tests", "companionTests"),
     ("Player", ""),
     ("Companion", ""),
+    ("Adventure Journal","adventures"),
 ];
 #[cfg(test)]
 pub fn theme() -> Theme {
@@ -202,7 +204,7 @@ fn destination(page: usize, title: &'static str, color: Color, compact: bool) ->
     let side: u16 = if compact { 18 } else { 25 };
     row![
         image(navigation::icon(page, color)).width(side).height(side),
-        crate::typography::button_text(title).size(crate::typography::px(if compact { 16 } else { 18 }))
+        crate::typography::button_text(title).size(crate::typography::px(if page==18 {15} else if compact { 16 } else { 18 }))
     ]
     .spacing(if compact { 7 } else { 10 })
     .align_y(Alignment::Center)
@@ -388,7 +390,7 @@ impl App {
         }
         let mut menu = column![].spacing(if self.compact() { 2 } else { 3 });
         let mut previous_group = "";
-        let native_menu=[0,1,16,17,2,3,4,9,10,11,12,13];
+        let native_menu=[0,1,16,17,2,3,4,9,10,11,12,18,13];
         let sample_menu=[0,1,2,3,4,5,6,7,8,9,10,11,12,13];
         let order:&[usize]=if self.store.native {&native_menu}else{&sample_menu};
         for &i in order {
@@ -479,6 +481,9 @@ impl App {
         if self.page==16 && self.store.native && self.player_art.draft.is_none() && !self.reference.rows("characters").is_empty(){
             header=header.push(horizontal_space()).push(self.player_picker());
         }
+        if self.page==18 && self.adventures.draft.is_none() && self.adventures.detail.is_none(){
+            header=header.push(horizontal_space()).push(adventures::new_button());
+        }
         if self.page==17 && self.store.native && !self.section_hidden(6) {
             header=header.push(horizontal_space()).push(adventurer::companion_picker(&self.reference.data,&self.companions.featured));
         }
@@ -525,6 +530,7 @@ impl App {
             7 if self.store.native => self.player_view(),
             8 | 15 if self.store.native => self.journal_view(),
             14 if self.store.native => self.routine_panel(false),
+            18 if self.store.native => self.adventure_view(),
             16 | 17 if self.store.native => self.section_home(self.page==17),
             10 if self.store.native => self.achievement_view(),
             9 if self.store.native => self.craft_view(),

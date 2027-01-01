@@ -32,7 +32,7 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..92 {
+        for page in 0..98 {
             if page>=90 && !matches!(w,996|1440){continue}
             if w==1586 && page!=60{continue}
             if (w<900)!=matches!(page,77|78|82..=89) || (matches!(page,77|82..=89) && w!=410) || (page==78 && w!=360){continue}
@@ -43,7 +43,7 @@ fn screens() {
             if (64..=76).contains(&page) && !matches!(w,996|1440){continue}
             app.economy.history=false;app.economy.form=None;app.economy.error.clear();
             app.versions=None;
-            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76 | 79..=81 | 90..=91) {continue;}
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76 | 79..=81 | 90..=97) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62 | 79..=81) {
                 continue;
             }
@@ -85,7 +85,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
-                64=>6,65=>11,66..=73=>17,74..=89=>0,90|91=>16,
+                64=>6,65=>11,66..=73=>17,74..=89=>0,90|91=>16,92..=97=>18,
                 _ => screen,
             };
             if screen == 15 {
@@ -404,6 +404,27 @@ fn screens() {
                     }
                 }
             }
+            if (92..=97).contains(&screen){
+                use serde_json::json;
+                app.adventures=Default::default();
+                app.reference.data["adventures"]=json!([
+                    {"id":"first","title":"A morning with Sharp","date":"2026-12-31","location":"Blackwood",
+                        "characterName":"Dabs-the-Rosin","companionName":"Sharp-as-Night","category":"Adventures with Sharp",
+                        "session":"2026-12-31T16:00:00Z","seconds":1725,"gold":[17500,3250],"photos":[],
+                        "activities":[{"title":"Crafting writs","done":true},{"title":"Sharpfang","companion":true,"report":"sharp","done":true},{"title":"Complete a delve","skipped":true}],
+                        "notes":"Sharp held his ground through both heavy attacks. I kept my staff lowered and let him finish the fight."},
+                    {"id":"second","title":"Into Blackrose Prison","date":"2026-12-29","location":"Murkmire","category":"Arena runs","notes":"A close finish.","photos":[]},
+                    {"id":"third","title":"Following the river","date":"2026-12-23","location":"Shadowfen","category":"Adventures with Sharp","photos":[]}
+                ]);
+                app.reference.data["playSessions"]=json!({"history":[{"finished":"2026-12-31T16:00:00Z"}]});
+                app.reference.data["companionTests"]=json!([{"id":"sharp"}]);
+                app.adventures.month=chrono::NaiveDate::from_ymd_opt(2026,12,1);
+                if screen<=95{app.adventures.tab=screen-92}
+                else{
+                    let _=app.update(Msg::Adventure(adventures::Action::Open("first".into())));
+                    if screen==97{let _=app.update(Msg::Adventure(adventures::Action::Edit));}
+                }
+            }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),
                 size,
@@ -446,7 +467,7 @@ fn screens() {
                     }
                     // Keep the companion report comparison in the session/report preview bundle.
                     let preview=match screen {
-                        90|91=>format!("55-player-{screen}"),63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
+                        92..=97=>format!("55-adventure-{screen}"),90|91=>format!("55-player-{screen}"),63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
                         79..=81=>format!("60-session-{screen}"),74..=78|82..=89=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
                     };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
@@ -1884,5 +1905,68 @@ fn player_art_saves_per_character_and_survives_backup(){
     backup::export(&dir,&zip,d.clone(),Some(&app.planner)).unwrap();
     let restored=backup::prepare(&zip,false).unwrap().data;
     assert_eq!(&restored["characters"][0]["playerBanner"],v);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn adventure_entries_survive_source_removal_and_backup(){
+    use adventures::Action as A;
+    use serde_json::json;
+    let (mut app,dir)=isolated("adventure-recap");
+    app.setup=None;app.page=0;
+    let mut d=setup::fresh();
+    let notes=d["notes"].clone();
+    let stamp="2026-12-31T15:00:00Z";
+    let photo=companions::banner::import(include_bytes!("../assets/blackwood.webp")).unwrap();
+    d["playSessions"]=json!({"history":[{"name":"Blackwood","finished":stamp,"zone":"Blackwood","photo":photo,
+        "party":["Dabs-the-Rosin","Sharp-as-Night","Glacial Guardian","Frost Mage"],"notes":"First impressions",
+        "seconds":450,"steps":[{"kind":"Companion test","title":"Sharpfang","report":"r","done":true}]}]});
+    app.store.start(&mut app.reference,d).unwrap();
+    app.play.open=true;
+    for a in [A::FromSession(stamp.into()),A::Field("title","Day with Sharp".into()),A::Save]{
+        let _=app.update(Msg::Adventure(a));
+    }
+    assert_eq!(app.page,18,"{}",app.store.notice);
+    let entry=&app.reference.data["adventures"][0];
+    assert_eq!(entry["title"],"Day with Sharp","{}",app.store.notice);
+    assert_eq!(entry["notes"],"First impressions");
+    assert_eq!(entry["companionName"],"Sharp-as-Night");
+    assert_eq!(entry["activities"][0]["report"],"r");
+    assert_eq!(adventures::photos(&app.reference.data,entry),vec![photo.as_str()]);
+    let _=app.update(Msg::Adventure(A::Recap(stamp.into())));
+    assert_eq!(app.play.recap,Some(0));
+    let _=app.update(Msg::Adventure(A::FromSession(stamp.into())));
+    assert!(app.adventures.draft.is_none() && app.adventures.detail.is_some());
+    let _=app.update(Msg::Adventure(A::Recap(stamp.into())));
+    for a in [session::Action::AskDelete(0),session::Action::DeleteSession]{let _=app.update(Msg::Session(a));}
+    assert!(adventures::history(&app.reference.data).is_empty());
+    let zip=dir.join("adventure.zip");
+    backup::export(&dir,&zip,app.reference.data.clone(),Some(&app.planner)).unwrap();
+    let restored=backup::prepare(&zip,false).unwrap().data;
+    assert_eq!(restored["adventures"],app.reference.data["adventures"]);
+    assert_eq!(adventures::photos(&restored,&restored["adventures"][0]),vec![photo.as_str()]);
+    assert_eq!(app.reference.data["notes"],notes);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn standalone_adventure_edit_and_delete_require_explicit_save_and_confirmation(){
+    use adventures::Action::*;
+    let (mut app,dir)=isolated("adventure-entry");
+    app.setup=None;app.page=18;
+    app.store.start(&mut app.reference,setup::fresh()).unwrap();
+    for a in [New,Field("title","Walk".into()),Field("date","2026-02-30".into()),Save]{
+        let _=app.update(Msg::Adventure(a));
+    }
+    assert!(app.adventures.draft.is_some());
+    let _=app.update(Msg::Page(12));assert_eq!(app.page,18);
+    for a in [Field("date","2026-12-31".into()),Field("category","Exploration".into()),Save,Edit,Field("title","Lost".into()),Cancel,Ask(true),Ask(false),Delete]{
+        let _=app.update(Msg::Adventure(a));
+    }
+    let e=&app.reference.data["adventures"][0];
+    assert_eq!(e["title"],"Walk");
+    assert!(adventures::matches(e,"exploration"));
+    for a in [Ask(true),Delete]{let _=app.update(Msg::Adventure(a));}
+    assert!(app.reference.rows("adventures").is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
