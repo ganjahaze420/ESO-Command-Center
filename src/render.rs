@@ -32,7 +32,7 @@ fn screens() {
         let size = Size::new(w as f32, h as f32);
         let _ = app.update(Msg::WindowWidth(size.width));
         let vp = iced_graphics::Viewport::with_physical_size(Size::new(w, h), 1.);
-        for page in 0..98 {
+        for page in 0..99 {
             if page>=90 && !matches!(w,996|1440){continue}
             if w==1586 && page!=60{continue}
             if (w<900)!=matches!(page,77|78|82..=89) || (matches!(page,77|82..=89) && w!=410) || (page==78 && w!=360){continue}
@@ -43,7 +43,7 @@ fn screens() {
             if (64..=76).contains(&page) && !matches!(w,996|1440){continue}
             app.economy.history=false;app.economy.form=None;app.economy.error.clear();
             app.versions=None;
-            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76 | 79..=81 | 90..=97) {continue;}
+            if w == 996 && !matches!(page,38..=41 | 49..=51 | 53..=55 | 57..=76 | 79..=81 | 90..=98) {continue;}
             if w > 1440 && page != 23 && !matches!(page, 30 | 33 | 34 | 37 | 38 | 40 | 41 | 49 | 51 | 53..=55 | 60..=62 | 79..=81) {
                 continue;
             }
@@ -86,7 +86,7 @@ fn screens() {
                 56 => 11,
                 58 | 59 => 10,
                 60..=62 => 0,
-                64=>6,65=>11,66..=73=>17,74..=89=>0,90|91=>16,92..=97=>18,
+                64=>6,65=>11,66..=73=>17,74..=89=>0,90|91=>16,92..=97=>18,98=>13,
                 _ => screen,
             };
             if screen == 15 {
@@ -425,6 +425,12 @@ fn screens() {
                     if screen==97{let _=app.update(Msg::Adventure(adventures::Action::Edit));}
                 }
             }
+            if screen==98{
+                app.finder.group=Some(9);
+                for (kind,title) in [("history","Testing with Sharp"),("items","Review gear and skills"),("adventures","A morning with Sharp")]{
+                    recovery::keep(&mut app.reference.data,kind,0,serde_json::json!({"title":title})).unwrap();
+                }
+            }
             let mut ui = iced_runtime::UserInterface::build(
                 app.view(),
                 size,
@@ -467,7 +473,7 @@ fn screens() {
                     }
                     // Keep the companion report comparison in the session/report preview bundle.
                     let preview=match screen {
-                        92..=97=>format!("55-adventure-{screen}"),90|91=>format!("55-player-{screen}"),63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
+                        92..=98=>format!("55-adventure-{screen}"),90|91=>format!("55-player-{screen}"),63=>"62-analytics".into(),64=>"62-versions".into(),65=>"51-history".into(),
                         79..=81=>format!("60-session-{screen}"),74..=78|82..=89=>format!("55-design-{screen}"),66..=73=>format!("53-companion-{}",screen-65),_=>screen.to_string(),
                     };
                     pm.save_png(format!("target/screen-{preview}-{w}.png"))
@@ -572,7 +578,13 @@ fn checklist_actions() {
     assert_eq!(crate::sounds::take(),[crate::sounds::Cue::Reminder]);
     let _ = a.update(Msg::Remove(Some(0)));
     let _ = a.update(Msg::Delete);
-    assert!(Planner::load(&path).unwrap().tasks.is_empty());
+    let deleted=Planner::load(&path).unwrap();
+    assert!(deleted.tasks.is_empty());
+    assert_eq!(deleted.deleted[0].2.steps[0].title,"Steps");
+    a.store.native=true;a.store.blocked=false;a.page=13;
+    a.recover_row(recovery::Action::Select(deleted.deleted[0].0.clone(),false)).unwrap();
+    a.recover_row(recovery::Action::Confirm).unwrap();
+    assert_eq!(Planner::load(&path).unwrap().tasks[0],deleted.deleted[0].2);
     std::fs::remove_file(path).unwrap();
     std::fs::remove_file(folder.join("workspace.lock")).unwrap();
     std::fs::remove_dir(folder).unwrap();

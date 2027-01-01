@@ -219,7 +219,7 @@ impl App{
                 let i=entries.iter().position(|e|e["id"]==id.as_str()).ok_or("Entry unavailable.")?;
                 let mut entry=next["adventures"].as_array_mut().ok_or("Invalid journal.")?.remove(i);
                 if entry["sessionPhoto"]==true{
-                    if let Some(photo)=photos(d,&entry).first(){
+                    if let Some(photo)=photos(d,&entry).first().map(|s|s.to_string()){
                         entry["photos"].as_array_mut().ok_or("Invalid photos.")?.insert(0,json!(photo));
                     }
                     entry["sessionPhoto"]=json!(false);

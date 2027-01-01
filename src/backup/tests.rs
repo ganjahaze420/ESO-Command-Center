@@ -81,6 +81,7 @@ fn tauri_archive_migration() {
         assert_eq!(plan.media.len(), 3);
         let (store, r) = start(&dir.0);
         let planner = Planner {
+            deleted: vec![],
             tasks: vec![Entry {
                 title: "Keep".into(),
                 done: false,
@@ -117,6 +118,7 @@ fn zip_move_and_undo_after_save() {
     let p = root.join("moved.zip");
     let v = sample(&src.0);
     let checklist = Planner {
+        deleted: vec![],
         tasks: vec![Entry {
             title: "Check".into(),
             done: true,
@@ -505,6 +507,7 @@ fn protected_round_trip_and_rejections() {
     let path = dst.0.join("save.eccbackup");
     let phrase = "a very long passphrase ✨";
     let checklist = Planner {
+        deleted: vec![],
         tasks: vec![Entry {
             title: "personal entry".into(),
             done: false,
@@ -761,7 +764,6 @@ fn multi_year_recovery() {
     years_of_use(3 * 365, 120)
 }
 #[test]
-#[ignore = "larger pre-release fixture"]
 fn decade_at_task_limit() {
     years_of_use(3653, 5000)
 }
